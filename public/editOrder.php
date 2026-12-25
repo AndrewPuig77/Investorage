@@ -2,14 +2,13 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
+include 'includes/orderAccess.php';
 
 // Ensure the user is logged in.
 if (!isset($_SESSION["userID"])) {
     header("Location: logIn.php");
     exit();
 }
-$User_Id = $_SESSION["userID"];
-$Role    = $_SESSION["Role"] ?? "";
 
 // Get the OrderID from a GET parameter.
 if (!isset($_GET['orderID']) || empty($_GET['orderID'])) {
@@ -17,37 +16,14 @@ if (!isset($_GET['orderID']) || empty($_GET['orderID'])) {
 }
 $orderID = $_GET['orderID'];
 
-// Fetch order details from the Orders table.
-// If the user is an Admin, do not filter by UserID.
-if (strtolower($Role) === "admin") {
-    $orderQuery = "SELECT * FROM Orders WHERE OrderID = ?";
-    $stmt = $conn->prepare($orderQuery);
-    $stmt->bind_param("s", $orderID);
-} else {
-    $orderQuery = "SELECT * FROM Orders WHERE OrderID = ? AND UserID = ?";
-    $stmt = $conn->prepare($orderQuery);
-    $stmt->bind_param("si", $orderID, $User_Id);
-}
-$stmt->execute();
-$orderResult = $stmt->get_result();
-if ($orderResult->num_rows === 0) {
+// The order must be in this warehouse, and staff can only edit their own
+$order = findAccessibleOrder($conn, $orderID);
+if (!$order) {
     die("Order not found or you do not have permission to edit this order.");
 }
-$order = $orderResult->fetch_assoc();
-$stmt->close();
 
-// Fetch order items from the OrderItems table.
-// Again, if the user is an Admin, show all items for the order.
-// Otherwise, filter by User_Id.
-if (strtolower($Role) === "admin") {
-    $itemQuery = "SELECT * FROM OrderItems WHERE OrderID = ?";
-    $stmt = $conn->prepare($itemQuery);
-    $stmt->bind_param("s", $orderID);
-} else {
-    $itemQuery = "SELECT * FROM OrderItems WHERE OrderID = ? AND User_Id = ?";
-    $stmt = $conn->prepare($itemQuery);
-    $stmt->bind_param("si", $orderID, $User_Id);
-}
+$stmt = $conn->prepare("SELECT * FROM OrderItems WHERE OrderID = ?");
+$stmt->bind_param("s", $orderID);
 $stmt->execute();
 $result = $stmt->get_result();
 $items = [];
