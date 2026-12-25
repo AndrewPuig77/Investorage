@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The model | Investorage preview</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+:root { --ink: #0E1B5E; --muted: #4A568F; --line: #D8DEF6; --surface: #fff; --input: #F2F5FF; --field: #7C88BE; --spot: #FFD43B; --spot-ink: #0E1B5E; --low: #B3203A; --r: 10px; }
+body { background: #2743E0; color: #fff; font-family: Lexend, sans-serif; }
+.hero { position: relative; height: calc(100vh - 48px); min-height: 620px; overflow: hidden; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+#view:active { cursor: grabbing; }
+.panel { position: absolute; z-index: 2; left: max(36px, 4vw); top: 32px; bottom: 32px; width: min(410px, 34vw); display: flex; flex-direction: column; pointer-events: none; }
+.panel > * { pointer-events: auto; }
+.logo { font-weight: 700; font-size: 1.25rem; }
+h1 { margin-top: auto; font-size: clamp(2.25rem, 3.7vw, 3.5rem); line-height: 1.06; font-weight: 700; letter-spacing: -.03em; }
+.panel p { margin-top: 14px; font-size: 1.125rem; }
+.find { margin: 22px 0 auto; }
+.find label { font-weight: 500; }
+.find input { display: block; width: 100%; height: 56px; margin-top: 8px; padding: 0 18px; border: 0; border-radius: 14px; background: #fff; color: #0E1B5E; font-size: 1.125rem; }
+.find ul { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.find button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #1730B8; color: #fff; cursor: pointer; }
+.find button:hover { background: #10258F; }
+.find button[aria-pressed="true"] { background: #FFD43B; color: #0E1B5E; font-weight: 500; }
+.answer { min-height: 60px; margin-top: 16px; font-size: 1.125rem; }
+.answer b { font-size: 1.5rem; }
+.after { background: #fff; color: #0E1B5E; padding: 96px max(24px, 6vw); }
+.after h2 { font-size: clamp(2rem, 4vw, 3.25rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.08; }
+.after > p { max-width: 56ch; margin: 14px 0 32px; font-size: 1.125rem; }
+.app { border-radius: 20px; overflow: hidden; background: #EEF2FF; max-width: 1100px; --input: #fff; }
+.no3d #view { display: none; }
+@media (max-width: 800px) {
+  .hero { height: auto; min-height: 0; }
+  #view { position: relative; height: 54vh; }
+  .panel { position: static; width: auto; padding: 20px 20px 0; }
+  h1 { margin-top: 20px; }
+  .find { margin-bottom: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+<div class="hero">
+  <div class="panel">
+    <span class="logo">Investorage</span>
+    <h1>Your whole warehouse, on one screen.</h1>
+    <p>Search for something, or click a rack.</p>
+    <div class="find">
+      <label for="q">Find an item</label>
+      <input id="q" type="search" autocomplete="off" placeholder="Try webcam">
+      <ul id="picks"></ul>
+      <div class="answer" id="answer" role="status"></div>
+    </div>
+  </div>
+  <canvas id="view" aria-hidden="true"></canvas>
+</div>
+<div class="after">
+  <h2>The list behind the model</h2>
+  <p>This could replace the plain map in the app. The racks come from the map you draw, so it would match your own warehouse.</p>
+  <div class="app"></div>
+</div>
+</main>
+<script src="three.min.js"></script>
+<script src="shared.js"></script>
+<script>
+(function () {
+  const canvas = document.getElementById('view'), q = document.getElementById('q'), picks = document.getElementById('picks'), answer = document.getElementById('answer');
+  const stage = makeStage(canvas, { env: .5, exposure: 1.05 }) || {};
+  const { r, scene } = stage, T = THREE;
+  const RACKS = { A: { z: -3.4, bays: 4, shelves: 3 }, B: { z: 0, bays: 3, shelves: 3 }, C: { z: 3.4, bays: 3, shelves: 4 } };
+  const LEN = 6.4, SH = .95, spots = {}, racks = {};
+  let chosen = null;
+
+  function pick(item) {
+    chosen = item || null;
+    [...picks.querySelectorAll('button')].forEach(b => b.setAttribute('aria-pressed', String(!!item && b.dataset.sku === item.sku)));
+    if (!item) { answer.textContent = ''; return; }
+    const [rack, bay, shelf] = item.spot.split('-');
+    answer.innerHTML = `<b>${item.spot}</b><br>${item.stock} on Rack ${rack}, bay ${bay}, shelf ${shelf}${+shelf === RACKS[rack].shelves ? ' (top)' : ''}`;
+  }
+  ['SKU007', 'SKU008', 'SKU002'].forEach(sku => { const i = ITEMS.find(x => x.sku === sku); const li = document.createElement('li'); li.innerHTML = `<button type="button" data-sku="${sku}" aria-pressed="false">${{ SKU007: 'Desk lamp', SKU008: 'Webcam', SKU002: 'Office chair' }[sku]}</button>`; li.firstChild.onclick = () => { q.value = ''; pick(chosen === i ? null : i); }; picks.append(li); });
+  q.addEventListener('input', () => { const s = q.value.trim().toLowerCase(); const hit = s && ITEMS.find(i => (i.name + i.sku + i.spot).toLowerCase().includes(s)); pick(hit); if (s && !hit) answer.textContent = 'Nothing here by that name.'; });
+  if (!r) return;
+
+  r.setClearAlpha(0);
+  const cam = new T.OrthographicCamera(-1, 1, 1, -1, .1, 100);
+  const M = (color, rough = .7) => new T.MeshStandardMaterial({ color, roughness: rough });
+  const add = (parent, w, h, d, m, x, y, z, rad = .04) => { const o = new T.Mesh(new T.RoundedBoxGeometry(w, h, d, 2, Math.min(rad, w / 2.1, h / 2.1, d / 2.1)), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
+  const clay = M('#EEF1FF'), pale = M('#8FA3FF'), deep = M('#5A73F5'), navy = M('#14267F'), sun = M('#FFD43B', .5);
+  const world = new T.Group(); scene.add(world);
+  add(world, 15.4, .5, 12, M('#8398FF'), 1.4, -.27, 0, .22);
+  // Low walls at the back, with a door to the dock
+  add(world, 15.4, 1.5, .24, clay, 1.4, .7, -5.9); add(world, .24, 1.5, 12, clay, -6.2, .7, 0);
+  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+  for (const [name, R] of Object.entries(RACKS)) {
+    const g = new T.Group(); g.position.set(-1.9, 0, R.z); world.add(g); racks[name] = g; g.userData.rack = name;
+    const bw = LEN / R.bays, top = R.shelves * SH + .15;
+    for (let b = 0; b <= R.bays; b++) for (const d of [-.5, .5]) add(g, .1, top, .1, deep, -LEN / 2 + b * bw, top / 2, d);
+    for (let s = 0; s < R.shelves; s++) {
+      add(g, LEN, .08, 1.05, clay, 0, .12 + s * SH, 0);
+      for (let b = 0; b < R.bays; b++) {
+        const code = `${name}-${b + 1}-${s + 1}`, item = ITEMS.find(i => i.spot === code), kids = [], cx = -LEN / 2 + (b + .5) * bw;
+        const n = item ? 2 : Math.floor(rnd() * 3);
+        for (let k = 0; k < n; k++) { const w = bw * .36, h = .34 + rnd() * .28; const o = add(g, w, h, .74, item && item.state === 'Low' ? M('#FF7C8E') : pale, cx + (k - (n - 1) / 2) * bw * .41, .17 + s * SH + h / 2, (rnd() - .5) * .1); o.userData.base = o.material; kids.push(o); }
+        spots[code] = { kids, item, g };
+      }
+    }
+    // The rack's letter, on its end
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#14267F'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#fff'; x.font = '700 92px Lexend, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 64, 70);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const plate = new T.Mesh(new T.PlaneGeometry(.95, .95), new T.MeshBasicMaterial({ map: t, toneMapped: false })); plate.position.set(LEN / 2 + .08, 1.45, 0); plate.rotation.y = Math.PI / 2; g.add(plate);
+  }
+  // Loading dock, packing table, pallets
+  for (let i = 0; i < 6; i++) add(world, .22, .02, 1.5, sun, 4.2 + i * .62, .01, -4.4, .005).rotation.y = .5;
+  const pallet = (x, z, h) => { add(world, 1.1, .12, 1.1, clay, x, .1, z); for (let y = 0; y < h; y++) for (const a of [-.26, .26]) for (const b of [-.26, .26]) add(world, .48, .42, .48, pale, x + a, .38 + y * .43, z + b); };
+  pallet(5, -2.4, 2); pallet(6.7, -2.5, 1);
+  add(world, 2.6, .1, 1.1, clay, 6.3, .85, 4.2); for (const a of [-1.15, 1.15]) for (const b of [-.42, .42]) add(world, .09, .8, .09, deep, 6.3 + a, .42, 4.2 + b); add(world, .6, .4, .5, pale, 5.8, 1.1, 4.2);
+  // Forklift
+  const lift = new T.Group(); add(lift, 1.05, .42, .72, sun, 0, .42, 0, .1); add(lift, .3, .4, .66, navy, -.4, .78, 0, .06); for (const z of [-.3, .3]) { add(lift, .05, .8, .05, navy, .3, 1, z); add(lift, .05, .8, .05, navy, -.42, 1, z); add(lift, .06, 1.5, .06, navy, .58, .82, z * .6); add(lift, .72, .05, .1, navy, .95, .16, z * .6); for (const x of [-.34, .34]) { const w = new T.Mesh(new T.CylinderGeometry(.2, .2, .14, 24), navy); w.rotation.x = Math.PI / 2; w.position.set(x, .2, z * 1.15); w.castShadow = true; lift.add(w); } } add(lift, .95, .05, .74, navy, -.06, 1.42, 0); add(lift, .62, .5, .6, pale, .98, .45, 0); world.add(lift);
+  const route = new T.CatmullRomCurve3([[2.4, -1.7], [2.7, -3.6], [-.5, -1.7], [-4.9, -1.7], [-5.5, 0], [-4.9, 1.7], [-.5, 1.7], [2.9, 1.7], [3.6, .2]].map(([x, z]) => new T.Vector3(x, 0, z)).filter((_, i) => i !== 1), true);
+
+  const light = new T.DirectionalLight('#fff', 2.9); light.position.set(7, 12, 6); light.castShadow = true; light.shadow.mapSize.set(2048, 2048); Object.assign(light.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 32 }); light.shadow.normalBias = .04; light.shadow.radius = 4; scene.add(light);
+
+  const ray = new T.Raycaster(), m2 = new T.Vector2(); let down = null, spin = 0, spinGoal = 0, tilt = 0, dim = 0;
+  canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, s: spinGoal, moved: false }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if (!down) return; const d = e.clientX - down.x; if (Math.abs(d) > 5) down.moved = true; spinGoal = Math.max(-.9, Math.min(.7, down.s + d * .005)); });
+  canvas.addEventListener('pointercancel', () => down = null);
+  canvas.addEventListener('pointerup', e => {
+    const click = down && !down.moved; down = null; if (!click) return;
+    const b = canvas.getBoundingClientRect(); m2.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); ray.setFromCamera(m2, cam);
+    const hit = ray.intersectObjects(Object.values(racks), true)[0]; q.value = ''; if (!hit) return pick(null);
+    const spot = Object.values(spots).find(s => s.item && s.kids.includes(hit.object)); let g = hit.object; while (!g.userData.rack) g = g.parent;
+    pick(spot ? spot.item : ITEMS.find(i => i.spot[0] === g.userData.rack));
+    if (!chosen) answer.textContent = `Rack ${g.userData.rack} has nothing in this sample.`;
+  });
+
+  const target = new T.Vector3(1.4, .8, 0), aim = new T.Vector3(), zoom = { v: 1 };
+  let W, H, half, shift;
+  function size() { W = canvas.clientWidth; H = canvas.clientHeight; r.setSize(W, H, false); const wide = innerWidth > 800; half = wide ? Math.max(7.4, 15 * H / W) : Math.max(6, 8.8 * H / W); shift = wide ? W * .15 : 0; }
+  addEventListener('resize', size); size();
+  function frame(now) {
+    requestAnimationFrame(frame); if (canvas.getBoundingClientRect().bottom < 0) return;
+    const step = calm ? 1 : .08, t = (now || 0) / 1000;
+    const rackName = chosen && chosen.spot[0];
+    aim.set(1.4, .8, 0); if (chosen) aim.set(-.9, 1.4, RACKS[rackName].z * .75); target.lerp(aim, step); zoom.v = mix(zoom.v, chosen ? 1.45 : 1, step);
+    spin = mix(spin, spinGoal + (chosen ? -.32 : 0), step);
+    const ang = Math.PI / 4 + spin; cam.position.set(target.x + Math.sin(ang) * 20, target.y + (chosen ? 11 : 15), target.z + Math.cos(ang) * 20); cam.lookAt(target);
+    const hh = half / zoom.v; cam.top = hh; cam.bottom = -hh; cam.left = -hh * W / H; cam.right = hh * W / H; if (shift) cam.setViewOffset(W, H, -shift, 0, W, H); else cam.clearViewOffset(); cam.updateProjectionMatrix();
+    // The chosen rack stays; racks in front of it sink out of the way
+    for (const [n, g] of Object.entries(racks)) { const sink = chosen && RACKS[n].z > RACKS[rackName].z; g.position.y = mix(g.position.y, sink ? -4.6 : 0, step); g.visible = g.position.y > -4.5; }
+    for (const s of Object.values(spots)) { const on = chosen && s.item === chosen; s.kids.forEach(k => { k.material = on ? sun : k.userData.base; k.position.z = mix(k.position.z, on ? .42 : 0, step); }); }
+    const u = calm ? .1 : (t * .035) % 1; route.getPointAt(u, lift.position); const ahead = route.getTangentAt(u); lift.rotation.y = Math.atan2(-ahead.z, ahead.x); lift.visible = !chosen;
+    r.render(scene, cam);
+  }
+  frame(0); document.documentElement.dataset.ready = 1;
+})();
+</script>
+</body>
+</html>
