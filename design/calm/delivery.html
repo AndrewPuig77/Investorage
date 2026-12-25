@@ -17,7 +17,7 @@
 <body data-page="orders">
 <main class="page"><div class="page-in"><a class="back" href="orders.html">Orders</a><div class="head"><div><h1>Check the delivery</h1><p>Count each line and change the number if it's different.</p></div></div>
   <ul class="sheet lines" id="lines"></ul>
-  <div class="done"><p id="sum" role="status"></p><button class="btn" id="ok">Add to stock</button></div>
+  <div class="done"><p id="sum" role="status"></p><button class="btn main" id="ok">Add to stock</button></div>
 </div></main>
 <script src="site.js"></script>
 <script>
@@ -27,7 +27,7 @@
   const fields = [...document.querySelectorAll('[data-n]')], count = f => f.value === '' ? NaN : Math.floor(+f.value);
   function sum() { let off = 0, all = 0, bad = false; fields.forEach((f, i) => { const n = count(f), diff = n - db.delivery[i].due, s = f.closest('li').querySelector('.state'); if (!(n >= 0)) { bad = true; s.className = 'state low'; s.textContent = 'Enter a count'; return; } all += n; if (diff) off++; s.className = 'state ' + (diff < 0 ? 'low' : diff ? 'near' : 'ok'); s.textContent = diff < 0 ? `${-diff} missing` : diff ? `${diff} extra` : 'All here'; }); $('sum').textContent = bad ? 'One line still needs a count' : `${all} units${off ? `, ${off} ${off > 1 ? 'lines differ' : 'line differs'}` : ', all as ordered'}`; $('ok').disabled = bad; }
   $('lines').addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (!b) return; const f = fields[b.dataset.i]; f.value = Math.max(0, (count(f) || 0) + +b.dataset.by); sum(); }); $('lines').addEventListener('input', sum);
-  $('ok').onclick = () => { db.delivery.forEach((d, i) => { const n = count(fields[i]); if (n) db.items.push({ sku: d.sku, name: d.name, cat: d.cat, price: d.cost, stock: n, warn: d.warn, spots: {} }); }); db.received = true; db.log.unshift(['Received', db.delivery.map((d, i) => `${count(fields[i])} ${d.name}`).join(', ')]); save(); location.href = 'map.html?new=1'; };
+  $('ok').onclick = () => change(`${units(fields.reduce((a, f) => a + count(f), 0))} added to stock. Now put them away.`, () => { db.delivery.forEach((d, i) => { const n = count(fields[i]); if (n) db.items.push({ sku: d.sku, name: d.name, cat: d.cat, price: d.cost, stock: n, warn: d.warn, spots: {} }); }); db.received = true; db.log.unshift(['Received', db.delivery.map((d, i) => `${count(fields[i])} ${d.name}`).join(', ')]); }, 'map.html');
   sum();
 })();
 </script>

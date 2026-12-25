@@ -17,7 +17,7 @@
 <body data-page="orders">
 <main class="page"><div class="page-in"><a class="back" href="orders.html">Orders</a><div class="head"><div><h1>Send stock out</h1><p>Set how many of each item to send to another site.</p></div></div>
   <div class="cols"><div><input class="find" type="search" id="q" aria-label="Find an item" placeholder="Find an item" autocomplete="off"><div class="sheet" id="lines"></div></div>
-    <aside class="sheet slip"><h2>This shipment</h2><label>Where is it going?<input id="to" autocomplete="off" placeholder="Branch Office - New York"></label><ul id="list" style="margin-top:14px"></ul><p class="sum"><span id="units"></span><span id="value"></span></p><button class="btn" id="send">Send</button><p id="why" role="status"></p></aside></div>
+    <aside class="sheet slip"><h2>This shipment</h2><label>Where is it going?<input id="to" autocomplete="off" placeholder="Branch Office - New York"></label><ul id="list" style="margin-top:14px"></ul><p class="sum"><span id="units"></span><span id="value"></span></p><button class="btn main" id="send">Send</button><p id="why" role="status"></p></aside></div>
 </div></main>
 <script src="site.js"></script>
 <script>
@@ -30,7 +30,7 @@
   $('lines').addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (b) { const r = b.closest('.line'); set(r, +r.querySelector('input').value + +b.dataset.by); } });
   $('lines').addEventListener('change', e => set(e.target.closest('.line'), +e.target.value)); $('q').addEventListener('input', lines);
   $('send').onclick = () => { const c = chosen(), to = $('to').value.trim(); if (!c.length || !to) { $('why').textContent = !c.length ? 'Add at least one item first.' : 'Say where it is going.'; if (c.length) $('to').focus(); return; }
-    const what = c.map(i => `${pick[i.sku]} ${i.name}`).join(', '), value = c.reduce((a, i) => a + pick[i.sku] * i.price, 0); c.forEach(i => setStock(i, i.stock - pick[i.sku])); db.sent.unshift({ to, what, when: 'just now', value }); db.log.unshift(['Sent out', `${what} to ${to}`]); save(); location.href = 'orders.html'; };
+    const what = c.map(i => `${pick[i.sku]} ${i.name}`).join(', '), value = c.reduce((a, i) => a + pick[i.sku] * i.price, 0); change(`${units(c.reduce((a, i) => a + pick[i.sku], 0))} sent to ${to}.`, () => { c.forEach(i => setStock(i, i.stock - pick[i.sku])); db.sent.unshift({ to, what, when: 'just now', value }); db.log.unshift(['Sent out', `${what} to ${to}`]); }, 'orders.html'); };
   lines(); slip();
 })();
 </script>
