@@ -749,6 +749,14 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             .inv { padding: 20px 16px 40px; }
             .search-box { max-width: none; }
             .filter-bar .form-select { flex: 1 1 140px; }
+
+            /* Keep product, stock, health and Edit in view; category, price and status are in the edit panel */
+            .inv-table { min-width: 0; }
+            .inv-table th:nth-child(3), .inv-table td:nth-child(3),
+            .inv-table th:nth-child(4), .inv-table td:nth-child(4),
+            .inv-table th:nth-child(7), .inv-table td:nth-child(7) { display: none; }
+            .inv-table th, .inv-table td { padding-left: 6px; padding-right: 6px; }
+            .inv-table .stock-bar { display: none; }
         }
     </style>
 </head>
