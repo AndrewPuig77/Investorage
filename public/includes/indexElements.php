@@ -543,6 +543,8 @@ $head =
   .app-user-name { font-size: 0.875rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .app-user-role { font-size: 0.75rem; color: var(--text-muted); }
 
+  .app-menu-toggle { display: none; }
+
   body:has(.app-sidebar) { padding-left: 240px; }
   body:has(.app-sidebar) .site-footer,
   body:has(.app-sidebar) .tagline-spacer { display: none; }
@@ -550,10 +552,12 @@ $head =
   @media (max-width: 991.98px) {
     .app-sidebar { position: static; width: auto; gap: 10px; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--border-color); }
     body:has(.app-sidebar) { padding-left: 0; }
-    .app-nav { flex-direction: row; gap: 4px; overflow-x: auto; }
-    .app-nav-label, .app-user-chip { display: none; }
-    .app-nav a { min-height: 44px; white-space: nowrap; }
-    .app-user { margin-top: 0; flex-direction: row; }
+    .app-topbar { display: flex; align-items: center; justify-content: space-between; }
+    .app-menu-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #2E3541; border-radius: 8px; background: transparent; color: var(--text-primary); font-size: 0.875rem; font-weight: 500; }
+    .app-user-chip { display: none; }
+    .app-nav a { min-height: 44px; }
+    .app-user { margin-top: 0; }
+    .app-sidebar:not(.open) .app-nav { display: none; }
   }
   </style>
 </head>';
@@ -613,11 +617,17 @@ if (isset($_SESSION['isDemoAccount']) && $_SESSION['isDemoAccount']) {
 
 $navActive = '
 <aside class="app-sidebar">
-  <a class="app-brand" href="activeHome.php">
-    <img src="assets/images/New_Investorage_Logo.png" alt="">
-    <span>Investorage</span>
-  </a>
-  <nav class="app-nav" aria-label="Main">
+  <div class="app-topbar">
+    <a class="app-brand" href="activeHome.php">
+      <img src="assets/images/New_Investorage_Logo.png" alt="">
+      <span>Investorage</span>
+    </a>
+    <button type="button" class="app-menu-toggle" aria-expanded="false" aria-controls="appNav"
+            onclick="this.setAttribute(\'aria-expanded\', this.closest(\'.app-sidebar\').classList.toggle(\'open\'))">
+      <i class="fas fa-bars" aria-hidden="true"></i> Menu
+    </button>
+  </div>
+  <nav class="app-nav" id="appNav" aria-label="Main">
     ' . $appNavLink('activeHome.php', 'fas fa-th-large', 'Dashboard') . '
     <div class="app-nav-label">Inventory</div>
     ' . $appNavLink('searchInventory.php', 'fas fa-boxes', 'All items', [], $currentPage === 'searchInventory.php' && !$navLowStockView) . '
