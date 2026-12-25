@@ -8,9 +8,10 @@ function buildModel(canvas, tag, onPick) {
   const add = (parent, w, h, d, m, x, y, z, rad = .03) => { const o = new T.Mesh(new T.RoundedBoxGeometry(w, h, d, 2, Math.min(rad, w / 2.1, h / 2.1, d / 2.1)), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
   const card = (base, tape) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 64, 64); g.fillStyle = tape; g.fillRect(26, 0, 12, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return new T.MeshStandardMaterial({ map: t, roughness: .85 }); };
   // posts, beams, walls, shelves, dark parts, highlight, floor, dock floor
-  const P = { 1: ['#4A5159', '#F1F2F3', '#F1F2F3', '#D9DDE0', '#2B3035', '#FF7A2F', '#E3E6E8', '#EEF0F1'], 2: ['#7D877F', '#4A524C', '#343A36', '#3B423D', '#0D0F0E', '#FFBE3D', '#272C29', '#313733'], 3: ['#41566C', '#F8FAFB', '#F1F5F8', '#C6D2DD', '#24384C', '#2F6FF0', '#C9D4DE', '#D8E0E8'] }[document.documentElement.dataset.look];
+  const colour = document.documentElement.dataset.color, night = colour === 'E', blend = (a, b, t) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
+  const P = !colour ? (document.documentElement.dataset.look === '2' ? ['#7D877F', '#4A524C', '#343A36', '#3B423D', '#0D0F0E', '#FFBE3D', '#272C29', '#313733'] : ['#4A5159', '#F1F2F3', '#F1F2F3', '#D9DDE0', '#2B3035', tone('hot'), '#E3E6E8', '#EEF0F1']) : night ? ['#8E7BE0', tone('band'), '#4A3D96', '#3A2F7C', '#0E0926', tone('hot'), '#322871', '#41358A'] : [tone('side'), tone('c2'), blend(tone('band'), '#ffffff', .25), blend(tone('side'), '#ffffff', .72), tone('ink'), tone('hot'), blend(tone('band'), '#ffffff', .62), blend(tone('band'), '#ffffff', .85)];
   const [cream, coral, teal, deep, ink, sun, floor, dockFloor] = P.map(M), dark = document.documentElement.dataset.look === '2';
-  const tones = [card('#E2A65A', '#F6DDB4'), card('#D8934A', '#F0CF9F'), card('#EDBC78', '#FBE8C8')], lowCard = card('#E8503A', '#FBC8B8'), litCard = card(P[5], dark ? '#FFE3A6' : '#FFFFFF');
+  const tones = [card('#E2A65A', '#F6DDB4'), card('#D8934A', '#F0CF9F'), card('#EDBC78', '#FBE8C8')], lowCard = card('#E8503A', '#FBC8B8'), litCard = card(P[5], '#FFFFFF');
   add(world, 16.6, .5, 13.4, floor, 1.2, -.27, 0, .2); add(world, 16.6, 1.9, .26, teal, 1.2, .9, -6.6); add(world, .26, 1.9, 13.4, teal, -7, .9, 0);
   
   const SH = .95, spots = {}, racks = {}, ZS = { A: 3.9, B: .1, C: -4 };   // the tallest rack stands at the back
@@ -30,7 +31,7 @@ function buildModel(canvas, tag, onPick) {
   const lift = new T.Group(); add(lift, 1.05, .42, .72, sun, 0, .42, 0, .1); add(lift, .3, .4, .66, ink, -.4, .78, 0, .06); add(lift, .3, .42, .34, coral, -.1, .92, 0, .1); { const head = new T.Mesh(new T.SphereGeometry(.14, 20, 14), M('#8A4B2F')); head.position.set(-.08, 1.22, 0); const hat = new T.Mesh(new T.SphereGeometry(.16, 20, 10, 0, 6.3, 0, 1.4), cream); hat.position.set(-.08, 1.25, 0); lift.add(head, hat); }
   for (const z of [-.3, .3]) { add(lift, .05, .95, .05, ink, .3, 1.08, z); add(lift, .05, .95, .05, ink, -.42, 1.08, z); add(lift, .06, 1.6, .06, ink, .58, .86, z * .6); add(lift, .72, .05, .1, ink, .95, .16, z * .6); for (const x of [-.34, .34]) { const w = new T.Mesh(new T.CylinderGeometry(.2, .2, .14, 24), ink); w.rotation.x = Math.PI / 2; w.position.set(x, .2, z * 1.15); w.castShadow = true; lift.add(w); } } add(lift, .95, .05, .74, ink, -.06, 1.56, 0); add(lift, .62, .5, .6, tones[2], .98, .45, 0); world.add(lift);
   const route = new T.CatmullRomCurve3([[3.6, 1.9], [3.8, -1], [2.4, -2], [-3, -2], [-6.1, -2], [-6.3, -.2], [-6.1, 1.9], [-2, 2]].map(([x, z]) => new T.Vector3(x, 0, z)), true);
-  scene.add(new T.HemisphereLight('#FFFFFF', '#AEB6BD', dark ? 1.5 : 2)); const light = new T.DirectionalLight('#FFF8EE', dark ? 2.2 : 1.7); light.position.set(8, 13, 6); light.castShadow = true; light.shadow.mapSize.set(2048, 2048); Object.assign(light.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 36 }); light.shadow.normalBias = .04; light.shadow.radius = 4; scene.add(light);
+  scene.add(new T.HemisphereLight('#FFFFFF', '#AEB6BD', night ? 1.7 : 2)); const light = new T.DirectionalLight('#FFF8EE', night ? 2 : 1.7); light.position.set(8, 13, 6); light.castShadow = true; light.shadow.mapSize.set(2048, 2048); Object.assign(light.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 36 }); light.shadow.normalBias = .04; light.shadow.radius = 4; scene.add(light);
 
   function fill() {   // boxes for what is really in each spot: more stock, more boxes
     Object.entries(spots).forEach(([code, s], at) => { s.kids.forEach(k => { s.g.remove(k); k.geometry.dispose(); }); s.kids = []; const its = db.items.filter(i => i.spots[code]), qty = its.reduce((a, i) => a + i.spots[code], 0); if (!qty) return;
@@ -47,14 +48,14 @@ function buildModel(canvas, tag, onPick) {
     const hits = ray.intersectObjects([...Object.values(racks), dock].filter(g => g.visible), true).filter(h => h.object.userData.code); if (!hits.length) return onPick(null, null);
     // First click opens the rack; once it is open, a click picks the spot
     const u = hits[0].object.userData; onPick(u.rack, u.rack === rack || u.rack === 'DOCK' || spots[u.code].kids.length ? u.code : null); });
-  function size() { W = canvas.clientWidth; H = canvas.clientHeight; r.setSize(W, H, false); half = innerWidth > 860 ? Math.max(dark ? 9.4 : 8.6, 12.6 * H / W) : Math.max(6.4, 10 * H / W); } addEventListener('resize', size); size();
-  const v = new T.Vector3();
+  function size() { W = canvas.clientWidth; H = canvas.clientHeight; r.setSize(W, H, false); half = canvas.dataset.fit ? (W > 600 ? Math.max(8.4, 11 * H / W) : Math.max(7.6, 11 * H / W)) : innerWidth > 860 ? Math.max(dark ? 9.4 : 8.6, 12.6 * H / W) : Math.max(6.4, 10 * H / W); } addEventListener('resize', size); size();
+  const v = new T.Vector3(); let seen = true; new IntersectionObserver(e => { seen = e[0].isIntersecting; }).observe(canvas);
   function frame(now) {
-    requestAnimationFrame(frame); const step = calm ? 1 : .09, wide = innerWidth > 860, open = rack && rack !== 'DOCK';
+    requestAnimationFrame(frame); if (!seen) return; const step = calm ? 1 : .09, wide = innerWidth > 860, open = rack && rack !== 'DOCK';
     if (open) aim.set(racks[rack].position.x, RACKS[rack].shelves * SH / 2, racks[rack].position.z); else if (rack) aim.set(5.4, .8, -3); else aim.set(1.2, .8, 0);
     target.lerp(aim, step); zoom = mix(zoom, open ? (rack === 'C' ? 1.35 : 1.5) : rack ? 1.4 : 1, step); spin = mix(spin, goal + (open ? -.42 : 0), step);
     const a = Math.PI / 4 + spin; cam.position.set(target.x + Math.sin(a) * 24, target.y + mix(17, 11, open ? 1 : 0), target.z + Math.cos(a) * 24); cam.lookAt(target);
-    const hh = half / zoom; cam.top = hh; cam.bottom = -hh; cam.left = -hh * W / H; cam.right = hh * W / H; if (wide) cam.setViewOffset(W, H, rack ? W * .04 : -W * .05, dark ? -H * .035 : 0, W, H); else cam.clearViewOffset(); cam.updateProjectionMatrix();
+    const hh = half / zoom; cam.top = hh; cam.bottom = -hh; cam.left = -hh * W / H; cam.right = hh * W / H; if (wide && !canvas.dataset.fit) cam.setViewOffset(W, H, rack ? W * .04 : -W * .05, dark ? -H * .035 : 0, W, H); else cam.clearViewOffset(); cam.updateProjectionMatrix();
     // Racks standing in front of the open one drop through the floor so it can be seen
     for (const [n, g] of Object.entries(racks)) { const sink = (open && ZS[n] > ZS[rack]) || false; g.position.y = mix(g.position.y, sink ? -5.2 : 0, step); g.visible = g.position.y > -3.6; }
     for (const [code, s] of Object.entries(spots)) { const on = code === spot; s.hit.material.opacity = mix(s.hit.material.opacity, on ? (s.kids.length ? .25 : .55) : 0, step); s.kids.forEach(k => { k.material = on ? litCard : k.userData.base; k.position.z = mix(k.position.z, k.userData.z + (on && !s.dock ? .34 : 0), step); }); }
