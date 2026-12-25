@@ -47,7 +47,7 @@ A comprehensive web-based inventory management platform designed for small-to-me
 
 ###  **Modern User Experience**
 - **Responsive Design** - Works perfectly on desktop, tablet, and mobile
-- **Dark Theme UI** - Modern, professional interface with smooth animations
+- **Clean, light interface** - One clear main action per page, with small 3D details
 - **Progressive Enhancement** - JavaScript-enhanced UX with graceful degradation
 - **Real-Time Updates** - Live notifications and status updates
 - **Intuitive Navigation** - User-friendly interface with contextual help
