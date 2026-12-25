@@ -193,10 +193,15 @@ echo $license;
             </ul>
             <h3>Add, edit and remove</h3>
             <ul>
-                <li><strong>Add item</strong> opens a panel for the SKU, name, category, price, stock, warning level and status. Use <strong>Save and add another</strong> to enter several in a row. If the SKU already exists, that item opens instead, so you never get duplicates.</li>
-                <li><strong>Edit</strong> on a row opens the same panel with the item's price, stock (with − and + buttons), warning level and status.</li>
+                <li><strong>Add item</strong> opens a panel for the SKU, name, category, selling price, cost, stock, warning level and status. Use <strong>Save and add another</strong> to enter several in a row. If the SKU already exists, that item opens instead, so you never get duplicates.</li>
+                <li><strong>Edit</strong> on a row opens the same panel with the item's selling price, cost, stock (with − and + buttons), warning level and status.</li>
+                <li><strong>Adjust</strong> is the quick way to say you took some out or put some in. Enter how many and why; the new count is worked out for you and logged.</li>
                 <li>To remove, use the bin on a row, <strong>Remove this item</strong> in the edit panel, or tick several rows and choose <strong>Remove selected</strong>. You're always asked first, and removals are logged.</li>
             </ul>
+            <h3>Selling price and cost</h3>
+            <p>The <strong>selling price</strong> is yours to set and is never changed by an order. The <strong>cost</strong> is what you pay per unit, and receiving an order updates it. A brand new item starts with its selling price equal to its cost, so check it after the first delivery.</p>
+            <h3>Import stock you already have</h3>
+            <p><a href="stockImport.php">Import stock</a> puts a CSV file straight into inventory. It needs columns for SKU, Name and Stock; Category, Description, Price, Cost and Warning level are optional. You choose whether items you already have are left alone or updated. If any row has a problem, nothing is imported and each problem is listed.</p>
             <h3>Download</h3>
             <p><strong>Download CSV</strong> saves whatever you're looking at, every page of it: all items, a search, a category or the low stock view.</p>
         </section>
@@ -213,7 +218,7 @@ echo $license;
             <h3>Reorder</h3>
             <ol>
                 <li>Click <strong>Reorder these</strong> in the low stock summary, or tick items on any view and choose <strong>Create restock order</strong>.</li>
-                <li>Each item is suggested enough to bring it up to three times its warning level. Change the quantities, prices and expected delivery date as needed.</li>
+                <li>Each item is suggested enough to bring it up to three times its warning level. Change the quantities, unit costs and expected delivery date as needed.</li>
                 <li><strong>Create order</strong> adds it to <a href="orderManagement.php">Incoming orders</a>, waiting for delivery.</li>
             </ol>
         </section>
@@ -230,7 +235,7 @@ SKU102,USB Cable,Electronics,1m braided cable,6.49,200,30,Ordered</pre>
             <h3>Receive a delivery</h3>
             <ol>
                 <li>When the delivery arrives, click <strong>Mark received</strong>.</li>
-                <li>Check each line against what came. Change the quantity received or the unit price for anything different. Each row says <em>As ordered</em>, <em>Short</em>, <em>Extra</em>, <em>Not received</em> or <em>Price changed</em>, and the total updates.</li>
+                <li>Check each line against what came. Change the quantity received or the unit cost for anything different. Each row says <em>As ordered</em>, <em>Short</em>, <em>Extra</em>, <em>Not received</em> or <em>Price changed</em>, and the total updates.</li>
                 <li><strong>Confirm receipt</strong> adds what arrived to inventory, saves the corrected order and total, and logs every difference.</li>
             </ol>
             <p>Before it arrives you can <strong>Edit</strong> a pending order, or delete it from the ⋯ menu. View, CSV and PDF are in the ⋯ menu too.</p>

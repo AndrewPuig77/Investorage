@@ -413,7 +413,7 @@ echo $license;
       <div class="container">
         <div class="section-head">
           <h2>Up and running in three steps</h2>
-          <p>Already keep stock in a spreadsheet? Copy it into the CSV template and import it.</p>
+          <p>Already keep stock in a spreadsheet? Save it as CSV and import it.</p>
         </div>
         <div class="row g-4">
           <div class="col-md-4">
@@ -430,7 +430,7 @@ echo $license;
               <span class="step-num">2</span>
               <div>
                 <h3>Add your stock</h3>
-                <p>Enter items one by one, or import an order file to bring a batch in at once.</p>
+                <p>Import the spreadsheet you already have, or enter items one by one.</p>
               </div>
             </div>
           </div>
