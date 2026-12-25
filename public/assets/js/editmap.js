@@ -5,7 +5,7 @@
   // Feet don't fit in whole centimetres, so 2 cm of overlap is only rounding
   const TOUCH = 2, first = copy(start.buildings);
   let S = { unit: start.unit, buildings: start.buildings }, open = null, picked = -1, tool = 'pick', scale = 1, fitted = 1, saved, model = null, looking = false;
-  const past = []; let lastTag = '';
+  const past = [], unfolded = new Set(); let lastTag = '';
 
   const ONE = () => S.unit === 'ft' ? 30.48 : 100, STEP = () => S.unit === 'ft' ? 30.48 : 25, cm = n => Math.round(n * ONE()), show = n => S.unit === 'ft' ? Math.round(n / ONE() * 20) / 20 : n / 100, say = n => show(n) + ' ' + S.unit, snap = n => Math.round(Math.round(n / STEP()) * STEP());
   const here = () => open === null ? null : S.buildings[open], list = () => open === null ? S.buildings : here().areas, now = () => list()[picked];
@@ -100,28 +100,32 @@
   // --- the panel
   const num = (id, text, value, extra = '') => `<label>${text} <input class="form-control" type="number" inputmode="decimal" step="any" min="0" id="${id}" value="${value}" ${extra}></label>`;
   const sizes = a => `<div class="pair">${num('fw', `Width (${S.unit})`, show(a.w))}${num('fd', `Depth (${S.unit})`, show(a.d))}${num('fx', `From the left (${S.unit})`, show(a.x))}${num('fy', `From the top (${S.unit})`, show(a.y))}</div>`;
-  const named = (a, hint) => `<label>Name <input class="form-control" id="fname" maxlength="60" value="${esc(a.name)}"></label>` + (a.kind === 'zone' ? '' : `<label>Short code <input class="form-control" id="fcode" maxlength="10" autocapitalize="characters" value="${esc(a.code)}" aria-describedby="hint"></label><p class="muted" id="hint">${hint}</p>`);
+  // What most people never touch stays folded, and stays open once opened
+  const fold = (key, title, inner) => `<details data-fold="${key}"${unfolded.has(key) ? ' open' : ''}><summary>${title}</summary>${inner}</details>`;
+  const nameField = a => `<label>Name <input class="form-control" id="fname" maxlength="60" value="${esc(a.name)}"></label>`;
+  const codeField = (a, hint) => (a.kind === 'zone' ? '' : `<label>Short code <input class="form-control" id="fcode" maxlength="10" autocapitalize="characters" value="${esc(a.code)}" aria-describedby="hint"></label><p class="muted" id="hint">${hint}</p>`);
   const hintFor = a => a.kind === 'rack' ? `Spots ${esc(a.code)}-1-1 to ${esc(a.code)}-${a.bays}-${a.shelves}, ${(a.bays * a.shelves).toLocaleString('en-US')} in all. Bay first, then shelf from the floor.` : a.kind === 'open' ? `Its one spot is called ${esc(a.code)}.` : `Goes in front of spot names when you have more than one building, like ${esc(a.code)}-B-2-3.`;
   function panel(focusId) {
     const a = now(), b = here(), P = $('panel'); let h = '';
     if (a && b) {
       const rack = a.kind === 'rack', flat = a.w >= a.d;
-      h = `<h2>${esc(a.name)}</h2>${named(a, hintFor(a))}`;
+      h = `<h2>${esc(a.name)}</h2>${nameField(a)}`;
       if (rack) h += `<div class="pair">${num('fbays', 'Bays wide', a.bays, `max="${MOST.bays}"`)}${num('fshelves', 'Shelves high', a.shelves, `max="${MOST.shelves}"`)}</div>`;
-      h += sizes(a);
-      if (rack) h += num('fsh', `Shelf height (${S.unit}), if you know it`, a.shelfHeight ? show(a.shelfHeight) : '', `placeholder="${show(start.shelf)}"`) + `<button type="button" class="btn btn-secondary" id="turn">Turn it</button><p class="muted">The thick line is its front.</p>`;
-      if (a.kind !== 'zone') h += `<fieldset><legend>Add more like this</legend><div class="pair">${num('cn', 'How many', 1, 'max="500"')}${num('cgap', `Gap (${S.unit})`, rack ? (S.unit === 'ft' ? 10 : 3) : 1)}</div><label>Which way <select class="form-select" id="cway">${[['down', 'Down'], ['up', 'Up'], ['right', 'To the right'], ['left', 'To the left']].map(([v, t]) => `<option value="${v}"${(flat ? 'down' : 'right') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>${rack ? '<label class="check"><input type="checkbox" id="cpairs"> Back to back, in pairs</label>' : ''}<button type="button" class="btn" id="copy">Add them</button></fieldset>`;
+      if (rack) h += `<button type="button" class="btn btn-secondary" id="turn">Turn it</button><p class="muted">The thick line is its front.</p>`;
+      if (a.kind !== 'zone') h += fold('more', 'Add more like this', `<div class="pair">${num('cn', 'How many', 1, 'max="500"')}${num('cgap', `Gap (${S.unit})`, rack ? (S.unit === 'ft' ? 10 : 3) : 1)}</div><label>Which way <select class="form-select" id="cway">${[['down', 'Down'], ['up', 'Up'], ['right', 'To the right'], ['left', 'To the left']].map(([v, t]) => `<option value="${v}"${(flat ? 'down' : 'right') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>${rack ? '<label class="check"><input type="checkbox" id="cpairs"> Back to back, in pairs</label>' : ''}<button type="button" class="btn" id="copy">Add them</button>`);
+      h += fold('exact', 'Exact size and short code', codeField(a, hintFor(a)) + sizes(a) + (rack ? num('fsh', `Shelf height (${S.unit}), if you know it`, a.shelfHeight ? show(a.shelfHeight) : '', `placeholder="${show(start.shelf)}"`) : ''));
       h += `<button type="button" class="link" id="gone">Remove ${esc(a.name)}</button>`;
     } else {
       const c = a || b;
-      if (c) h = `<h2>${esc(c.name)}</h2>${named(c, hintFor(c))}${a ? sizes(c) : `<div class="pair">${num('fw', `Width (${S.unit})`, show(c.w))}${num('fd', `Depth (${S.unit})`, show(c.d))}</div>`}` + (a ? `<button type="button" class="btn" id="goin">Go inside</button>` : '');
+      if (c) h = `<h2>${esc(c.name)}</h2>${nameField(c)}<div class="pair">${num('fw', `Width (${S.unit})`, show(c.w))}${num('fd', `Depth (${S.unit})`, show(c.d))}</div>` + (a ? `<button type="button" class="btn" id="goin">Go inside</button>` : '');
       else h = `<h2>The whole site</h2><p class="muted">${S.buildings.length === 1 ? 'One building' : S.buildings.length + ' buildings'}. Pick one to change it, or go inside to add its racks.</p>`;
-      h += `<label>Measure in <select class="form-select" id="funit"><option value="ft"${S.unit === 'ft' ? ' selected' : ''}>Feet</option><option value="m"${S.unit === 'm' ? ' selected' : ''}>Metres</option></select></label>`;
+      const unit = `<label>Measure in <select class="form-select" id="funit"><option value="ft"${S.unit === 'ft' ? ' selected' : ''}>Feet</option><option value="m"${S.unit === 'm' ? ' selected' : ''}>Metres</option></select></label>`; h += c ? fold('exact', 'Short code and units', codeField(c, hintFor(c)) + unit) : unit;
       if (a && S.buildings.length > 1) h += `<button type="button" class="link" id="gone">Remove ${esc(a.name)}</button>`;
     }
     P.innerHTML = h; if (focusId && $(focusId)) $(focusId).focus();
     $('tip').textContent = tool !== 'pick' ? 'Drag on the floor to draw it, or tap where it should go.' : open === null ? 'Drag a building to where it stands on your plot. Double-click it to go inside.' : 'Drag a box to move it. Drag the floor to look around, and use + and − to zoom.';
   }
+  $('panel').addEventListener('toggle', e => { const key = e.target.dataset.fold; if (key) unfolded[e.target.open ? 'add' : 'delete'](key); }, true);
   const target = () => now() || here();
   $('panel').addEventListener('input', e => {
     const a = target(), v = e.target.value; if (!a) return;
@@ -150,7 +154,7 @@
   function tools() { document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === tool)); ground.classList.toggle('adding', tool !== 'pick'); }
   $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'look') return look(); if (b.dataset.zoom) { const z = +b.dataset.zoom; if (looking) return z ? model.zoom(1 / z) : model.home(); return z ? zoomTo(scale * z) : whole(); }
     // From the keyboard there is nothing to drag, so it goes in the first free place
-    if (looking) look(); if (b.dataset.tool !== 'pick' && e.detail === 0) return addSomewhere(b.dataset.tool); tool = b.dataset.tool; tools(); panel(); });
+    if (looking) look(); if (e.detail === 0) return addSomewhere(b.dataset.tool); tool = tool === b.dataset.tool ? 'pick' : b.dataset.tool; tools(); panel(); });
   const point = e => { const r = ground.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale }; };
   ground.addEventListener('pointerdown', e => {
     if (e.button) return; const p0 = point(e), el = e.target.closest('.thing'), i = el && tool === 'pick' ? +el.dataset.i : -1, a = i >= 0 ? list()[i] : null, grip = a && e.target.classList.contains('grip'), from = a && { ...a }, sx = view.scrollLeft, sy = view.scrollTop, tag = 'drag' + e.timeStamp; let ghost = null, r = null, moved = false;

@@ -54,11 +54,10 @@ $conn->close();
         </header>
         <p class="alert alert-danger" id="error" role="alert" hidden></p>
         <div class="tools" id="tools" role="group" aria-label="Drawing tools">
-            <button type="button" data-tool="pick" aria-pressed="true">Select and move</button>
-            <button type="button" data-tool="rack" data-in>Add a rack</button>
-            <button type="button" data-tool="open" data-in>Add an open area</button>
-            <button type="button" data-tool="zone" data-in>Add a zone</button>
-            <button type="button" data-tool="building" data-site>Add a building</button>
+            <button type="button" data-tool="rack" data-in aria-pressed="false">Add a rack</button>
+            <button type="button" data-tool="open" data-in aria-pressed="false">Add an open area</button>
+            <button type="button" data-tool="zone" data-in aria-pressed="false">Add a zone</button>
+            <button type="button" data-tool="building" data-site aria-pressed="false">Add a building</button>
             <span class="gap"></span>
             <button type="button" data-zoom="1.4" aria-label="Zoom in">+</button>
             <button type="button" data-zoom="0.7" aria-label="Zoom out">&minus;</button>
