@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Inventory | Investorage preview</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="look.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; } .filters input[type=search] { flex: 1 1 280px; min-width: 0; }
+.chip { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border: 1px solid var(--field); border-radius: var(--r); background: var(--surface); } .chip input, .way input { width: 18px; height: 18px; accent-color: var(--go); }
+.none { padding: 44px 24px; }
+dialog h2 { margin-bottom: 4px; } .way { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0; } .way label { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--field); border-radius: var(--r); cursor: pointer; } .way input { position: absolute; opacity: 0; } .way label:has(:checked) { background: var(--ink); color: var(--bg); } .way label:has(:focus-visible) { outline: 3px solid var(--hot); outline-offset: 2px; }
+#after { min-height: 1.5em; margin: 14px 0; } .ends { display: flex; justify-content: flex-end; gap: 10px; }
+@media (max-width: 860px) { thead, .c, .p { display: none; } tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 14px; align-items: center; padding: 14px; border-bottom: 1px solid var(--line); } tr:last-child { border: 0; } td { padding: 0; border: 0; } td:nth-child(3) { grid-row: 2; grid-column: 1 / -1; } .filters input[type=search] { flex-basis: 100%; } .filters select { flex: 1; min-width: 0; } }
+</style>
+</head>
+<body data-page="inventory">
+<main class="page"><div class="page-in">
+  <div class="head"><h1>Inventory</h1></div>
+  <div class="filters"><input type="search" id="q" aria-label="Find an item or a spot" placeholder="Find an item or a spot" autocomplete="off"><select id="cat" aria-label="Category"><option value="">All categories</option><option>Electronics</option><option>Furniture</option><option>Supplies</option></select><label class="chip"><input type="checkbox" id="low">Running low</label></div>
+  <div class="sheet"><table><thead><tr><th>Item</th><th class="c">Category</th><th>Where</th><th class="num p">Price</th><th class="num">In stock</th><th><span style="position:absolute;clip-path:inset(50%)">Adjust</span></th></tr></thead><tbody id="rows"></tbody></table></div>
+</div></main>
+<dialog id="d" aria-labelledby="dn"><form method="dialog"><h2 id="dn"></h2><p class="muted" id="ds"></p>
+  <div class="way"><label><input type="radio" name="way" value="-1" checked>Take out</label><label><input type="radio" name="way" value="1">Put in</label></div>
+  <div class="stepper"><button type="button" data-by="-1" aria-label="One less">&minus;</button><input type="number" id="n" min="1" value="1" aria-label="How many"><button type="button" data-by="1" aria-label="One more">+</button></div>
+  <p id="after" role="status"></p><div class="ends"><button type="button" class="btn line" id="no">Cancel</button><button type="button" class="btn" id="yes">Save</button></div></form></dialog>
+<script src="site.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), d = $('d'); let item;
+  $('q').value = new URLSearchParams(location.search).get('q') || '';
+  function draw() {
+    const list = ($('q').value.trim() ? find($('q').value) : db.items).filter(i => (!$('cat').value || i.cat === $('cat').value) && (!$('low').checked || level(i)));
+    $('rows').innerHTML = list.map(i => { const l = level(i), w = waiting(i); return `<tr><td><b>${esc(i.name)}</b><small>${i.sku}</small></td><td class="c">${i.cat}</td><td><div class="spots">${Object.keys(i.spots).map(c => `<a class="spot" href="map.html?spot=${c}" aria-label="Show ${c} on the map">${c === 'DOCK' ? 'Dock' : c}</a>`).join('')}${w > 0 ? `<a class="state near" href="map.html">${w} to put away</a>` : ''}</div></td><td class="num p">${money(i.price)}</td><td class="num"><span class="stock">${i.stock}</span>${l ? `<br><span class="state ${l}">${LEVEL[l]}</span>` : ''}</td><td class="num"><button class="btn line small" data-sku="${i.sku}" aria-label="Adjust ${esc(i.name)}">Adjust</button></td></tr>`; }).join('') || '<tr><td class="none" colspan="6">Nothing matches. Try a shorter name, or clear the filters.</td></tr>';
+  }
+  const sum = () => { const n = Math.floor(+$('n').value), way = +d.querySelector('[name=way]:checked').value, next = item.stock + way * n, ok = n >= 1 && next >= 0; $('after').innerHTML = !(n >= 1) ? 'Enter a number, 1 or more.' : ok ? `Stock goes from ${item.stock} to <b>${next}</b>` : `Only ${item.stock} in stock.`; $('yes').disabled = !ok; return next; };
+  $('rows').addEventListener('click', e => { const b = e.target.closest('[data-sku]'); if (!b) return; item = db.items.find(i => i.sku === b.dataset.sku); $('dn').textContent = item.name; $('ds').textContent = `${item.stock} in stock`; $('n').value = 1; d.querySelector('[value="-1"]').checked = true; sum(); d.showModal(); });
+  d.addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (b) $('n').value = Math.max(1, +$('n').value + +b.dataset.by); if (item) sum(); }); d.addEventListener('input', sum);
+  d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); $('yes').click(); });
+  $('no').onclick = () => d.close();
+  $('yes').onclick = () => { const next = sum(); if ($('yes').disabled) return; const diff = next - item.stock; setStock(item, next); db.log.unshift([diff < 0 ? 'Taken out' : 'Put in', `${Math.abs(diff)} ${item.name}`]); save(); d.close(); draw(); toast(`${item.name}: ${next} in stock.`); };
+  ['q', 'cat', 'low'].forEach(k => $(k).addEventListener('input', draw)); draw();
+})();
+</script>
+</body>
+</html>
