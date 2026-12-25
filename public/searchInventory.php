@@ -767,7 +767,10 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             .inv-table th:nth-child(7), .inv-table td:nth-child(7) { display: none; }
             .inv-table th, .inv-table td { padding-left: 6px; padding-right: 6px; }
             .inv-table .stock-bar, .inv-table .row-actions .btn-icon, .inv-table .btn-row span { display: none; }
-            .inv-table .btn-row { min-width: 44px; min-height: 44px; }
+            .inv-table .btn-row { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+            .inv-table th, .inv-table td { padding-left: 4px; padding-right: 4px; }
+            .inv-table .stock-cell { gap: 0; }
+            .inv-table .stock-cell .num { width: auto; }
         }
     </style>
 </head>
