@@ -1,41 +1,34 @@
 <?php
+// removeOrder.php - deletes an incoming order and its items
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
+include '../includes/orderAccess.php';
 
+if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
+    header("Location: ../logIn.php");
+    exit();
+}
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_POST['orderID'])) {
     die("Invalid request.");
 }
 $orderID = $_POST['orderID'];
-$UserID = $_SESSION["userID"];
-$Role   = isset($_SESSION["Role"]) ? strtolower($_SESSION["Role"]) : "";
-$isAdmin = ($Role === "admin");
 
-if ($isAdmin) {
-    $query = "DELETE FROM Orders WHERE OrderID = ?";
-    $stmt = $conn->prepare($query);
-    $stmt->bind_param("s", $orderID);
-} else {
-    $query = "DELETE FROM Orders WHERE OrderID = ? AND UserID = ?";
-    $stmt = $conn->prepare($query);
-    $stmt->bind_param("si", $orderID, $UserID);
+// Must be in this warehouse, and staff can only delete their own
+if (!findAccessibleOrder($conn, $orderID)) {
+    header("Location: ../orderManagement.php?error=" . urlencode("Order not found, or you do not have permission to delete it."));
+    exit();
 }
+
+$stmt = $conn->prepare("DELETE FROM OrderItems WHERE OrderID = ?");
+$stmt->bind_param("s", $orderID);
 $stmt->execute();
 $stmt->close();
 
-// Also delete related order items.
-if ($isAdmin) {
-    $query2 = "DELETE FROM OrderItems WHERE OrderID = ?";
-    $stmt2 = $conn->prepare($query2);
-    $stmt2->bind_param("s", $orderID);
-} else {
-    $query2 = "DELETE FROM OrderItems WHERE OrderID = ? AND User_Id = ?";
-    $stmt2 = $conn->prepare($query2);
-    $stmt2->bind_param("si", $orderID, $UserID);
-}
-$stmt2->execute();
-$stmt2->close();
+$stmt = $conn->prepare("DELETE FROM Orders WHERE OrderID = ?");
+$stmt->bind_param("s", $orderID);
+$stmt->execute();
+$stmt->close();
 
 mysqli_close($conn);
 header("Location: ../orderManagement.php?message=" . urlencode("Order removed successfully."));
 exit();
-?>
