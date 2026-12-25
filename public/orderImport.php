@@ -233,10 +233,6 @@ if (!isset($_SESSION["userID"])) {
           <label class="form-check-label" for="skipDuplicates">Skip SKUs that appear twice in the file</label>
         </div>
         <div class="form-check">
-          <input class="form-check-input" type="checkbox" id="validateStock" checked>
-          <label class="form-check-label" for="validateStock">Reject negative quantities</label>
-        </div>
-        <div class="form-check">
           <input class="form-check-input" type="checkbox" id="autoGenerateOrderID" checked>
           <label class="form-check-label" for="autoGenerateOrderID">Create an order ID if the file has none</label>
         </div>
@@ -370,6 +366,10 @@ if (!isset($_SESSION["userID"])) {
     return data;
   }
 
+  function isWhole(value) {
+    return /^\d+$/.test(String(value).trim());
+  }
+
   function validateAndPreview() {
     validItems = [];
     invalidItems = [];
@@ -381,11 +381,11 @@ if (!isset($_SESSION["userID"])) {
       const errors = [];
       const missing = requiredFields.filter(function (field) { return !item[field] || item[field].toString().trim() === ''; });
       if (missing.length) errors.push('Missing ' + missing.join(', '));
-      if (item.SalesPrice && isNaN(parseFloat(item.SalesPrice))) errors.push('SalesPrice must be a number');
-      if (item.Stock && isNaN(parseInt(item.Stock))) errors.push('Stock must be a whole number');
-      if (item.LowStockWarning && isNaN(parseInt(item.LowStockWarning))) errors.push('LowStockWarning must be a whole number');
+      // Same rules as includes/orderRules.php, which has the final say
+      if (item.SalesPrice && !(String(item.SalesPrice).trim() !== '' && Number(item.SalesPrice) >= 0)) errors.push('SalesPrice must be a number, 0 or more');
+      if (item.Stock && !isWhole(item.Stock)) errors.push('Stock must be a whole number, 0 or more');
+      if (item.LowStockWarning && !isWhole(item.LowStockWarning)) errors.push('LowStockWarning must be a whole number, 0 or more');
       if (item.Status && !validStatuses.includes(item.Status)) errors.push('Status must be one of ' + validStatuses.join(', '));
-      if (document.getElementById('validateStock').checked && parseInt(item.Stock) < 0) errors.push('Stock cannot be negative');
 
       if (errors.length > 0) {
         invalidItems.push(Object.assign({}, item, { _errors: errors, _index: index }));
