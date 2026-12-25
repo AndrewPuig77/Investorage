@@ -67,7 +67,7 @@ if (!isset($_SESSION["userID"])) {
       gap: 8px;
       min-height: 150px;
       padding: 20px;
-      border: 2px dashed #3A4352;
+      border: 2px dashed var(--ink);
       border-radius: 12px;
       text-align: center;
       color: var(--text-secondary);
@@ -78,7 +78,7 @@ if (!isset($_SESSION["userID"])) {
     .drop-zone:focus-visible,
     .drop-zone.dragover {
       border-color: var(--primary-color);
-      background: rgba(110,168,222,.06);
+      background: var(--raise);
       outline: none;
     }
 
@@ -100,7 +100,7 @@ if (!isset($_SESSION["userID"])) {
 
     .inline-error {
       font-size: 0.8125rem;
-      color: #F5999B;
+      color: var(--red);
     }
 
     .summary-row {
@@ -123,7 +123,7 @@ if (!isset($_SESSION["userID"])) {
     }
 
     .problem {
-      color: #F5999B;
+      color: var(--red);
       font-size: 0.8125rem;
     }
 
@@ -254,7 +254,7 @@ if (!isset($_SESSION["userID"])) {
 
     <!-- Results -->
     <section id="resultsSection" class="panel d-none" aria-live="polite">
-      <div class="panel-bar"><h2 class="panel-title"><i class="fas fa-check-circle" style="color: #6FD3A1" aria-hidden="true"></i> Order imported</h2></div>
+      <div class="panel-bar"><h2 class="panel-title"><i class="fas fa-check-circle" style="color: var(--green)" aria-hidden="true"></i> Order imported</h2></div>
       <div class="panel-pad d-flex flex-column gap-3">
         <div id="resultsSummary" class="stat-tiles"></div>
         <div id="resultsDetails"></div>

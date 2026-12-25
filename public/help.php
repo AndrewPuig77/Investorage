@@ -1,5 +1,5 @@
 <?php
-// help.php - how to use Investorage; open to everyone, with the app sidebar when signed in
+// help.php - how to use Investorage; open to everyone, with the main menu when signed in
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/indexElements.php';
 
@@ -16,7 +16,7 @@ echo $license;
         }
 
         .public-help {
-            padding-top: 100px;
+            padding-top: 24px;
             margin: 0 auto;
         }
 
@@ -58,7 +58,7 @@ echo $license;
             align-items: center;
             min-height: 36px;
             padding: 0 14px;
-            border: 1px solid #2E3541;
+            border: 1px solid var(--field);
             border-radius: 999px;
             color: var(--text-secondary);
             font-size: 0.8125rem;
@@ -67,7 +67,7 @@ echo $license;
 
         .toc a:hover {
             color: var(--text-primary);
-            border-color: #3A4352;
+            border-color: var(--ink);
         }
 
         .help-section {
@@ -110,7 +110,7 @@ echo $license;
             padding: 1px 6px;
             border-radius: 4px;
             background: var(--card-hover);
-            color: #9CC4EA;
+            color: var(--ink);
             font-size: 0.8125rem;
         }
 
@@ -129,7 +129,7 @@ echo $license;
             margin-top: 16px;
             padding: 12px 16px;
             border-radius: 10px;
-            background: rgba(110,168,222,.08);
+            background: var(--raise);
             color: var(--text-secondary);
             font-size: 0.875rem;
         }
@@ -140,8 +140,8 @@ echo $license;
             width: 110px;
         }
 
-        .yes { color: #6FD3A1; }
-        .no { color: #F5999B; }
+        .yes { color: var(--green); }
+        .no { color: var(--red); }
     </style>
 </head>
 <body>
@@ -228,7 +228,7 @@ echo $license;
                 <li><span class="pill pill-watch">Watch</span> stock is within 10 of the warning level.</li>
                 <li><span class="pill pill-ok">Healthy</span> everything else.</li>
             </ul>
-            <p><a href="searchInventory.php?stock=low">Low stock</a> in the sidebar shows Low and Watch items with a count of each.</p>
+            <p><a href="searchInventory.php?stock=low">Low stock</a> at the top of your inventory shows Low and Watch items with a count of each.</p>
             <h3>Reorder</h3>
             <ol>
                 <li>Click <strong>Reorder these</strong> in the low stock summary, or tick items on any view and choose <strong>Create restock order</strong>.</li>

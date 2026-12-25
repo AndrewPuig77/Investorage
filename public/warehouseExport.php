@@ -56,7 +56,7 @@ $conn->close();
             margin-bottom: 6px;
             font-size: 0.875rem;
             font-weight: 500;
-            color: #C9D0DA;
+            color: var(--ink);
         }
 
         .search-box {
@@ -84,7 +84,7 @@ $conn->close();
         }
 
         .data-table tr.selected td {
-            background: rgba(110,168,222,.07);
+            background: var(--raise);
         }
 
         .qty-cell {
@@ -111,7 +111,7 @@ $conn->close();
             height: 18px;
             margin: 0;
             background-color: var(--dark-bg);
-            border-color: #3A4352;
+            border-color: var(--ink);
             cursor: pointer;
         }
 
@@ -144,7 +144,7 @@ $conn->close();
 
         .form-error {
             font-size: 0.8125rem;
-            color: #F5999B;
+            color: var(--red);
         }
     </style>
 </head>

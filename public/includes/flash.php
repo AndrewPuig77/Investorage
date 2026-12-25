@@ -9,7 +9,7 @@ if ($flashText !== ''): ?>
         <div class="d-flex">
             <div class="toast-body">
                 <i class="fas <?php echo $flashError !== '' ? 'fa-exclamation-circle' : 'fa-check-circle'; ?>" aria-hidden="true"
-                   style="color: <?php echo $flashError !== '' ? '#F5999B' : '#6FD3A1'; ?>"></i>
+                   style="color: <?php echo $flashError !== '' ? '#fff' : '#8FD9A8'; ?>"></i>
                 <?php echo htmlspecialchars($flashText); ?>
             </div>
             <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>

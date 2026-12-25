@@ -54,6 +54,12 @@ function formatDay($value) {
   <?php echo $head; ?>
   <title>Orders | Investorage</title>
   <style>
+    .order-id {
+      min-width: 140px;
+      max-width: 170px;
+      overflow-wrap: anywhere;
+    }
+
     .order-filters {
       display: flex;
       flex-wrap: wrap;
@@ -66,7 +72,7 @@ function formatDay($value) {
       gap: 6px;
       min-height: 36px;
       padding: 0 14px;
-      border: 1px solid #2E3541;
+      border: 1px solid var(--field);
       border-radius: 999px;
       color: var(--text-secondary);
       font-size: 0.8125rem;
@@ -113,7 +119,7 @@ function formatDay($value) {
 
       <?php if (!empty($shownOrders)): ?>
       <div class="table-wrap">
-        <table class="data-table" style="min-width: 860px">
+        <table class="data-table" style="min-width: 760px">
           <thead>
             <tr>
               <th>Order</th>
@@ -131,7 +137,7 @@ function formatDay($value) {
               $isPending = $order['OrderStatus'] === 'pending';
           ?>
             <tr>
-              <td><span class="mono"><?php echo $id; ?></span></td>
+              <td class="order-id"><?php echo $id; ?></td>
               <td>
                 <?php if ($isPending): ?>
                   <span class="pill pill-watch">Awaiting delivery</span>

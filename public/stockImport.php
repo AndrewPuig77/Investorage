@@ -29,7 +29,7 @@ $shown = array_slice($problems, 0, 20);
         .import-form { display: flex; flex-direction: column; gap: 24px; max-width: 640px; padding: 24px; }
         .import-form fieldset { margin: 0; padding: 0; border: 0; }
         .import-form legend, .import-form .form-label { margin-bottom: 8px; font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
-        .choice { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 0; cursor: pointer; }
+        .choice { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
         .choice input { flex: none; width: 18px; height: 18px; margin-top: 3px; }
         .choice small { display: block; color: var(--text-muted); }
         .problem-list { margin: 8px 0 0; padding-left: 20px; }

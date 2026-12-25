@@ -299,7 +299,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             gap: 8px;
             height: 44px;
             padding: 0 16px;
-            border: 1px solid #2E3541;
+            border: 1px solid var(--field);
             border-radius: 999px;
             color: var(--text-secondary);
             font-size: 0.875rem;
@@ -308,13 +308,13 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
 
         .chip:hover {
             color: var(--text-primary);
-            border-color: #3A4352;
+            border-color: var(--ink);
         }
 
         .chip.on {
-            background: rgba(224,162,59,.16);
-            border-color: rgba(224,162,59,.45);
-            color: #F0BA5E;
+            background: var(--near-soft);
+            border-color: var(--near);
+            color: var(--near);
         }
 
         .chip-count {
@@ -339,9 +339,9 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             align-items: center;
             gap: 10px 24px;
             padding: 12px 16px;
-            border: 1px solid rgba(224,162,59,.3);
+            border: 1px solid var(--near);
             border-radius: 12px;
-            background: rgba(224,162,59,.06);
+            background: var(--near-soft);
             font-size: 0.875rem;
             color: var(--text-secondary);
         }
@@ -421,7 +421,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
         }
 
         .inv-table tr.selected td {
-            background: rgba(110,168,222,.07);
+            background: var(--raise);
         }
 
         .sort-link {
@@ -453,7 +453,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             height: 18px;
             margin: 0;
             background-color: var(--dark-bg);
-            border-color: #3A4352;
+            border-color: var(--ink);
             cursor: pointer;
         }
 
@@ -469,7 +469,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
 
         .item-sku {
             margin-top: 2px;
-            font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-family: inherit;
             font-size: 0.75rem;
             color: var(--text-muted);
         }
@@ -522,7 +522,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
         .btn-row {
             min-height: 36px;
             padding: 0 12px;
-            border: 1px solid #2E3541;
+            border: 1px solid var(--field);
             border-radius: 8px;
             background: transparent;
             color: var(--text-primary);
@@ -531,7 +531,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
         }
 
         .btn-row:hover {
-            border-color: #3A4352;
+            border-color: var(--ink);
             background: var(--card-hover);
         }
 
@@ -545,23 +545,23 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
         }
 
         .btn-icon:hover {
-            background: rgba(229,103,107,.14);
-            color: #F5999B;
+            background: var(--red-soft);
+            color: var(--red);
         }
 
         .btn-danger-soft {
             min-height: 36px;
             padding: 0 14px;
-            border: 1px solid rgba(229,103,107,.4);
+            border: 1px solid var(--red);
             border-radius: 8px;
-            background: rgba(229,103,107,.12);
-            color: #F5999B;
+            background: var(--red-soft);
+            color: var(--red);
             font-size: 0.8125rem;
             font-weight: 600;
         }
 
         .btn-danger-soft:hover {
-            background: rgba(229,103,107,.2);
+            background: var(--red-soft);
         }
 
         .btn-plain {
@@ -616,7 +616,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
 
         .page-btn:hover {
             color: var(--text-primary);
-            border-color: #3A4352;
+            border-color: var(--ink);
         }
 
         .page-btn.active {
@@ -659,7 +659,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             margin-bottom: 6px;
             font-size: 0.875rem;
             font-weight: 500;
-            color: #C9D0DA;
+            color: var(--ink);
         }
 
         .field-hint {
@@ -693,7 +693,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
         }
 
         .stepper button:hover {
-            border-color: #3A4352;
+            border-color: var(--ink);
         }
 
         .edit-actions {
@@ -715,12 +715,12 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
         /* Adjust stock */
         .adjust-body { display: flex; flex-direction: column; gap: 18px; }
         .adjust-body fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .adjust-body fieldset label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 1px solid #2E3541; border-radius: 10px; cursor: pointer; }
-        .adjust-body fieldset label:has(input:checked) { border-color: var(--link-color); background: rgba(110,168,222,.1); }
+        .adjust-body fieldset label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 1px solid var(--field); border-radius: 10px; cursor: pointer; }
+        .adjust-body fieldset label:has(input:checked) { border-color: var(--link-color); background: var(--raise); }
         .adjust-body .stepper .form-control { font-size: 1.25rem; font-weight: 600; }
         .adjust-result { font-size: 0.9375rem; color: var(--text-secondary); }
         .adjust-result strong { font-size: 1.25rem; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-        .adjust-result.bad, .adjust-result.bad strong { color: #F5999B; }
+        .adjust-result.bad, .adjust-result.bad strong { color: var(--red); }
 
         /* Restock order */
         .restock.modal-content {
@@ -777,7 +777,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
         }
 
         .toast.is-error {
-            border-color: rgba(229,103,107,.45);
+            border-color: var(--red);
         }
 
         @media (max-width: 767.98px) {
@@ -805,7 +805,6 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
     <main class="inv">
         <header class="inv-header">
             <div style="flex: 1 1 280px; min-width: 0">
-                <p>Find, edit and remove items</p>
                 <h1>Inventory</h1>
             </div>
             <a href="stockImport.php" class="btn btn-secondary"><i class="fas fa-file-import" aria-hidden="true"></i> Import stock</a>
@@ -839,7 +838,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
 
             <a class="chip<?php echo $stockFilter === 'low' ? ' on' : ''; ?>"
                href="<?php echo htmlspecialchars(listUrl($currentQuery, ['stock' => $stockFilter === 'low' ? '' : 'low', 'page' => ''])); ?>"
-               aria-pressed="<?php echo $stockFilter === 'low' ? 'true' : 'false'; ?>">
+               <?php echo $stockFilter === 'low' ? 'aria-current="true"' : ''; ?>>
                 <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Low stock
                 <span class="chip-count"><?php echo $lowCount; ?></span>
             </a>
@@ -1023,7 +1022,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                 <h2 class="offcanvas-title" id="editTitle">Edit item</h2>
                 <div class="item-sku" id="editSku"></div>
             </div>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
         </div>
         <div class="offcanvas-body">
             <form class="edit-form" method="post" action="actions/updateItem.php" id="editForm">
@@ -1096,7 +1095,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                 <input type="hidden" name="sku" id="adjustSku">
                 <div class="modal-header">
                     <h2 class="modal-title h5" id="adjustTitle">Adjust stock</h2>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body adjust-body">
                     <fieldset>
@@ -1146,7 +1145,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                         <h2 class="modal-title h5" id="restockTitle">Create restock order</h2>
                         <div class="field-hint" style="margin-top: 2px">Suggested quantities bring each item up to 3× its warning level. Change any of them.</div>
                     </div>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <div class="table-wrap">
@@ -1181,7 +1180,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                 <h2 class="offcanvas-title" id="addTitle">Add item</h2>
                 <div class="field-hint" style="margin-top: 2px">New stock from a supplier? Importing an order adds items for you.</div>
             </div>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
         </div>
         <div class="offcanvas-body">
             <form class="edit-form" method="post" action="actions/addItem.php" id="addForm">
@@ -1265,7 +1264,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             <div class="d-flex">
                 <div class="toast-body">
                     <i class="fas <?php echo $flashError !== '' ? 'fa-exclamation-circle' : 'fa-check-circle'; ?>" aria-hidden="true"
-                       style="color: <?php echo $flashError !== '' ? '#F5999B' : '#6FD3A1'; ?>"></i>
+                       style="color: <?php echo $flashError !== '' ? 'var(--red)' : 'var(--green)'; ?>"></i>
                     <?php echo htmlspecialchars($flashError !== '' ? $flashError : $flashMessage); ?>
                 </div>
                 <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
