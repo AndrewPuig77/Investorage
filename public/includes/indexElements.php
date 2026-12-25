@@ -430,6 +430,8 @@ $head =
   nav.navbar { background: rgba(14,17,22,.88) !important; border-bottom: 1px solid var(--border-color); box-shadow: none; }
   nav.navbar.scrolled { box-shadow: none; }
   nav.navbar .nav-link.btn { min-height: 40px; }
+  nav.navbar .nav-link.btn-primary, nav.navbar .nav-link.btn-primary:hover { color: #fff !important; }
+  nav.navbar .nav-link.btn-warning, nav.navbar .nav-link.btn-warning:hover { color: var(--dark-bg) !important; }
   .site-footer { margin-top: 0; padding: 40px 0; border-top: 1px solid var(--border-color); background: var(--dark-bg); }
   .site-footer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; }
   .site-footer-links { display: flex; flex-wrap: wrap; gap: 8px 24px; }
