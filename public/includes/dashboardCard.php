@@ -172,6 +172,8 @@ $activityStyles = [
     'import'          => ['Import', 'pill-watch'],
     'confirmImport'   => ['Import', 'pill-watch'],
     'export'          => ['Export', 'pill-info'],
+    'adjust'          => ['Adjust', 'pill-info'],
+    'stockImport'     => ['Stock import', 'pill-ok'],
 ];
 
 $hour = (int) date('G');

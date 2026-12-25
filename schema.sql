@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS Inventory (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Audit trail. ChangeType values used: add, updateInventory, removeAll,
--- removeSelected, import, confirmImport, export.
+-- removeSelected, import, confirmImport, export, adjust, stockImport.
 CREATE TABLE IF NOT EXISTS inventory_log (
   LogID      INT AUTO_INCREMENT PRIMARY KEY,
   SKU        VARCHAR(50),
