@@ -152,6 +152,23 @@ while ($row = $result->fetch_assoc()) {
 }
 $stmt->close();
 
+// Where each item on this page is kept
+$itemSpots = [];
+if ($results) {
+    $ids = array_column($results, 'InventoryID');
+    $spotStmt = $conn->prepare("
+        SELECT ss.InventoryID, ss.SpotID, ss.Quantity, s.Code FROM SpotStock ss
+        INNER JOIN Spots s ON s.SpotID = ss.SpotID
+        WHERE ss.InventoryID IN (" . implode(',', array_fill(0, count($ids), '?')) . ") ORDER BY ss.Quantity DESC
+    ");
+    $spotStmt->bind_param(str_repeat('i', count($ids)), ...$ids);
+    $spotStmt->execute();
+    foreach ($spotStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+        $itemSpots[$row['InventoryID']][] = ['id' => (int) $row['SpotID'], 'code' => $row['Code'], 'qty' => (int) $row['Quantity']];
+    }
+    $spotStmt->close();
+}
+
 // Is the warehouse empty, or do the filters just hide everything?
 $hasAnyItems = $totalItems > 0;
 if (!$hasAnyItems) {
@@ -455,6 +472,14 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
             font-size: 0.75rem;
             color: var(--text-muted);
+        }
+
+        .item-spot {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 24px;
+            font-size: 0.8125rem;
         }
 
         .num {
@@ -914,6 +939,9 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                                 <td>
                                     <div class="item-name"><?php echo $name; ?></div>
                                     <div class="item-sku"><?php echo $sku; ?></div>
+                                    <?php if ($kept = $itemSpots[$item['InventoryID']] ?? []): ?>
+                                    <a class="item-spot" href="warehouseMap.php?item=<?php echo urlencode($item['SKU']); ?>" aria-label="Show <?php echo $name; ?> on the map, in <?php echo htmlspecialchars(implode(', ', array_column($kept, 'code'))); ?>"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> <?php echo htmlspecialchars($kept[0]['code']) . (count($kept) > 1 ? ' + ' . (count($kept) - 1) . ' more' : ''); ?></a>
+                                    <?php endif; ?>
                                 </td>
                                 <td><?php echo htmlspecialchars($item['Category'] ?? ''); ?></td>
                                 <td class="num">$<?php echo number_format((float) $item['SalesPrice'], 2); ?>
@@ -929,7 +957,8 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                                 <td>
                                     <div class="row-actions">
                                         <button type="button" class="btn-row adjust-btn" aria-label="Adjust stock of <?php echo $name; ?>"
-                                                data-sku="<?php echo $sku; ?>" data-name="<?php echo $name; ?>" data-stock="<?php echo $stockLevel; ?>">
+                                                data-sku="<?php echo $sku; ?>" data-name="<?php echo $name; ?>" data-stock="<?php echo $stockLevel; ?>"
+                                                data-spots="<?php echo htmlspecialchars(json_encode($itemSpots[$item['InventoryID']] ?? [])); ?>">
                                             <i class="fas fa-exchange-alt" aria-hidden="true"></i> <span>Adjust</span>
                                         </button>
                                         <button type="button" class="btn-row edit-btn" aria-label="Edit <?php echo $name; ?>"
@@ -1082,6 +1111,10 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                             <input type="number" class="form-control" name="amount" id="adjustAmount" min="1" max="1000000" step="1" value="1" required>
                             <button type="button" data-step="1" data-target="adjustAmount" aria-label="One more"><i class="fas fa-plus" aria-hidden="true"></i></button>
                         </div>
+                    </div>
+                    <div id="adjustSpotRow" hidden>
+                        <label class="form-label" for="adjustSpot">Which spot</label>
+                        <select class="form-select" name="spot" id="adjustSpot"></select>
                     </div>
                     <div>
                         <label class="form-label" for="adjustReason">Reason</label>
@@ -1350,24 +1383,36 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
         const adjustForm = document.getElementById('adjustForm');
         const adjustAmount = document.getElementById('adjustAmount');
         const adjustReason = document.getElementById('adjustReason');
+        const adjustSpot = document.getElementById('adjustSpot');
         let adjustStock = 0;
+        let spotQuantities = {};
 
         function showAdjustResult() {
             const out = adjustForm.elements.direction.value === 'out';
             const amount = parseInt(adjustAmount.value, 10) || 0;
             const next = out ? adjustStock - amount : adjustStock + amount;
             const result = document.getElementById('adjustResult');
-            result.classList.toggle('bad', next < 0);
-            result.innerHTML = next < 0
-                ? 'Only <strong>' + adjustStock + '</strong> in stock.'
+            const inSpot = spotQuantities[adjustSpot.value];
+            const tooMany = next < 0 || (out && inSpot !== undefined && amount > inSpot);
+            result.classList.toggle('bad', tooMany);
+            result.innerHTML = tooMany
+                ? 'Only <strong>' + (inSpot === undefined ? adjustStock : inSpot) + '</strong> there.'
                 : 'Stock goes from ' + adjustStock + ' to <strong>' + next + '</strong>';
-            document.getElementById('adjustSave').disabled = next < 0 || amount < 1;
+            document.getElementById('adjustSave').disabled = tooMany || amount < 1;
         }
         document.querySelectorAll('.adjust-btn').forEach(function (button) {
             button.addEventListener('click', function () {
                 adjustForm.reset();
                 adjustStock = parseInt(button.dataset.stock, 10);
                 document.getElementById('adjustSku').value = button.dataset.sku;
+                const spots = JSON.parse(button.dataset.spots);
+                const loose = adjustStock - spots.reduce(function (sum, s) { return sum + s.qty; }, 0);
+                adjustSpot.replaceChildren();
+                spots.forEach(function (s) { adjustSpot.add(new Option(s.code + ' (' + s.qty + ' there)', s.id)); });
+                adjustSpot.add(new Option('Not put away (' + loose + ')', ''));
+                adjustSpot.selectedIndex = 0;
+                spotQuantities = Object.fromEntries(spots.map(function (s) { return [s.id, s.qty]; }));
+                document.getElementById('adjustSpotRow').hidden = spots.length === 0;
                 document.getElementById('adjustTitle').textContent = button.dataset.name;
                 showAdjustResult();
                 adjustModal.show();
