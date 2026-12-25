@@ -291,12 +291,12 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
             <section class="waiting" aria-labelledby="waitingTitle">
                 <h2 id="waitingTitle">Waiting to be put away</h2>
                 <ul>
-                    <?php foreach (array_slice($waiting, 0, 6) as $w): ?>
+                    <?php foreach (array_slice($waiting, 0, 3) as $w): ?>
                     <li><span><b><?php echo $n($w['Waiting']); ?></b> <?php echo $e($w['Name']); ?></span>
                         <?php echo $moveButton('Put away', $w['SKU'], $w['Name'], '', 'not placed', $w['Waiting']); ?></li>
                     <?php endforeach; ?>
                 </ul>
-                <?php if (count($waiting) > 6): ?><p class="muted">and <?php echo count($waiting) === 200 ? 'at least ' : ''; ?><?php echo count($waiting) - 6; ?> more. Search for one to put it away.</p><?php endif; ?>
+                <?php if (count($waiting) > 3): ?><p class="muted">and <?php echo count($waiting) === 200 ? 'at least ' : ''; ?><?php echo count($waiting) - 3; ?> more. Search for one to put it away.</p><?php endif; ?>
             </section>
             <?php endif; ?>
 
@@ -338,8 +338,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
             <div class="map-tools" id="tools" role="group" aria-label="View" hidden>
                 <button type="button" data-do="in" aria-label="Zoom in">+</button>
                 <button type="button" data-do="out" aria-label="Zoom out">&minus;</button>
-                <button type="button" data-do="left" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v5h5M5.5 10a7.5 7.5 0 1 1-.6 5"/></svg></button>
-                <button type="button" data-do="right" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v5h-5M18.5 10a7.5 7.5 0 1 0 .6 5"/></svg></button>
+                <button type="button" data-do="right" aria-label="Turn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v5h-5M18.5 10a7.5 7.5 0 1 0 .6 5"/></svg></button>
                 <button type="button" data-do="all">See it all</button>
                 <button type="button" data-do="flat" aria-pressed="false">From above</button>
             </div>
@@ -394,16 +393,19 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                 <?php else: ?><p>Nothing here yet.</p><?php endif; ?>
 
                 <?php if ($waiting): ?>
+                <details>
+                <summary>Put something here</summary>
                 <form action="actions/moveStock.php" method="post" class="put-here">
                     <?php echo csrfField(); ?>
                     <input type="hidden" name="to" value="<?php echo (int) $spot['SpotID']; ?>">
-                    <label>Put here
+                    <label>Item
                         <select class="form-select" name="sku" id="putSku">
                             <?php foreach ($waiting as $w): ?><option value="<?php echo $e($w['SKU']); ?>" data-max="<?php echo (int) $w['Waiting']; ?>"><?php echo $e($w['Name']); ?> (<?php echo $n($w['Waiting']); ?> waiting)</option><?php endforeach; ?>
                         </select></label>
                     <label>How many <input class="form-control" type="number" inputmode="numeric" name="amount" id="putAmount" min="1" step="1" value="<?php echo (int) $waiting[0]['Waiting']; ?>" required></label>
                     <button type="submit" class="btn">Put here</button>
                 </form>
+                </details>
                 <?php endif; ?>
 
                 <?php if ($isAdmin): ?>

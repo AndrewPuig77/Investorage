@@ -39,7 +39,7 @@
   map.addEventListener('change', e => { if (e.target.id === 'jump' && e.target.value) go('warehouseMap.php?area=' + e.target.value); });
   map.addEventListener('submit', e => { if (!model || !e.target.matches('.map-search')) return; e.preventDefault(); const q = $('q').value.trim(); go(q ? 'warehouseMap.php?' + new URLSearchParams({ q }) : link({}).replace(/\?.*/, data.building === null ? '' : '?building=' + data.building)); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('moveDialog').open) { const x = document.querySelector('[data-close]'); if (x && !/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) go(x.href); } });
-  if (model) $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ({ in: () => model.zoom(.7), out: () => model.zoom(1.43), left: () => model.turn(-Math.PI / 4), right: () => model.turn(Math.PI / 4), all: () => model.home(), flat: () => { flat = !flat; b.setAttribute('aria-pressed', flat); model.from3d(flat); for (const k of ['left', 'right']) $('tools').querySelector('[data-do=' + k + ']').disabled = flat; } })[b.dataset.do](); });
+  if (model) $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ({ in: () => model.zoom(.7), out: () => model.zoom(1.43), right: () => model.turn(Math.PI / 4), all: () => model.home(), flat: () => { flat = !flat; b.setAttribute('aria-pressed', flat); model.from3d(flat); $('tools').querySelector('[data-do=right]').disabled = flat; } })[b.dataset.do](); });
 
   // Moving stock. The list fills in as you type; a scanner just types the whole name.
   const dialog = $('moveDialog'), to = $('moveTo'); let sku = '', later, listed = new Map();
