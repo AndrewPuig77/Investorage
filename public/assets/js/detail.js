@@ -4,7 +4,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function makeDetail(canvas) {
   const T = THREE, look = canvas.dataset.object || 'box', body = '#FF7A2F'; let r;
   try { r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { document.body.classList.add('no3d'); return; }
-  r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setClearAlpha(0);
+  r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.setClearAlpha(0);
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, .1, 60), all = new T.Group(); scene.add(all); cam.position.set(0, 3.4, 11); cam.lookAt(0, .05, 0);
   const M = (color, rough = .7) => new T.MeshStandardMaterial({ color, roughness: rough }), mix = (a, b, t) => a + (b - a) * t;
   const rb = (p, w, h, d, m, x = 0, y = 0, z = 0, rad = .04) => { const o = new T.Mesh(new T.RoundedBoxGeometry(w, h, d, 4, Math.min(rad, w / 2.05, h / 2.05, d / 2.05)), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };

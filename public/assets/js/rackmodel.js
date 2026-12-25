@@ -3,7 +3,7 @@
 function buildModel(canvas, tag, racksIn, items, onPick) {
   const T = THREE, RACKS = racksIn; let r;
   try { r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { document.body.classList.add('no3d'); return null; }
-  r.setPixelRatio(Math.min(devicePixelRatio, 1.75)); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setClearAlpha(0);
+  r.setPixelRatio(Math.min(devicePixelRatio, 1.75)); r.shadowMap.enabled = true; r.setClearAlpha(0);
   const scene = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, .1, 100), world = new T.Group(); scene.add(world);
   const mix = (a, b, t) => a + (b - a) * t, M = color => new T.MeshStandardMaterial({ color, roughness: .85 });
   const add = (parent, w, h, d, m, x, y, z, rad = .03) => { const o = new T.Mesh(new T.RoundedBoxGeometry(w, h, d, 2, Math.min(rad, w / 2.1, h / 2.1, d / 2.1)), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
