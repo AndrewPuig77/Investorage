@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Your racks | Investorage preview</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="look.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+.back { display: inline-flex; align-items: center; min-height: 44px; } .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; } h2 { margin-bottom: 10px; }
+.plan { position: relative; aspect-ratio: 16.4 / 13.2; border-radius: var(--r2); background-color: var(--raise); background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px); background-size: calc(100% / 16.4) calc(100% / 13.2); touch-action: none; user-select: none; }
+.plan button { position: absolute; padding: 0; border: 2px solid var(--ink); border-radius: 5px; background: var(--surface); font-weight: 600; cursor: grab; touch-action: none; } .plan button[aria-pressed=true] { background: var(--hot); } .plan button.bad { border-color: var(--red); background: var(--red-soft); } .plan .dock { position: absolute; display: grid; place-items: center; border: 2px dashed var(--field); border-radius: 5px; color: var(--muted); }
+.seen { aspect-ratio: 16.4 / 13.2; border-radius: var(--r2); background: var(--raise); overflow: hidden; } .seen canvas { width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.tools { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 32px; margin-top: 20px; padding: 18px 20px; } .tools > div > span { display: block; margin-bottom: 6px; font-weight: 500; } .tools h3 { align-self: center; min-width: 76px; font-size: 1.3125rem; } .tools output { display: inline-block; min-width: 40px; text-align: center; font-size: 1.1875rem; font-weight: 600; } .tools .del { margin-left: auto; min-height: 44px; padding: 0; border: 0; background: none; color: var(--red); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; } #tag { display: none; }
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } .tools { padding: 16px 14px; gap: 14px 20px; } .tools h3 { width: 100%; } .tools .del { margin: 0; } }
+</style>
+</head>
+<body data-page="map">
+<main class="page"><div class="page-in"><a class="back" href="map.html">Warehouse map</a><div class="head"><div><h1>Your racks</h1><p>Drag a rack to move it, or pick it and use the arrow keys.</p></div><button class="btn" id="add">Add a rack</button></div>
+  <div class="cols"><div><h2>From above</h2><div class="plan" id="plan"></div></div><div><h2>How it looks</h2><div class="seen"><canvas id="view" data-fit="1" aria-hidden="true"></canvas><div id="tag"></div></div></div></div>
+  <div class="sheet tools" id="tools"></div>
+</div></main>
+<script src="../previews/three.min.js"></script><script src="site.js"></script><script src="model.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), plan = $('plan'), DEEP = 1.1, DOCK = { x: 11.5, z: .3, w: 3.9, d: 3.7 }, MOST = { bays: 6, shelves: 6 }; let now = Object.keys(RACKS)[0], drag = null, later;
+  const model = buildModel($('view'), $('tag'), r => { if (RACKS[r]) { now = r; draw(); } });
+  const box = R => ({ l: R.x, r: R.x + R.bays * BAY, t: R.z - DEEP / 2, b: R.z + DEEP / 2 }), hits = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+  const fits = (n, R) => { const a = box(R); return a.l >= .2 && a.t >= .2 && a.r <= FLOOR.w - .2 && a.b <= FLOOR.d - .2 && !hits(a, { l: DOCK.x, r: DOCK.x + DOCK.w, t: DOCK.z, b: DOCK.z + DOCK.d }) && Object.entries(RACKS).every(([m, o]) => m === n || !hits(a, box(o))); };
+  const held = (r, test) => { for (const i of db.items) for (const c of Object.keys(i.spots)) { const [n, b, s] = c.split('-'); if (n === r && test(+b, +s)) return `${c} still has ${i.name} in it. Move that first.`; } return ''; };
+  const at = (el, R) => { el.style.left = R.x / FLOOR.w * 100 + '%'; el.style.top = (R.z - DEEP / 2) / FLOOR.d * 100 + '%'; el.style.width = R.bays * BAY / FLOOR.w * 100 + '%'; el.style.height = DEEP / FLOOR.d * 100 + '%'; };
+  function done() { save(); clearTimeout(later); later = setTimeout(() => model && model.rebuild(), 60); }
+  function draw() {
+    plan.innerHTML = `<div class="dock" style="left:${DOCK.x / FLOOR.w * 100}%;top:${DOCK.z / FLOOR.d * 100}%;width:${DOCK.w / FLOOR.w * 100}%;height:${DOCK.d / FLOOR.d * 100}%">Dock</div>` + Object.keys(RACKS).map(n => `<button type="button" data-n="${n}" aria-pressed="${n === now}" aria-label="Rack ${n}, ${RACKS[n].bays} bays, ${RACKS[n].shelves} shelves">${n}</button>`).join(''); plan.querySelectorAll('button').forEach(b => at(b, RACKS[b.dataset.n]));
+    const R = RACKS[now]; $('tools').innerHTML = R ? `<h3>Rack ${now}</h3>${[['bays', 'Bays wide'], ['shelves', 'Shelves high']].map(([k, t]) => `<div><span>${t}</span><div class="stepper"><button type="button" data-k="${k}" data-by="-1" aria-label="Fewer ${k}">&minus;</button><output>${R[k]}</output><button type="button" data-k="${k}" data-by="1" aria-label="More ${k}">+</button></div></div>`).join('')}<p class="muted">${R.bays * R.shelves} spots, ${now}-1-1 to ${now}-${R.bays}-${R.shelves}</p><button type="button" class="del" id="del">Remove this rack</button>` : '<p>Add a rack to get started.</p>';
+  }
+  const choose = n => { now = n; draw(); plan.querySelector(`[data-n="${n}"]`).focus({ preventScroll: true }); };
+  plan.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); choose(b.dataset.n); const R = RACKS[now]; drag = { x: e.clientX, y: e.clientY, X: R.x, Z: R.z, last: { x: R.x, z: R.z }, el: plan.querySelector(`[data-n="${now}"]`) }; plan.setPointerCapture(e.pointerId); });
+  plan.addEventListener('pointermove', e => { if (!drag) return; const k = FLOOR.w / plan.clientWidth, R = RACKS[now], half = v => Math.round(v * 4) / 4, to = { ...R, x: half(drag.X + (e.clientX - drag.x) * k), z: half(drag.Z + (e.clientY - drag.y) * k) }; const ok = fits(now, to); drag.el.classList.toggle('bad', !ok); at(drag.el, to); if (ok) drag.last = { x: to.x, z: to.z }; });
+  const drop = () => { if (!drag) return; const R = RACKS[now], moved = R.x !== drag.last.x || R.z !== drag.last.z; Object.assign(R, drag.last); drag = null; choose(now); if (moved) done(); }; plan.addEventListener('pointerup', drop); plan.addEventListener('pointercancel', drop);
+  plan.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.n !== now) choose(b.dataset.n); });
+  plan.addEventListener('keydown', e => { const d = { ArrowLeft: [-.25, 0], ArrowRight: [.25, 0], ArrowUp: [0, -.25], ArrowDown: [0, .25] }[e.key], b = e.target.closest('button'); if (!d || !b) return; e.preventDefault(); now = b.dataset.n; const to = { ...RACKS[now], x: RACKS[now].x + d[0], z: RACKS[now].z + d[1] }; if (fits(now, to)) { Object.assign(RACKS[now], to); choose(now); done(); } });
+  $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const R = RACKS[now]; if (b.id === 'del') { const why = held(now, () => true); if (why) return toast(why); delete RACKS[now]; now = Object.keys(RACKS)[0]; draw(); return done(); }
+    const k = b.dataset.k, v = R[k] + +b.dataset.by; if (v < 1 || v > MOST[k]) return; if (+b.dataset.by < 0) { const why = held(now, (bay, shelf) => (k === 'bays' ? bay : shelf) > v); if (why) return toast(why); } if (!fits(now, { ...R, [k]: v })) return toast('No room for another bay here. Move the rack first.'); R[k] = v; draw(); $('tools').querySelector(`[data-k="${k}"][data-by="${b.dataset.by}"]`).focus(); done(); });
+  $('add').onclick = () => { const n = [...'ABCDEFGHJK'].find(c => !RACKS[c]); if (!n) return toast('That is as many racks as this preview holds.'); for (const bays of [3, 2, 1]) for (let z = 1; z < FLOOR.d - .7; z += .5) for (let x = .5; x < FLOOR.w; x += .5) { const R = { bays, shelves: 3, x, z }; const wide = { ...R, z: z - .6 }, low = { ...R, z: z + .6 }; if (fits(n, R) && (fits(n, wide) || z < 1.5) && (fits(n, low) || z > FLOOR.d - 1.5)) { RACKS[n] = R; choose(n); return done(); } } toast('There is no room for another rack. Move one first.'); };
+  draw();
+})();
+</script>
+</body>
+</html>

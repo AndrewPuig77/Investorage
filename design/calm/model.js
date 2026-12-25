@@ -14,15 +14,17 @@ function buildModel(canvas, tag, onPick) {
   const tones = [card('#E2A65A', '#F6DDB4'), card('#D8934A', '#F0CF9F'), card('#EDBC78', '#FBE8C8')], lowCard = card('#E8503A', '#FBC8B8'), litCard = card(P[5], '#FFFFFF');
   add(world, 16.6, .5, 13.4, floor, 1.2, -.27, 0, .2); add(world, 16.6, 1.9, .26, teal, 1.2, .9, -6.6); add(world, .26, 1.9, 13.4, teal, -7, .9, 0);
   
-  const SH = .95, spots = {}, racks = {}, ZS = { A: 3.9, B: .1, C: -4 };   // the tallest rack stands at the back
+  const SH = .95, spots = {}, racks = {}, X0 = -6.8, Z0 = -6.4;   // world position of the back left corner
+  function buildRacks() { for (const n in racks) { world.remove(racks[n]); racks[n].traverse(o => o.geometry && o.geometry.dispose()); delete racks[n]; } for (const c in spots) if (c !== 'DOCK') delete spots[c];
   for (const [name, R] of Object.entries(RACKS)) {
-    const g = new T.Group(), len = R.bays * 1.95, bw = 1.95, top = R.shelves * SH + .15; g.position.set(-6 + len / 2, 0, ZS[name]); g.userData.rack = name; racks[name] = g; world.add(g);
+    const g = new T.Group(), len = R.bays * 1.95, bw = 1.95, top = R.shelves * SH + .15; g.position.set(X0 + R.x + len / 2, 0, Z0 + R.z); g.userData.rack = name; racks[name] = g; world.add(g);
     for (let b = 0; b <= R.bays; b++) for (const d of [-.5, .5]) add(g, .1, top, .1, cream, -len / 2 + b * bw, top / 2, d);
     for (let s = 0; s < R.shelves; s++) { add(g, len, .05, .96, deep, 0, .13 + s * SH, 0, .01); for (const d of [-.5, .5]) add(g, len, .12, .07, coral, 0, .1 + s * SH, d, .02);
       for (let b = 0; b < R.bays; b++) { const code = `${name}-${b + 1}-${s + 1}`, hit = new T.Mesh(new T.BoxGeometry(bw - .1, SH - .12, 1), new T.MeshBasicMaterial({ color: P[5], transparent: true, opacity: 0, depthWrite: false })); hit.position.set(-len / 2 + (b + .5) * bw, .16 + s * SH + (SH - .12) / 2, 0); hit.userData = { code, rack: name }; g.add(hit); spots[code] = { hit, g, kids: [], w: bw }; } }
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = P[4]; x.fillRect(0, 0, 128, 128); x.fillStyle = '#FFFBF4'; x.font = '600 84px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 64, 70);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const plate = new T.Mesh(new T.PlaneGeometry(.95, .95), new T.MeshBasicMaterial({ map: t })); plate.position.set(len / 2 + .08, 1.5, 0); plate.rotation.y = Math.PI / 2; g.add(plate);
-  }
+  } }
+  buildRacks();
   // Loading dock: striped floor, a door in the back wall, a pallet that holds what is in the dock
   const dock = new T.Group(); dock.position.set(6.6, 0, -4.2); dock.userData.rack = 'DOCK'; world.add(dock); add(dock, 3.6, .02, 3.6, dockFloor, 0, .0, 0, .005); for (const [w, d, x, z] of [[3.6, .1, 0, 1.8], [3.6, .1, 0, -1.8], [.1, 3.6, 1.8, 0], [.1, 3.6, -1.8, 0]]) add(dock, w, .03, d, sun, x, .02, z, .01);
   add(world, 2.8, 1.6, .1, cream, 6.6, .8, -6.44); for (let i = 1; i < 4; i++) add(world, 2.8, .04, .04, ink, 6.6, i * .4, -6.37, .01); add(dock, 1.5, .14, 1.5, cream, 0, .1, .2);
@@ -53,16 +55,16 @@ function buildModel(canvas, tag, onPick) {
   function frame(now) {
     requestAnimationFrame(frame); if (!seen) return; const step = calm ? 1 : .09, wide = innerWidth > 860, open = rack && rack !== 'DOCK';
     if (open) aim.set(racks[rack].position.x, RACKS[rack].shelves * SH / 2, racks[rack].position.z); else if (rack) aim.set(5.4, .8, -3); else aim.set(1.2, .8, 0);
-    target.lerp(aim, step); zoom = mix(zoom, open ? (rack === 'C' ? 1.35 : 1.5) : rack ? 1.4 : 1, step); spin = mix(spin, goal + (open ? -.42 : 0), step);
+    target.lerp(aim, step); zoom = mix(zoom, open ? (RACKS[rack].shelves > 3 ? 1.35 : 1.5) : rack ? 1.4 : 1, step); spin = mix(spin, goal + (open ? -.42 : 0), step);
     const a = Math.PI / 4 + spin; cam.position.set(target.x + Math.sin(a) * 24, target.y + mix(17, 11, open ? 1 : 0), target.z + Math.cos(a) * 24); cam.lookAt(target);
     const hh = half / zoom; cam.top = hh; cam.bottom = -hh; cam.left = -hh * W / H; cam.right = hh * W / H; if (wide && !canvas.dataset.fit) cam.setViewOffset(W, H, rack ? W * .04 : -W * .05, dark ? -H * .035 : 0, W, H); else cam.clearViewOffset(); cam.updateProjectionMatrix();
     // Racks standing in front of the open one drop through the floor so it can be seen
-    for (const [n, g] of Object.entries(racks)) { const sink = (open && ZS[n] > ZS[rack]) || false; g.position.y = mix(g.position.y, sink ? -5.2 : 0, step); g.visible = g.position.y > -3.6; }
+    for (const [n, g] of Object.entries(racks)) { const sink = (open && RACKS[n].z > RACKS[rack].z) || false; g.position.y = mix(g.position.y, sink ? -5.2 : 0, step); g.visible = g.position.y > -3.6; }
     for (const [code, s] of Object.entries(spots)) { const on = code === spot; s.hit.material.opacity = mix(s.hit.material.opacity, on ? (s.kids.length ? .25 : .55) : 0, step); s.kids.forEach(k => { k.material = on ? litCard : k.userData.base; k.position.z = mix(k.position.z, k.userData.z + (on && !s.dock ? .34 : 0), step); }); }
-    const u = calm ? .3 : (now || 0) / 1000 * .03 % 1; route.getPointAt(u, lift.position); const d = route.getTangentAt(u); lift.rotation.y = Math.atan2(-d.z, d.x); lift.visible = !rack;
+    const u = calm ? .3 : (now || 0) / 1000 * .03 % 1; route.getPointAt(u, lift.position); const d = route.getTangentAt(u); lift.rotation.y = Math.atan2(-d.z, d.x); lift.visible = !rack && !canvas.dataset.still;
     r.render(scene, cam);
     tag.style.opacity = spot && wide ? 1 : 0; if (spot && spots[spot]) { spots[spot].hit.getWorldPosition(v); v.y += .62; v.project(cam); tag.textContent = spot === 'DOCK' ? 'Dock' : spot; tag.style.transform = `translate(${(v.x + 1) / 2 * W}px, ${(1 - v.y) / 2 * H}px) translate(-50%, -100%)`; }
   }
   frame(0);
-  return { fill, show(a, b) { if (rack !== a) goal = 0; rack = a; spot = b; } };
+  return { fill, rebuild() { buildRacks(); fill(); }, show(a, b) { if (rack !== a) goal = 0; rack = a; spot = b; } };
 }
