@@ -8,12 +8,12 @@
 <script src="look.js"></script>
 <link rel="stylesheet" href="site.css">
 <style>
-.first { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 24px 32px; align-items: center; } .first .obj { height: 220px; }
+.first { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 24px 32px; align-items: center; } .first .obj { align-self: stretch; min-height: 200px; border-radius: var(--r2); background: var(--band); overflow: hidden; } .first .obj canvas { position: absolute; inset: 0; } .first .obj { position: relative; }
 .todo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 15px 20px; border-bottom: 1px solid var(--line); } .todo li:last-child { border: 0; } .todo h2 { font-size: 1.125rem; letter-spacing: -.01em; }
 .figures { display: flex; flex-wrap: wrap; gap: 20px 0; margin: 36px 0; } .figures div { display: flex; flex-direction: column-reverse; padding: 0 40px; border-left: 1px solid var(--line); } .figures div:first-child { padding-left: 0; border: 0; } .figures dt { color: var(--muted); } .figures dd { font-size: 1.75rem; font-weight: var(--h); letter-spacing: var(--track); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 48px; } .two h2 { margin-bottom: 10px; }
-.cat li { padding: 9px 0; } .cat div { display: flex; justify-content: space-between; } .cat i { display: block; height: 8px; margin-top: 6px; border-radius: 4px; background: var(--ink); } [data-look="2"] .cat i, [data-look="3"] .cat i { background: var(--hot); }
-.act li { display: grid; grid-template-columns: 104px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); } [data-look="3"] .act li { border-color: #C3CDD7; } .act b { font-weight: 500; }
+.cat li { padding: 9px 0; } .cat div { display: flex; justify-content: space-between; } .cat i { display: block; height: 14px; margin-top: 6px; border-radius: 5px; background: var(--go); } .cat li:nth-child(2) i { background: var(--c2); } .cat li:nth-child(3) i { background: var(--c3); }
+.act li { display: grid; grid-template-columns: 104px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }  .act b { font-weight: 500; }
 @media (max-width: 860px) { .first, .two { grid-template-columns: minmax(0, 1fr); } .first .obj { display: none; } .todo li { padding: 14px; gap: 12px; } .figures { display: grid; grid-template-columns: 1fr 1fr; } .figures div { padding: 0; border: 0; } }
 </style>
 </head>
