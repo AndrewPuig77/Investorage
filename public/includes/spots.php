@@ -3,19 +3,65 @@
 // SpotStock says how much of it is in each spot; the rest is "not placed".
 // Call these inside a transaction, after locking the item's Inventory row.
 
-const MAP_COLUMNS = 40;
-const MAP_ROWS    = 24;
-const MAX_BAYS    = 30;
-const MAX_SHELVES = 12;
+// Far beyond any real warehouse; they only stop a typing mistake from making a million spots
+const MAX_BAYS      = 200;
+const MAX_SHELVES   = 100;
+const MAX_BUILDINGS = 50;
+const MAX_AREAS     = 5000;
+const MAX_SPOTS     = 100000;
+const MAX_LENGTH    = 500000;   // 5 km, in centimetres
 
-// A spot in this warehouse, locked so the map can't lose it meanwhile, or null
+const SHELF_HEIGHT = 122;       // 4 ft, when nobody measured it
+
+// What goes in front of a spot's code, by BuildingID: 'MAIN-' when there are several
+// buildings, nothing when there is one
+function buildingPrefixes($conn, $GroupID) {
+    $stmt = $conn->prepare("SELECT BuildingID, ShortCode FROM Buildings WHERE GroupID = ?");
+    $stmt->bind_param("i", $GroupID);
+    $stmt->execute();
+    $codes = array_column($stmt->get_result()->fetch_all(MYSQLI_ASSOC), 'ShortCode', 'BuildingID');
+    $stmt->close();
+    return array_map(fn($code) => count($codes) > 1 ? "$code-" : '', $codes);
+}
+
+// Every spot called $name: 'MAIN-B-2-3' is one spot, 'B-2-3' can be in several buildings
+function findSpots($conn, $GroupID, $name) {
+    $stmt = $conn->prepare("
+        SELECT s.SpotID, s.AreaID, s.BuildingID, s.Code, s.Bay, s.Shelf FROM Spots s
+        INNER JOIN Buildings b ON b.BuildingID = s.BuildingID
+        WHERE s.GroupID = ? AND s.Code = ? ORDER BY b.ShortCode
+    ");
+    $stmt->bind_param("is", $GroupID, $name);
+    $stmt->execute();
+    $spots = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    if (!$spots) {
+        foreach (buildingPrefixes($conn, $GroupID) as $buildingID => $prefix) {
+            if ($prefix === '' || stripos($name, $prefix) !== 0) continue;
+            $code = substr($name, strlen($prefix));
+            $stmt->bind_param("is", $GroupID, $code);
+            $stmt->execute();
+            foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $spot) {
+                if ((int) $spot['BuildingID'] === $buildingID) $spots[] = $spot;
+            }
+        }
+    }
+    $stmt->close();
+    return $spots;
+}
+
+// A spot in this warehouse, locked so the map can't lose it meanwhile, or null.
+// Its Code has the building in front when there are several.
 function lockSpot($conn, $spotID, $GroupID) {
-    $stmt = $conn->prepare("SELECT SpotID, Code FROM Spots WHERE SpotID = ? AND GroupID = ? FOR UPDATE");
+    $stmt = $conn->prepare("SELECT SpotID, BuildingID, Code FROM Spots WHERE SpotID = ? AND GroupID = ? FOR UPDATE");
     $stmt->bind_param("ii", $spotID, $GroupID);
     $stmt->execute();
     $spot = $stmt->get_result()->fetch_assoc();
     $stmt->close();
-    return $spot ?: null;
+    if (!$spot) {
+        return null;
+    }
+    $spot['Code'] = (buildingPrefixes($conn, $GroupID)[$spot['BuildingID']] ?? '') . $spot['Code'];
+    return $spot;
 }
 
 function spotQuantity($conn, $spotID, $inventoryID) {
@@ -74,25 +120,48 @@ function defaultSpotCode($shortCode, $kind, $bay, $shelf) {
     return $kind === 'rack' ? "$shortCode-$bay-$shelf" : $shortCode;
 }
 
-// $area: name, short code, kind, x, y, w, h, bays, shelves. Creates its spots too.
-function addArea($conn, $GroupID, array $area) {
-    [$name, $code, $kind, $x, $y, $w, $h, $bays, $shelves] = $area;
-    $stmt = $conn->prepare("INSERT INTO Areas (GroupID, Name, ShortCode, Kind, GridX, GridY, GridW, GridH, Bays, Shelves) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param("isssiiiiii", $GroupID, $name, $code, $kind, $x, $y, $w, $h, $bays, $shelves);
+function addBuilding($conn, $GroupID, $name, $code, $width, $depth, $siteX = 0, $siteY = 0) {
+    $stmt = $conn->prepare("INSERT INTO Buildings (GroupID, Name, ShortCode, Width, Depth, SiteX, SiteY) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("issiiii", $GroupID, $name, $code, $width, $depth, $siteX, $siteY);
+    $stmt->execute();
+    $buildingID = $stmt->insert_id;
+    $stmt->close();
+    return $buildingID;
+}
+
+// $area: name, code, kind, x, y, w, d, bays, shelves, facing, shelfHeight. Creates its spots too.
+function addArea($conn, $GroupID, $buildingID, array $area) {
+    $code = $area['kind'] === 'zone' ? null : $area['code'];
+    $facing = $area['facing'] ?? 'S';
+    $height = $area['shelfHeight'] ?? null;
+    $stmt = $conn->prepare("INSERT INTO Areas (GroupID, BuildingID, Name, ShortCode, Kind, PosX, PosY, Width, Depth, Bays, Shelves, Facing, ShelfHeight) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("iisssiiiiiisi", $GroupID, $buildingID, $area['name'], $code, $area['kind'], $area['x'], $area['y'], $area['w'], $area['d'], $area['bays'], $area['shelves'], $facing, $height);
     $stmt->execute();
     $areaID = $stmt->insert_id;
     $stmt->close();
-    for ($bay = 1; $bay <= $bays; $bay++) {
-        for ($shelf = 1; $shelf <= $shelves; $shelf++) {
-            addSpot($conn, $GroupID, $areaID, defaultSpotCode($code, $kind, $bay, $shelf), $bay, $shelf);
-        }
-    }
+    addSpots($conn, $GroupID, $buildingID, $areaID, $area);
     return $areaID;
 }
 
-function addSpot($conn, $GroupID, $areaID, $code, $bay, $shelf) {
-    $stmt = $conn->prepare("INSERT INTO Spots (AreaID, GroupID, Code, Bay, Shelf) VALUES (?, ?, ?, ?, ?)");
-    $stmt->bind_param("iisii", $areaID, $GroupID, $code, $bay, $shelf);
-    $stmt->execute();
-    $stmt->close();
+// Adds the spots an area should have beyond the bays and shelves it already had
+function addSpots($conn, $GroupID, $buildingID, $areaID, array $area, $hadBays = 0, $hadShelves = 0) {
+    $rows = [];
+    $save = function () use (&$rows, $conn, $GroupID, $buildingID, $areaID) {
+        if (!$rows) return;
+        // The IDs are our own whole numbers; only the codes came from someone
+        $one = "($areaID, " . (int) $buildingID . ', ' . (int) $GroupID . ', ?, ?, ?)';
+        $stmt = $conn->prepare('INSERT INTO Spots (AreaID, BuildingID, GroupID, Code, Bay, Shelf) VALUES ' . implode(', ', array_fill(0, count($rows), $one)));
+        $stmt->bind_param(str_repeat('sii', count($rows)), ...array_merge(...$rows));
+        $stmt->execute();
+        $stmt->close();
+        $rows = [];
+    };
+    for ($bay = 1; $bay <= $area['bays']; $bay++) {
+        for ($shelf = 1; $shelf <= $area['shelves']; $shelf++) {
+            if ($bay <= $hadBays && $shelf <= $hadShelves) continue;
+            $rows[] = [defaultSpotCode($area['code'], $area['kind'], $bay, $shelf), $bay, $shelf];
+            if (count($rows) === 500) $save();
+        }
+    }
+    $save();
 }
