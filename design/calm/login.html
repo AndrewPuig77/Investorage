@@ -27,8 +27,8 @@ fieldset { margin: 18px 0 0; padding: 0; border: 0; display: grid; grid-template
   function draw() {
     const fresh = location.hash === '#new';
     f.innerHTML = fresh
-      ? `<h1>Create an account</h1><fieldset><legend>Your warehouse</legend><label><input type="radio" name="r" checked>Start a new one</label><label><input type="radio" name="r">Join my team's</label></fieldset>${field('Name', 'text', 'autocomplete="off"')}${field('Email', 'email', 'autocomplete="off"')}${field('Password', 'password', 'autocomplete="off"')}<button class="btn">Create account</button><p>Already have one? <button type="button" class="swap">Log in</button></p>`
-      : `<h1>Log in</h1>${field('Email', 'email', 'autocomplete="off"')}${field('Password', 'password', 'autocomplete="off"')}<button class="btn">Log in</button><p>New here? <button type="button" class="swap">Create an account</button></p>`;
+      ? `<h1>Create an account</h1><fieldset><legend>Your warehouse</legend><label><input type="radio" name="r" checked>Start a new one</label><label><input type="radio" name="r">Join my team's</label></fieldset>${field('Name', 'text', 'autocomplete="off"')}${field('Email', 'email', 'autocomplete="off"')}${field('Password', 'password', 'autocomplete="off"')}<button class="btn main">Create account</button><p>Already have one? <button type="button" class="swap">Log in</button></p>`
+      : `<h1>Log in</h1>${field('Email', 'email', 'autocomplete="off"')}${field('Password', 'password', 'autocomplete="off"')}<button class="btn main">Log in</button><p>New here? <button type="button" class="swap">Create an account</button></p>`;
     f.insertAdjacentHTML('beforeend', '<p class="muted">Preview only: nothing you type is sent. Leave it empty and press the button.</p>');
     f.querySelector('.swap').onclick = () => { history.replaceState(null, '', fresh ? 'login.html' : '#new'); draw(); };
   }
