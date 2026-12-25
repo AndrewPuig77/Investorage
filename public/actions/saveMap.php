@@ -143,7 +143,10 @@ $dropSpots = function ($areaID, $bays, $shelves) use ($run, $prefixes) {
 
 @set_time_limit(120);
 try {
+    // Without this, InnoDB also locks the gaps between rows, and two warehouses saving at once block each other
+    $conn->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
     $conn->begin_transaction();
+    $run("SELECT GroupID FROM WarehouseGroups WHERE GroupID = ? FOR UPDATE", "i", $GroupID);   // one save at a time here
     $hadBuildings = array_column($run("SELECT * FROM Buildings WHERE GroupID = ? FOR UPDATE", "i", $GroupID), null, 'BuildingID');
     $hadAreas     = array_column($run("SELECT * FROM Areas WHERE GroupID = ? FOR UPDATE", "i", $GroupID), null, 'AreaID');
 
@@ -228,6 +231,9 @@ try {
     $conn->rollback();
     if ($e->getCode() === 1062) {
         answer('Two spots would end up with the same name. Change a short code, or rename the spot that clashes.');
+    }
+    if (in_array($e->getCode(), [1205, 1213], true)) {
+        answer('Someone else was working in the warehouse at that moment. Nothing was saved yet, so press Save again.');
     }
     error_log("saveMap.php: " . $e->getMessage());
     answer('Something went wrong. Nothing was saved.');
