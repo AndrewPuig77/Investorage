@@ -70,19 +70,20 @@ try {
     $orderID2 = 'ORD_DEMO_' . uniqid();
     
     // First import order
-    $stmt = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, TotalAmount, UserID) VALUES (?, NOW(), 'pending', DATE_ADD(NOW(), INTERVAL 7 DAY), ?, ?)");
-    $totalAmount1 = 2549.97; // Sum of items
-    $stmt->bind_param("sdi", $orderID1, $totalAmount1, $User_Id);
-    $stmt->execute();
-    $stmt->close();
-
-    // Add items to first order
     $orderItems1 = [
         ['SKU011', 'Printer Laser Color', 'Electronics', 'Color laser printer with WiFi', 449.99, 10, 2, 'Ordered'],
         ['SKU012', 'Paper Ream A4', 'Supplies', '500 sheets premium white paper', 9.99, 200, 50, 'Ordered'],
         ['SKU013', 'Toner Cartridge Set', 'Supplies', 'CMYK toner cartridge set', 189.99, 20, 5, 'Ordered']
     ];
+    // Totals come from the lines, so the orders list and the order itself agree
+    $orderTotal = fn($items) => round(array_sum(array_map(fn($item) => $item[4] * $item[5], $items)), 2);
+    $stmt = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, TotalAmount, UserID) VALUES (?, NOW(), 'pending', DATE_ADD(NOW(), INTERVAL 7 DAY), ?, ?)");
+    $totalAmount1 = $orderTotal($orderItems1);
+    $stmt->bind_param("sdi", $orderID1, $totalAmount1, $User_Id);
+    $stmt->execute();
+    $stmt->close();
 
+    // Add items to first order
     $stmt = $conn->prepare("INSERT INTO OrderItems (OrderID, SKU, Name, Category, Description, SalesPrice, Stock, LowStockWarning, Status, User_Id, Quantity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
     foreach ($orderItems1 as $item) {
         $stmt->bind_param("sssssdissii", $orderID1, $item[0], $item[1], $item[2], $item[3], $item[4], $item[5], $item[6], $item[7], $User_Id, $item[5]);
@@ -93,9 +94,20 @@ try {
     // Second import order (completed)
     $orderID3 = 'ORD_DEMO_COMPLETE_' . uniqid();
     $stmt = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, DateCompleted, TotalAmount, UserID) VALUES (?, DATE_SUB(NOW(), INTERVAL 5 DAY), 'complete', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), ?, ?)");
-    $totalAmount2 = 1849.95;
+    $orderItems3 = [
+        ['SKU003', 'Wireless Mouse Logitech', 'Electronics', 'Bluetooth wireless mouse with precision tracking', 49.99, 20, 20, 'In-Stock'],
+        ['SKU007', 'Desk Lamp LED', 'Furniture', 'Adjustable LED desk lamp with dimmer', 44.99, 15, 10, 'In-Stock']
+    ];
+    $totalAmount2 = $orderTotal($orderItems3);
     $stmt->bind_param("sdi", $orderID3, $totalAmount2, $User_Id);
     $stmt->execute();
+    $stmt->close();
+
+    $stmt = $conn->prepare("INSERT INTO OrderItems (OrderID, SKU, Name, Category, Description, SalesPrice, Stock, LowStockWarning, Status, User_Id, Quantity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    foreach ($orderItems3 as $item) {
+        $stmt->bind_param("sssssdissii", $orderID3, $item[0], $item[1], $item[2], $item[3], $item[4], $item[5], $item[6], $item[7], $User_Id, $item[5]);
+        $stmt->execute();
+    }
     $stmt->close();
 
     // 5. Create sample export orders
@@ -103,7 +115,7 @@ try {
     $stmt = $conn->prepare("INSERT INTO ExportOrders (ExportOrderID, ExportDate, Destination, ExportedBy, UserID, GroupID, TotalItems, TotalValue) VALUES (?, DATE_SUB(NOW(), INTERVAL 3 DAY), ?, ?, ?, ?, ?, ?)");
     $destination = 'Branch Office - New York';
     $totalItems = 15;
-    $totalValue = 2999.85;
+    $totalValue = 6999.85; // 5 laptops and 10 mice
     $stmt->bind_param("sssiiid", $exportOrderID, $destination, $demoUserName, $User_Id, $GroupID, $totalItems, $totalValue);
     $stmt->execute();
     $stmt->close();
