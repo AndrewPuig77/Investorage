@@ -50,10 +50,11 @@ try {
         ['SKU010', 'Office Supplies Kit', 'Supplies', 'Complete office supplies starter kit', 29.99, 200, 50, 'In-Stock']
     ];
 
-    $stmt = $conn->prepare("INSERT INTO Inventory (SKU, Name, Category, Description, SalesPrice, Stock, LowStockWarning, Status, GroupID, User_Id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt = $conn->prepare("INSERT INTO Inventory (SKU, Name, Category, Description, SalesPrice, CostPrice, Stock, LowStockWarning, Status, GroupID, User_Id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
     
     foreach ($inventoryItems as $item) {
-        $stmt->bind_param("ssssdiisii", $item[0], $item[1], $item[2], $item[3], $item[4], $item[5], $item[6], $item[7], $GroupID, $User_Id);
+        $cost = round($item[4] * 0.62, 2); // sample cost, below the selling price
+        $stmt->bind_param("ssssddiisii", $item[0], $item[1], $item[2], $item[3], $item[4], $cost, $item[5], $item[6], $item[7], $GroupID, $User_Id);
         $stmt->execute();
         
         // Log the addition

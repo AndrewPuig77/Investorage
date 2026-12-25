@@ -150,6 +150,7 @@ investorage/
 1. Create a MySQL database and import `schema.sql` into it (phpMyAdmin → Import).
 2. In `public/includes/`, copy `config.example.php` to `config.php` and fill in your database host, user, password and name. `config.php` is in `.gitignore`, so it is never committed.
 3. Upload the **contents** of `public/` to your host's web root (e.g. `htdocs`), or point XAMPP at it locally.
+   Updating an existing site? Run any new files in `migrations/` on your database first.
 4. Open `index.php` and click **Try Demo** to fill a sample warehouse.
 
 ---

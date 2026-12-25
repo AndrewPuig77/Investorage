@@ -118,7 +118,7 @@ $isPending = $order['OrderStatus'] === 'pending';
                             <th>SKU</th>
                             <th>Name</th>
                             <th>Category</th>
-                            <th class="col-num">Price</th>
+                            <th class="col-num">Unit cost</th>
                             <th class="col-num">Quantity</th>
                             <th class="col-num">Warn at</th>
                             <th>Status</th>
@@ -134,7 +134,7 @@ $isPending = $order['OrderStatus'] === 'pending';
                             <td><input type="text" name="<?php echo $field('SKU'); ?>" class="form-control mono" aria-label="SKU" value="<?php echo htmlspecialchars($item['SKU']); ?>" required></td>
                             <td><input type="text" name="<?php echo $field('Name'); ?>" class="form-control" aria-label="Name" value="<?php echo htmlspecialchars($item['Name']); ?>" required></td>
                             <td><input type="text" name="<?php echo $field('Category'); ?>" class="form-control" aria-label="Category" value="<?php echo htmlspecialchars($item['Category'] ?? ''); ?>"></td>
-                            <td><input type="number" step="0.01" min="0" name="<?php echo $field('SalesPrice'); ?>" class="form-control price-input" aria-label="Price" value="<?php echo htmlspecialchars($item['SalesPrice']); ?>" required></td>
+                            <td><input type="number" step="0.01" min="0" name="<?php echo $field('SalesPrice'); ?>" class="form-control price-input" aria-label="Unit cost" value="<?php echo htmlspecialchars($item['SalesPrice']); ?>" required></td>
                             <td><input type="number" step="1" min="0" name="<?php echo $field('Stock'); ?>" class="form-control qty-input" aria-label="Quantity" value="<?php echo htmlspecialchars($quantity); ?>" required></td>
                             <td><input type="number" step="1" min="0" name="<?php echo $field('LowStockWarning'); ?>" class="form-control" aria-label="Low-stock warning level" value="<?php echo htmlspecialchars($item['LowStockWarning']); ?>" required></td>
                             <td>

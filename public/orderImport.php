@@ -192,7 +192,7 @@ if (!isset($_SESSION["userID"])) {
       <section class="panel step" aria-labelledby="step1">
         <div class="step-head"><span class="step-num">1</span><h2 class="panel-title" id="step1">Get the template</h2></div>
         <p>Fill in one row per product. The CSV template also opens in Excel or Google Sheets; save it as CSV.</p>
-        <p class="columns-list">Columns: SKU, Name, Category, Description, SalesPrice, Stock (quantity ordered), LowStockWarning, Status. Optional: OrderID, to use your own order number.</p>
+        <p class="columns-list">Columns: SKU, Name, Category, Description, SalesPrice (what you pay per unit on this order), Stock (quantity ordered), LowStockWarning, Status. Optional: OrderID, to use your own order number.</p>
         <div class="d-flex flex-wrap gap-2">
           <button type="button" class="btn-row" onclick="downloadCSVTemplate()"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV template</button>
           <button type="button" class="btn-row" onclick="downloadJSONTemplate()"><i class="fas fa-file-code" aria-hidden="true"></i> JSON template</button>

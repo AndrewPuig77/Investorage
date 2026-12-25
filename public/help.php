@@ -223,7 +223,7 @@ echo $license;
             <p>Stock arriving from suppliers. Find them under <a href="orderManagement.php">Orders › Incoming</a>.</p>
             <h3>Import an order file</h3>
             <p>On <a href="orderImport.php">Import order</a>, download the CSV or JSON template, fill one row per product, and upload it. The preview marks any row with a problem and says what's wrong; only the ready rows are imported.</p>
-            <p>Columns: <code>SKU</code>, <code>Name</code>, <code>Category</code>, <code>Description</code>, <code>SalesPrice</code>, <code>Stock</code> (quantity ordered), <code>LowStockWarning</code>, <code>Status</code>. Optional: <code>OrderID</code>, to use your own order number. Status must be one of In-Stock, Ordered, Backordered, Reserved or Dropped.</p>
+            <p>Columns: <code>SKU</code>, <code>Name</code>, <code>Category</code>, <code>Description</code>, <code>SalesPrice</code> (what you pay per unit on this order), <code>Stock</code> (quantity ordered), <code>LowStockWarning</code>, <code>Status</code>. Optional: <code>OrderID</code>, to use your own order number. Status must be one of In-Stock, Ordered, Backordered, Reserved or Dropped.</p>
             <pre>SKU,Name,Category,Description,SalesPrice,Stock,LowStockWarning,Status
 SKU101,Desk Fan,Furniture,Quiet 3-speed fan,24.99,40,8,Ordered
 SKU102,USB Cable,Electronics,1m braided cable,6.49,200,30,Ordered</pre>

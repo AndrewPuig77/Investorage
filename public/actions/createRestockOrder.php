@@ -49,7 +49,7 @@ foreach ($quantities as $sku => $qtyText) {
         backToList($returnQuery, "Order at least 1 of {$item['Name']}, or leave it out.");
     }
     if (!is_numeric($priceText) || (float) $priceText < 0) {
-        backToList($returnQuery, "Enter a unit price of 0 or more for {$item['Name']}.");
+        backToList($returnQuery, "Enter a unit cost of 0 or more for {$item['Name']}.");
     }
 
     $qty = (int) $qtyText;

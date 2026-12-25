@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS Inventory (
   Category        VARCHAR(100),
   Description     TEXT,
   SalesPrice      DECIMAL(12,2) NOT NULL DEFAULT 0,
+  -- What was paid per unit on the last order received; NULL until known.
+  CostPrice       DECIMAL(12,2) NULL,
   Stock           INT NOT NULL DEFAULT 0,
   LowStockWarning INT NOT NULL DEFAULT 0,
   Status          VARCHAR(30) DEFAULT 'In-Stock',
@@ -79,6 +81,7 @@ CREATE TABLE IF NOT EXISTS Orders (
   KEY idx_user (UserID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- SalesPrice here is the unit cost on the order, not the selling price.
 CREATE TABLE IF NOT EXISTS OrderItems (
   id              INT AUTO_INCREMENT PRIMARY KEY,
   OrderID         VARCHAR(64) NOT NULL,

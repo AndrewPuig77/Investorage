@@ -82,18 +82,30 @@ if (!$anyReceived) {
 try {
     $conn->begin_transaction();
 
+    // Lock the order, so submitting twice can't add the stock twice
+    $lockOrder = $conn->prepare("SELECT OrderStatus FROM Orders WHERE OrderID = ? FOR UPDATE");
+    $lockOrder->bind_param("s", $orderID);
+    $lockOrder->execute();
+    $lockedOrder = $lockOrder->get_result()->fetch_assoc();
+    $lockOrder->close();
+    if (!$lockedOrder || $lockedOrder['OrderStatus'] !== 'pending') {
+        $conn->rollback();
+        backTo('orderManagement.php', 'error', 'That order was already received.');
+    }
+
     $updateLine = $conn->prepare("UPDATE OrderItems SET Quantity = ?, Stock = ?, SalesPrice = ? WHERE id = ? AND OrderID = ?");
-    $findStock  = $conn->prepare("SELECT Stock FROM Inventory WHERE SKU = ? AND GroupID = ?");
-    $addStock   = $conn->prepare("UPDATE Inventory SET Stock = ?, SalesPrice = ?, LowStockWarning = ?, Status = 'In-Stock' WHERE SKU = ? AND GroupID = ?");
+    $findStock  = $conn->prepare("SELECT Stock FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
+    $addStock   = $conn->prepare("UPDATE Inventory SET Stock = ?, CostPrice = ?, LowStockWarning = ?, Status = 'In-Stock' WHERE SKU = ? AND GroupID = ?");
     $newItem    = $conn->prepare("
-        INSERT INTO Inventory (SKU, Name, Category, Description, SalesPrice, Stock, Status, GroupID, LowStockWarning, User_Id)
-        VALUES (?, ?, ?, ?, ?, ?, 'In-Stock', ?, ?, ?)
+        INSERT INTO Inventory (SKU, Name, Category, Description, SalesPrice, CostPrice, Stock, Status, GroupID, LowStockWarning, User_Id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'In-Stock', ?, ?, ?)
     ");
     $logLine    = $conn->prepare("INSERT INTO inventory_log (SKU, ChangeType, OldValue, NewValue, CreatedAt, User_Id) VALUES (?, 'import', ?, ?, NOW(), ?)");
 
     $receivedTotal = 0.0;
     $addedCount = 0;
     $differences = 0;
+    $newCount = 0;
 
     foreach ($lines as $line) {
         $item     = $line['item'];
@@ -113,7 +125,8 @@ try {
             $differences++;
         }
 
-        // 4. Add what arrived to inventory
+        // 4. Add what arrived to inventory. The order's price is what was paid, so it becomes
+        //    the cost; the selling price is only set for new items, as a starting point
         $isNew = false;
         if ($received > 0) {
             $findStock->bind_param("si", $sku, $GroupID);
@@ -126,7 +139,8 @@ try {
                 $addStock->execute();
             } else {
                 $isNew = true;
-                $newItem->bind_param("ssssdiiii", $sku, $item['Name'], $item['Category'], $item['Description'], $price, $received, $GroupID, $low, $User_Id);
+                $newCount++;
+                $newItem->bind_param("ssssddiiii", $sku, $item['Name'], $item['Category'], $item['Description'], $price, $price, $received, $GroupID, $low, $User_Id);
                 $newItem->execute();
             }
             $addedCount++;
@@ -167,5 +181,8 @@ $conn->close();
 $message = "Received $orderID: $addedCount " . ($addedCount === 1 ? 'item' : 'items') . " added to inventory.";
 if ($differences > 0) {
     $message .= " Total $" . number_format($receivedTotal, 2) . " (ordered $" . number_format($orderedTotal, 2) . ").";
+}
+if ($newCount > 0) {
+    $message .= " $newCount new: check the selling " . ($newCount === 1 ? 'price' : 'prices') . ', set to cost for now.';
 }
 backTo('orderManagement.php', 'message', $message);

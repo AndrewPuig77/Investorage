@@ -23,13 +23,17 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || empty($_POST['sku'])) {
 
 $sku             = $_POST['sku'];
 $price           = trim($_POST['price'] ?? '');
+$cost            = trim($_POST['cost'] ?? '');
 $stock           = trim($_POST['stock'] ?? '');
 $lowStockWarning = trim($_POST['lowStockWarning'] ?? '');
 $status          = $_POST['status'] ?? '';
 $allowedStatuses = ['In-Stock', 'Ordered', 'Backordered', 'Reserved', 'Dropped'];
 
 if (!is_numeric($price) || $price < 0) {
-    backToList($returnQuery, 'error', 'Price must be a number, 0 or more.');
+    backToList($returnQuery, 'error', 'Selling price must be a number, 0 or more.');
+}
+if ($cost !== '' && (!is_numeric($cost) || $cost < 0)) {
+    backToList($returnQuery, 'error', 'Cost must be a number, 0 or more, or left empty.');
 }
 if (!ctype_digit($stock)) {
     backToList($returnQuery, 'error', 'Stock must be a whole number, 0 or more.');
@@ -43,7 +47,7 @@ if (!in_array($status, $allowedStatuses, true)) {
 
 try {
     // Old values for the audit log; scoped to the warehouse so teammates' items can be edited too
-    $oldStmt = $conn->prepare("SELECT Name, SalesPrice, Stock, Status, LowStockWarning FROM Inventory WHERE SKU = ? AND GroupID = ?");
+    $oldStmt = $conn->prepare("SELECT Name, SalesPrice, CostPrice, Stock, Status, LowStockWarning FROM Inventory WHERE SKU = ? AND GroupID = ?");
     $oldStmt->bind_param("si", $sku, $GroupID);
     $oldStmt->execute();
     $old = $oldStmt->get_result()->fetch_assoc();
@@ -53,16 +57,17 @@ try {
         backToList($returnQuery, 'error', 'That item is no longer in your warehouse.');
     }
 
-    $stmt = $conn->prepare("UPDATE Inventory SET SalesPrice = ?, Stock = ?, Status = ?, LowStockWarning = ? WHERE SKU = ? AND GroupID = ?");
+    $stmt = $conn->prepare("UPDATE Inventory SET SalesPrice = ?, CostPrice = ?, Stock = ?, Status = ?, LowStockWarning = ? WHERE SKU = ? AND GroupID = ?");
     $priceValue = (float) $price;
+    $costValue  = $cost === '' ? null : (float) $cost;
     $stockValue = (int) $stock;
     $lowValue   = (int) $lowStockWarning;
-    $stmt->bind_param("disisi", $priceValue, $stockValue, $status, $lowValue, $sku, $GroupID);
+    $stmt->bind_param("ddisisi", $priceValue, $costValue, $stockValue, $status, $lowValue, $sku, $GroupID);
     $stmt->execute();
     $stmt->close();
 
-    $oldValue   = "Price={$old['SalesPrice']}; Stock={$old['Stock']}; Status={$old['Status']}; LowWarn={$old['LowStockWarning']}";
-    $newValue   = "Price=$priceValue; Stock=$stockValue; Status=$status; LowWarn=$lowValue";
+    $oldValue   = "Price={$old['SalesPrice']}; Cost=" . ($old['CostPrice'] ?? 'none') . "; Stock={$old['Stock']}; Status={$old['Status']}; LowWarn={$old['LowStockWarning']}";
+    $newValue   = "Price=$priceValue; Cost=" . ($costValue ?? 'none') . "; Stock=$stockValue; Status=$status; LowWarn=$lowValue";
     $changeType = "updateInventory";
     $logStmt = $conn->prepare("INSERT INTO inventory_log (SKU, ChangeType, OldValue, NewValue, CreatedAt, User_Id) VALUES (?, ?, ?, ?, NOW(), ?)");
     $logStmt->bind_param("ssssi", $sku, $changeType, $oldValue, $newValue, $User_Id);

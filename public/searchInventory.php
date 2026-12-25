@@ -119,7 +119,7 @@ if ($stockFilter === 'low') {
 
 // Download the current view (every page of it) as a CSV file
 if (($_GET['format'] ?? '') === 'csv') {
-    $csvStmt = $conn->prepare("SELECT SKU, Name, Category, Description, SalesPrice, Stock, LowStockWarning, Status " . $baseQuery . " " . $orderClause);
+    $csvStmt = $conn->prepare("SELECT SKU, Name, Category, Description, SalesPrice, CostPrice, Stock, LowStockWarning, Status " . $baseQuery . " " . $orderClause);
     $csvStmt->bind_param($types, ...$params);
     $csvStmt->execute();
     $csvRows = $csvStmt->get_result();
@@ -127,10 +127,10 @@ if (($_GET['format'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="inventory-' . ($stockFilter === 'low' ? 'low-stock-' : '') . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['SKU', 'Name', 'Category', 'Description', 'Price', 'Stock', 'Warning level', 'Health', 'Status']);
+    fputcsv($out, ['SKU', 'Name', 'Category', 'Description', 'Price', 'Cost', 'Stock', 'Warning level', 'Health', 'Status']);
     while ($row = $csvRows->fetch_assoc()) {
         $health = $row['Stock'] <= $row['LowStockWarning'] ? 'Low' : ($row['Stock'] <= $row['LowStockWarning'] + 10 ? 'Watch' : 'Healthy');
-        fputcsv($out, [$row['SKU'], $row['Name'], $row['Category'], $row['Description'], $row['SalesPrice'], $row['Stock'], $row['LowStockWarning'], $health, $row['Status']]);
+        fputcsv($out, [$row['SKU'], $row['Name'], $row['Category'], $row['Description'], $row['SalesPrice'], $row['CostPrice'], $row['Stock'], $row['LowStockWarning'], $health, $row['Status']]);
     }
     fclose($out);
     $csvStmt->close();
@@ -901,7 +901,8 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                                     <div class="item-sku"><?php echo $sku; ?></div>
                                 </td>
                                 <td><?php echo htmlspecialchars($item['Category'] ?? ''); ?></td>
-                                <td class="num">$<?php echo number_format((float) $item['SalesPrice'], 2); ?></td>
+                                <td class="num">$<?php echo number_format((float) $item['SalesPrice'], 2); ?>
+                                    <?php if ($item['CostPrice'] !== null): ?><div class="cell-sub">cost $<?php echo number_format((float) $item['CostPrice'], 2); ?></div><?php endif; ?></td>
                                 <td>
                                     <div class="stock-cell">
                                         <span class="num"><?php echo $stockLevel; ?></span>
@@ -916,6 +917,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                                                 data-sku="<?php echo $sku; ?>"
                                                 data-name="<?php echo $name; ?>"
                                                 data-price="<?php echo htmlspecialchars(number_format((float) $item['SalesPrice'], 2, '.', '')); ?>"
+                                                data-cost="<?php echo $item['CostPrice'] === null ? '' : htmlspecialchars($item['CostPrice']); ?>"
                                                 data-stock="<?php echo $stockLevel; ?>"
                                                 data-low="<?php echo $lowLevel; ?>"
                                                 data-status="<?php echo htmlspecialchars($item['Status'] ?? ''); ?>">
@@ -981,12 +983,22 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                 <input type="hidden" name="sku" id="editSkuInput">
                 <input type="hidden" name="return" value="<?php echo htmlspecialchars($returnQuery); ?>">
 
-                <div>
-                    <label class="form-label" for="editPrice">Price</label>
-                    <div class="input-group">
-                        <span class="input-group-text">$</span>
-                        <input type="number" class="form-control" name="price" id="editPrice" min="0" step="0.01" required>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label" for="editPrice">Selling price</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" class="form-control" name="price" id="editPrice" min="0" step="0.01" required>
+                        </div>
                     </div>
+                    <div class="col-6">
+                        <label class="form-label" for="editCost">Cost</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" class="form-control" name="cost" id="editCost" min="0" step="0.01" placeholder="Not set" aria-describedby="editCostHint">
+                        </div>
+                    </div>
+                    <div class="field-hint col-12" id="editCostHint">Cost is what you pay per unit. Receiving an order updates it.</div>
                 </div>
 
                 <div>
@@ -1044,7 +1056,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                     <div class="table-wrap">
                         <table class="data-table restock-table" style="min-width: 600px">
                             <thead>
-                                <tr><th>Product</th><th class="num">In stock</th><th class="qty-col num">Order</th><th class="price-col num">Unit price</th><th class="num">Line total</th></tr>
+                                <tr><th>Product</th><th class="num">In stock</th><th class="qty-col num">Order</th><th class="price-col num">Unit cost</th><th class="num">Line total</th></tr>
                             </thead>
                             <tbody id="restockRows"></tbody>
                         </table>
@@ -1108,19 +1120,26 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
 
                 <div class="row g-3">
                     <div class="col-6">
-                        <label class="form-label" for="addPrice">Price</label>
+                        <label class="form-label" for="addPrice">Selling price</label>
                         <div class="input-group">
                             <span class="input-group-text">$</span>
                             <input type="number" class="form-control" name="SalesPrice" id="addPrice" min="0" step="0.01" required>
                         </div>
                     </div>
                     <div class="col-6">
-                        <label class="form-label" for="addStock">Stock on hand</label>
-                        <input type="number" class="form-control" name="Stock" id="addStock" min="0" step="1" value="0" required>
+                        <label class="form-label" for="addCost">Cost <span class="field-hint">(optional)</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" class="form-control" name="CostPrice" id="addCost" min="0" step="0.01">
+                        </div>
                     </div>
                 </div>
 
                 <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label" for="addStock">Stock on hand</label>
+                        <input type="number" class="form-control" name="Stock" id="addStock" min="0" step="1" value="0" required>
+                    </div>
                     <div class="col-6">
                         <label class="form-label" for="addLow">Warning level</label>
                         <input type="number" class="form-control" name="LowStockWarning" id="addLow" min="0" step="1" required>
@@ -1230,6 +1249,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             document.getElementById('editSku').textContent = d.sku;
             document.getElementById('editSkuInput').value = d.sku;
             document.getElementById('editPrice').value = d.price;
+            document.getElementById('editCost').value = d.cost;
             document.getElementById('editStock').value = d.stock;
             document.getElementById('editLow').value = d.low;
 
@@ -1293,7 +1313,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                     '<td><div style="font-weight:600">' + escapeHtml(d.name) + '</div><div class="cell-sub mono">' + sku + '</div></td>' +
                     '<td class="num">' + stock + '<div class="cell-sub">warn at ' + low + '</div></td>' +
                     '<td><input type="number" class="form-control r-qty" name="qty[' + sku + ']" min="1" step="1" value="' + suggested + '" required aria-label="Quantity of ' + escapeHtml(d.name) + ' to order"></td>' +
-                    '<td><input type="number" class="form-control r-price" name="price[' + sku + ']" min="0" step="0.01" value="' + escapeHtml(d.price) + '" required aria-label="Unit price of ' + escapeHtml(d.name) + '"></td>' +
+                    '<td><input type="number" class="form-control r-price" name="price[' + sku + ']" min="0" step="0.01" value="' + escapeHtml(d.cost || d.price) + '" required aria-label="Unit cost of ' + escapeHtml(d.name) + '">' + (d.cost ? '' : '<div class="cell-sub">no cost saved; this is the selling price</div>') + '</td>' +
                     '<td class="num r-line"></td>' +
                     '</tr>';
             }).join('');
