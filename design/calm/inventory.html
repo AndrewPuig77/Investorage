@@ -10,7 +10,7 @@
 <style>
 .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; } .filters input[type=search] { flex: 1 1 280px; min-width: 0; }
 .chip { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border: 1px solid var(--field); border-radius: var(--r); background: var(--surface); } .chip input, .way input { width: 18px; height: 18px; accent-color: var(--go); }
-.none { padding: 44px 24px; }
+.none { padding: 44px 24px; } #nf label { display: block; margin-top: 14px; } #nf input, #nf select { width: 100%; margin-top: 4px; } .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } #nw { min-height: 1.5em; margin: 12px 0; color: var(--red); } [aria-invalid] { border-color: var(--red); }
 dialog h2 { margin-bottom: 4px; } .way { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0; } .way label { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--field); border-radius: var(--r); cursor: pointer; } .way input { position: absolute; opacity: 0; } .way label:has(:checked) { background: var(--ink); color: var(--bg); } .way label:has(:focus-visible) { outline: 3px solid var(--hot); outline-offset: 2px; }
 #after { min-height: 1.5em; margin: 14px 0; } .ends { display: flex; justify-content: flex-end; gap: 10px; }
 @media (max-width: 860px) { thead, .c, .p { display: none; } tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 14px; align-items: center; padding: 14px; border-bottom: 1px solid var(--line); } tr:last-child { border: 0; } td { padding: 0; border: 0; } td:nth-child(3) { grid-row: 2; grid-column: 1 / -1; } .filters input[type=search] { flex-basis: 100%; } .filters select { flex: 1; min-width: 0; } }
@@ -18,14 +18,15 @@ dialog h2 { margin-bottom: 4px; } .way { display: grid; grid-template-columns: 1
 </head>
 <body data-page="inventory">
 <main class="page"><div class="page-in">
-  <div class="head"><h1>Inventory</h1></div>
+  <div class="head"><h1>Inventory</h1><button class="btn main" id="new">Add an item</button></div>
   <div class="filters"><input type="search" id="q" aria-label="Find an item or a spot" placeholder="Find an item or a spot" autocomplete="off"><select id="cat" aria-label="Category"><option value="">All categories</option><option>Electronics</option><option>Furniture</option><option>Supplies</option></select><label class="chip"><input type="checkbox" id="low">Running low</label></div>
-  <div class="sheet"><table><thead><tr><th>Item</th><th class="c">Category</th><th>Where</th><th class="num p">Price</th><th class="num">In stock</th><th><span style="position:absolute;clip-path:inset(50%)">Adjust</span></th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="sheet"><table><thead><tr><th>Item</th><th class="c">Category</th><th>Where</th><th class="num p">Price</th><th class="num">In stock</th><th><span class="sr">Adjust</span></th></tr></thead><tbody id="rows"></tbody></table></div>
 </div></main>
 <dialog id="d" aria-labelledby="dn"><form method="dialog"><h2 id="dn"></h2><p class="muted" id="ds"></p>
   <div class="way"><label><input type="radio" name="way" value="-1" checked>Take out</label><label><input type="radio" name="way" value="1">Put in</label></div>
   <div class="stepper"><button type="button" data-by="-1" aria-label="One less">&minus;</button><input type="number" id="n" min="1" value="1" aria-label="How many"><button type="button" data-by="1" aria-label="One more">+</button></div>
   <p id="after" role="status"></p><div class="ends"><button type="button" class="btn line" id="no">Cancel</button><button type="button" class="btn" id="yes">Save</button></div></form></dialog>
+<dialog id="nd" aria-labelledby="nt"><form id="nf" novalidate><h2 id="nt">Add an item</h2><label>Name<input name="name" autocomplete="off"></label><label>Category<select name="cat"><option>Electronics</option><option>Furniture</option><option>Supplies</option></select></label><div class="trio"><label>In stock<input name="stock" type="number" min="0" inputmode="numeric"></label><label>Price<input name="price" type="number" min="0" step="0.01" inputmode="decimal"></label><label>Warn at<input name="warn" type="number" min="0" value="5" inputmode="numeric"></label></div><p id="nw" role="alert"></p><div class="ends"><button type="button" class="btn line" id="nno">Cancel</button><button class="btn">Add item</button></div></form></dialog>
 <script src="site.js"></script>
 <script>
 (function () {
@@ -40,7 +41,10 @@ dialog h2 { margin-bottom: 4px; } .way { display: grid; grid-template-columns: 1
   d.addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (b) $('n').value = Math.max(1, +$('n').value + +b.dataset.by); if (item) sum(); }); d.addEventListener('input', sum);
   d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); $('yes').click(); });
   $('no').onclick = () => d.close();
-  $('yes').onclick = () => { const next = sum(); if ($('yes').disabled) return; const diff = next - item.stock; setStock(item, next); db.log.unshift([diff < 0 ? 'Taken out' : 'Put in', `${Math.abs(diff)} ${item.name}`]); save(); d.close(); draw(); toast(`${item.name}: ${next} in stock.`); };
+  $('yes').onclick = () => { const next = sum(); if ($('yes').disabled) return; const diff = next - item.stock, sku = item.sku; d.close(); change(`${Math.abs(diff)} ${item.name} ${diff < 0 ? 'taken out' : 'put in'}. Now ${next} in stock.`, () => { setStock(item, next); db.log.unshift([diff < 0 ? 'Taken out' : 'Put in', `${Math.abs(diff)} ${item.name}`]); }); draw(); const b = document.querySelector(`[data-sku="${sku}"]`); if (b) b.focus(); };
+  $('new').onclick = () => { $('nf').reset(); $('nw').textContent = ''; $('nd').showModal(); }; $('nno').onclick = () => $('nd').close();
+  $('nf').addEventListener('submit', e => { e.preventDefault(); const f = e.target.elements, name = f.name.value.trim(), stock = Math.floor(+f.stock.value), price = +f.price.value, warn = Math.floor(+f.warn.value), bad = !name ? 'name' : f.stock.value === '' || !(stock >= 0) ? 'stock' : f.price.value === '' || !(price >= 0) ? 'price' : !(warn >= 0) ? 'warn' : ''; [...f].forEach(x => x.removeAttribute('aria-invalid')); if (bad) { $('nw').textContent = { name: 'Give the item a name.', stock: 'Enter how many you have, 0 or more.', price: 'Enter a price, 0 or more.', warn: 'Enter a warning level, 0 or more.' }[bad]; f[bad].setAttribute('aria-invalid', 'true'); f[bad].focus(); return; }
+    const top = Math.max(...db.items.map(i => +i.sku.slice(3)), 13) + 1; $('nd').close(); change(`${name} added, ${stock} in stock.`, () => { db.items.unshift({ sku: 'SKU' + String(top).padStart(3, '0'), name, cat: f.cat.value, price, stock, warn, spots: {} }); db.log.unshift(['Added', `${stock} ${name}`]); }); draw(); $('new').focus(); });
   ['q', 'cat', 'low'].forEach(k => $(k).addEventListener('input', draw)); draw();
 })();
 </script>
