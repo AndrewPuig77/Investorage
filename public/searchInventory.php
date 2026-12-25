@@ -687,6 +687,16 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             border-top: 1px solid var(--border-color);
         }
 
+        /* Adjust stock */
+        .adjust-body { display: flex; flex-direction: column; gap: 18px; }
+        .adjust-body fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .adjust-body fieldset label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 1px solid #2E3541; border-radius: 10px; cursor: pointer; }
+        .adjust-body fieldset label:has(input:checked) { border-color: var(--link-color); background: rgba(110,168,222,.1); }
+        .adjust-body .stepper .form-control { font-size: 1.25rem; font-weight: 600; }
+        .adjust-result { font-size: 0.9375rem; color: var(--text-secondary); }
+        .adjust-result strong { font-size: 1.25rem; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+        .adjust-result.bad, .adjust-result.bad strong { color: #F5999B; }
+
         /* Restock order */
         .restock.modal-content {
             background: var(--card-bg);
@@ -756,7 +766,8 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             .inv-table th:nth-child(4), .inv-table td:nth-child(4),
             .inv-table th:nth-child(7), .inv-table td:nth-child(7) { display: none; }
             .inv-table th, .inv-table td { padding-left: 6px; padding-right: 6px; }
-            .inv-table .stock-bar { display: none; }
+            .inv-table .stock-bar, .inv-table .row-actions .btn-icon, .inv-table .btn-row span { display: none; }
+            .inv-table .btn-row { min-width: 44px; min-height: 44px; }
         }
     </style>
 </head>
@@ -769,6 +780,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                 <p>Find, edit and remove items</p>
                 <h1>Inventory</h1>
             </div>
+            <a href="stockImport.php" class="btn btn-secondary"><i class="fas fa-file-import" aria-hidden="true"></i> Import stock</a>
             <a href="<?php echo htmlspecialchars(listUrl($currentQuery, ['format' => 'csv', 'page' => ''])); ?>" class="btn btn-secondary"><i class="fas fa-file-csv" aria-hidden="true"></i> Download CSV</a>
             <a href="searchInventory.php?add=1" class="btn btn-primary add-item-trigger"><i class="fas fa-plus" aria-hidden="true"></i> Add item</a>
         </header>
@@ -913,7 +925,11 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                                 <td><span class="pill <?php echo $statusPill; ?>"><?php echo htmlspecialchars($item['Status'] ?? ''); ?></span></td>
                                 <td>
                                     <div class="row-actions">
-                                        <button type="button" class="btn-row edit-btn"
+                                        <button type="button" class="btn-row adjust-btn" aria-label="Adjust stock of <?php echo $name; ?>"
+                                                data-sku="<?php echo $sku; ?>" data-name="<?php echo $name; ?>" data-stock="<?php echo $stockLevel; ?>">
+                                            <i class="fas fa-exchange-alt" aria-hidden="true"></i> <span>Adjust</span>
+                                        </button>
+                                        <button type="button" class="btn-row edit-btn" aria-label="Edit <?php echo $name; ?>"
                                                 data-sku="<?php echo $sku; ?>"
                                                 data-name="<?php echo $name; ?>"
                                                 data-price="<?php echo htmlspecialchars(number_format((float) $item['SalesPrice'], 2, '.', '')); ?>"
@@ -921,7 +937,7 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                                                 data-stock="<?php echo $stockLevel; ?>"
                                                 data-low="<?php echo $lowLevel; ?>"
                                                 data-status="<?php echo htmlspecialchars($item['Status'] ?? ''); ?>">
-                                            <i class="fas fa-pen" aria-hidden="true"></i> Edit
+                                            <i class="fas fa-pen" aria-hidden="true"></i> <span>Edit</span>
                                         </button>
                                         <button type="submit" class="btn-icon" name="single" value="<?php echo $sku; ?>"
                                                 aria-label="Remove <?php echo $name; ?>" title="Remove"
@@ -945,9 +961,9 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                 <?php else: ?>
                     <div class="empty-state">
                         <h2>No items yet</h2>
-                        <p>Add your first item, or bring a batch in from an order file.</p>
-                        <a href="searchInventory.php?add=1" class="btn btn-primary add-item-trigger"><i class="fas fa-plus" aria-hidden="true"></i> Add item</a>
-                        <a href="orderImport.php" class="btn btn-secondary">Import orders</a>
+                        <p>Bring in the spreadsheet you already have, or add your first item by hand.</p>
+                        <a href="stockImport.php" class="btn btn-primary"><i class="fas fa-file-import" aria-hidden="true"></i> Import stock</a>
+                        <a href="searchInventory.php?add=1" class="btn btn-secondary add-item-trigger"><i class="fas fa-plus" aria-hidden="true"></i> Add item</a>
                     </div>
                 <?php endif; ?>
 
@@ -1036,6 +1052,50 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
                     <i class="fas fa-trash-alt" aria-hidden="true"></i> Remove this item
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- Adjust: say what you took out or put in, without working out the new total -->
+    <div class="modal fade" id="adjustModal" tabindex="-1" aria-labelledby="adjustTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content restock" method="post" action="actions/adjustStock.php" id="adjustForm">
+                <?php echo csrfField(); ?>
+                <input type="hidden" name="return" value="<?php echo htmlspecialchars($returnQuery); ?>">
+                <input type="hidden" name="sku" id="adjustSku">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="adjustTitle">Adjust stock</h2>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body adjust-body">
+                    <fieldset>
+                        <legend class="visually-hidden">What happened</legend>
+                        <label><input type="radio" name="direction" value="out" checked> Took out</label>
+                        <label><input type="radio" name="direction" value="in"> Put in</label>
+                    </fieldset>
+                    <div>
+                        <label class="form-label" for="adjustAmount">How many</label>
+                        <div class="stepper">
+                            <button type="button" data-step="-1" data-min="1" data-target="adjustAmount" aria-label="One fewer"><i class="fas fa-minus" aria-hidden="true"></i></button>
+                            <input type="number" class="form-control" name="amount" id="adjustAmount" min="1" max="1000000" step="1" value="1" required>
+                            <button type="button" data-step="1" data-target="adjustAmount" aria-label="One more"><i class="fas fa-plus" aria-hidden="true"></i></button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label" for="adjustReason">Reason</label>
+                        <select class="form-select" name="reason" id="adjustReason">
+                            <option>Used or sold</option>
+                            <option>Damaged or lost</option>
+                            <option>Returned</option>
+                            <option>Count correction</option>
+                        </select>
+                    </div>
+                    <div class="adjust-result" id="adjustResult" aria-live="polite"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="adjustSave">Save</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -1276,9 +1336,49 @@ function sortHeader(array $currentQuery, $column, $label, $sortBy, $sortOrder, $
             button.addEventListener('click', function () {
                 const input = document.getElementById(button.dataset.target);
                 const next = (parseInt(input.value, 10) || 0) + parseInt(button.dataset.step, 10);
-                input.value = Math.max(0, next);
+                input.value = Math.max(parseInt(button.dataset.min || '0', 10), next);
+                input.dispatchEvent(new Event('input', { bubbles: true }));
             });
         });
+
+        // Adjust stock: shows the new count before it is saved
+        const adjustEl = document.getElementById('adjustModal');
+        const adjustModal = bootstrap.Modal.getOrCreateInstance(adjustEl);
+        const adjustForm = document.getElementById('adjustForm');
+        const adjustAmount = document.getElementById('adjustAmount');
+        const adjustReason = document.getElementById('adjustReason');
+        let adjustStock = 0;
+
+        function showAdjustResult() {
+            const out = adjustForm.elements.direction.value === 'out';
+            const amount = parseInt(adjustAmount.value, 10) || 0;
+            const next = out ? adjustStock - amount : adjustStock + amount;
+            const result = document.getElementById('adjustResult');
+            result.classList.toggle('bad', next < 0);
+            result.innerHTML = next < 0
+                ? 'Only <strong>' + adjustStock + '</strong> in stock.'
+                : 'Stock goes from ' + adjustStock + ' to <strong>' + next + '</strong>';
+            document.getElementById('adjustSave').disabled = next < 0 || amount < 1;
+        }
+        document.querySelectorAll('.adjust-btn').forEach(function (button) {
+            button.addEventListener('click', function () {
+                adjustForm.reset();
+                adjustStock = parseInt(button.dataset.stock, 10);
+                document.getElementById('adjustSku').value = button.dataset.sku;
+                document.getElementById('adjustTitle').textContent = button.dataset.name;
+                showAdjustResult();
+                adjustModal.show();
+            });
+        });
+        adjustForm.addEventListener('input', showAdjustResult);
+        adjustForm.addEventListener('change', function (e) {
+            // "Returned" goes with putting stock in, "Used or sold" with taking it out
+            if (e.target.name === 'direction') {
+                adjustReason.value = e.target.value === 'in' ? 'Returned' : 'Used or sold';
+            }
+            showAdjustResult();
+        });
+        adjustEl.addEventListener('shown.bs.modal', function () { adjustAmount.select(); });
 
         // Restock order from the ticked items
         const restockModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('restockModal'));
