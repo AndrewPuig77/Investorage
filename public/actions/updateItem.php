@@ -2,6 +2,7 @@
 // updateItem.php - saves the edit panel on the inventory page
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
+include '../includes/spots.php';
 include '../includes/inventoryReturn.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
@@ -47,7 +48,8 @@ if (!in_array($status, $allowedStatuses, true)) {
 
 try {
     // Old values for the audit log; scoped to the warehouse so teammates' items can be edited too
-    $oldStmt = $conn->prepare("SELECT Name, SalesPrice, CostPrice, Stock, Status, LowStockWarning FROM Inventory WHERE SKU = ? AND GroupID = ?");
+    $conn->begin_transaction();
+    $oldStmt = $conn->prepare("SELECT InventoryID, Name, SalesPrice, CostPrice, Stock, Status, LowStockWarning FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
     $oldStmt->bind_param("si", $sku, $GroupID);
     $oldStmt->execute();
     $old = $oldStmt->get_result()->fetch_assoc();
@@ -65,6 +67,7 @@ try {
     $stmt->bind_param("ddisisi", $priceValue, $costValue, $stockValue, $status, $lowValue, $sku, $GroupID);
     $stmt->execute();
     $stmt->close();
+    trimSpots($conn, $old['InventoryID'], $stockValue);
 
     $oldValue   = "Price={$old['SalesPrice']}; Cost=" . ($old['CostPrice'] ?? 'none') . "; Stock={$old['Stock']}; Status={$old['Status']}; LowWarn={$old['LowStockWarning']}";
     $newValue   = "Price=$priceValue; Cost=" . ($costValue ?? 'none') . "; Stock=$stockValue; Status=$status; LowWarn=$lowValue";
@@ -73,7 +76,9 @@ try {
     $logStmt->bind_param("ssssi", $sku, $changeType, $oldValue, $newValue, $User_Id);
     $logStmt->execute();
     $logStmt->close();
+    $conn->commit();
 } catch (mysqli_sql_exception $e) {
+    $conn->rollback();
     error_log("updateItem.php: " . $e->getMessage());
     backToList($returnQuery, 'error', 'Something went wrong saving that item. Please try again.');
 }

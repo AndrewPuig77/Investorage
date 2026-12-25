@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
+include '../includes/spots.php';
 
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"], $_POST["selectedItems"], $_POST["location"])) {
     header("Location: ../warehouseExport.php?error=" . urlencode("Invalid request or session."));
@@ -52,7 +53,7 @@ try {
     $conn->begin_transaction();
 
     // Lock each stock row, so another export can't take the same stock before this one is saved
-    $lock = $conn->prepare("SELECT Name, Category, Stock, SalesPrice FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
+    $lock = $conn->prepare("SELECT InventoryID, Name, Category, Stock, SalesPrice FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
     $lines = [];
     foreach ($selectedItems as $sku) {
         $lock->bind_param("si", $sku, $GroupID);
@@ -92,6 +93,7 @@ try {
 
         $setStock->bind_param("isi", $newStock, $sku, $GroupID);
         $setStock->execute();
+        trimSpots($conn, $line['item']['InventoryID'], $newStock);
 
         $oldVal = "Stock: $oldStock";
         $newVal = "Stock: $newStock (exported $qty)";

@@ -2,6 +2,7 @@
 // removeItems.php - removes one item (row/edit panel) or the ticked items from the inventory page
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
+include '../includes/spots.php';
 include '../includes/inventoryReturn.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
@@ -34,7 +35,7 @@ if (empty($skus)) {
 $removedNames = [];
 try {
     $conn->begin_transaction();
-    $getItem = $conn->prepare("SELECT Name, Stock FROM Inventory WHERE SKU = ? AND GroupID = ?");
+    $getItem = $conn->prepare("SELECT InventoryID, Name, Stock FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
     $delItem = $conn->prepare("DELETE FROM Inventory WHERE SKU = ? AND GroupID = ?");
     $logItem = $conn->prepare("INSERT INTO inventory_log (SKU, ChangeType, OldValue, NewValue, CreatedAt, User_Id) VALUES (?, 'removeSelected', ?, 'Item fully deleted', NOW(), ?)");
 
@@ -48,6 +49,7 @@ try {
 
         $delItem->bind_param("si", $sku, $GroupID);
         $delItem->execute();
+        trimSpots($conn, $item['InventoryID'], 0);
         if ($delItem->affected_rows > 0) {
             $oldValue = "Removed item: {$item['Name']}, stock={$item['Stock']}";
             $logItem->bind_param("ssi", $sku, $oldValue, $User_Id);

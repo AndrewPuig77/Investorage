@@ -3,6 +3,7 @@
 // Every row is checked first; one bad row stops the whole file.
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
+include '../includes/spots.php';
 include '../includes/orderRules.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
@@ -118,7 +119,7 @@ if (!$rows) {
 $added = $replaced = $skipped = 0;
 try {
     $conn->begin_transaction();
-    $find    = $conn->prepare("SELECT SalesPrice, CostPrice, Stock FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
+    $find    = $conn->prepare("SELECT InventoryID, SalesPrice, CostPrice, Stock FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
     $insert  = $conn->prepare("
         INSERT INTO Inventory (SKU, Name, Category, Description, SalesPrice, CostPrice, Stock, LowStockWarning, Status, GroupID, User_Id)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -145,6 +146,7 @@ try {
             $cost  = $cost ?? ($old['CostPrice'] === null ? null : (float) $old['CostPrice']);
             $replace->bind_param("ddisi", $price, $cost, $stock, $row['SKU'], $GroupID);
             $replace->execute();
+            trimSpots($conn, $old['InventoryID'], $stock);
             $replaced++;
             $oldValue = "Stock: {$old['Stock']}, price {$old['SalesPrice']}";
         } else {
