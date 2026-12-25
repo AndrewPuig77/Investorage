@@ -413,7 +413,7 @@ echo $license;
       <div class="container">
         <div class="section-head">
           <h2>Up and running in three steps</h2>
-          <p>No setup calls, no spreadsheets to migrate.</p>
+          <p>Already keep stock in a spreadsheet? Copy it into the CSV template and import it.</p>
         </div>
         <div class="row g-4">
           <div class="col-md-4">
