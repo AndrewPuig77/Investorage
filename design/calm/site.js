@@ -1,6 +1,8 @@
 // Sample data shared by every page. Changes last until the browser tab is closed.
-const RACKS = { A: { bays: 4, shelves: 3 }, B: { bays: 3, shelves: 3 }, C: { bays: 3, shelves: 5 } };
 const START = {
+  // x and z: the rack's left end and its middle on the floor, in metres from the back left corner
+  racks: { A: { bays: 4, shelves: 3, x: 1, z: 10.5 }, B: { bays: 3, shelves: 3, x: 1, z: 6.7 }, C: { bays: 3, shelves: 5, x: 1, z: 2.6 } },
+  sent: [{ to: 'Branch Office - New York', what: '5 laptops and 10 mice', when: '3 days ago', value: 6999.85 }],
   items: [
     ['SKU007', 'Desk Lamp LED', 'Furniture', 44.99, 60, 10, { 'B-2-3': 60 }], ['SKU009', 'Keyboard Mechanical', 'Electronics', 129.99, 40, 10, { 'A-4-2': 40 }],
     ['SKU001', 'Laptop Dell XPS 15', 'Electronics', 1299.99, 25, 5, { 'A-1-1': 25 }], ['SKU006', 'Monitor 27" 4K', 'Electronics', 399.99, 8, 5, { 'A-2-1': 8 }],
@@ -11,10 +13,11 @@ const START = {
   delivery: [['SKU011', 'Printer Laser Color', 'Electronics', 449.99, 10, 2], ['SKU012', 'Paper Ream A4', 'Supplies', 9.99, 200, 50], ['SKU013', 'Toner Cartridge Set', 'Supplies', 189.99, 20, 5]]
     .map(([sku, name, cat, cost, due, warn]) => ({ sku, name, cat, cost, due, warn })),
   received: false,
-  log: [['Sent out', '5 laptops and 10 mice to Branch Office, New York'], ['Received', '20 Wireless Mouse Logitech, 15 Desk Lamp LED']],
+  log: [['Received', '20 Wireless Mouse Logitech, 15 Desk Lamp LED', 2], ['Sent out', '5 laptops and 10 mice to Branch Office, New York', 3]],
 };
-let db; try { db = JSON.parse(sessionStorage.getItem('calm')) || null; } catch (e) {} db = db || structuredClone(START);
-const save = () => { try { sessionStorage.setItem('calm', JSON.stringify(db)); } catch (e) {} };
+let db; try { db = JSON.parse(sessionStorage.getItem('calm2')) || null; } catch (e) {} db = db || structuredClone(START);
+const RACKS = db.racks, BAY = 1.95, FLOOR = { w: 16.4, d: 13.2 };
+const save = () => { try { sessionStorage.setItem('calm2', JSON.stringify(db)); } catch (e) {} };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -31,9 +34,9 @@ function setStock(item, next) { item.stock = next; let over = placed(item) - nex
 const tone = name => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
 const at = document.body.dataset.page;
 if (at) {
-  const links = [['dashboard', 'Dashboard', 'M3 11l9-7 9 7v9H3zM9 20v-6h6v6'], ['inventory', 'Inventory', 'M3 8l9-4 9 4v9l-9 4-9-4zM3 8l9 4 9-4M12 12v9'], ['map', 'Map', 'M4 3v18M20 3v18M4 9h16M4 16h16M8 9V5h4v4M12 16v-4h4v4'], ['orders', 'Orders', 'M2 6h12v11H2zM14 10h4l4 4v3h-8M7 20a2 2 0 100-4 2 2 0 000 4M18 20a2 2 0 100-4 2 2 0 000 4']];
+  const links = [['dashboard', '<span class="wide">Dashboard</span><span class="slim">Home</span>', 'M3 11l9-7 9 7v9H3zM9 20v-6h6v6'], ['inventory', 'Inventory', 'M3 8l9-4 9 4v9l-9 4-9-4zM3 8l9 4 9-4M12 12v9'], ['map', 'Map', 'M4 3v18M20 3v18M4 9h16M4 16h16M8 9V5h4v4M12 16v-4h4v4'], ['orders', 'Orders', 'M2 6h12v11H2zM14 10h4l4 4v3h-8M7 20a2 2 0 100-4 2 2 0 000 4M18 20a2 2 0 100-4 2 2 0 000 4'], ['reports', 'Reports', 'M4 20V10M10 20V4M16 20v-7M21 20H3']];
   const side = document.createElement('div'); side.className = 'side';
-  side.innerHTML = `<a class="brand" href="index.html">Investorage</a><nav aria-label="Main">${links.map(([k, t, d]) => `<a href="${k}.html"${k === at ? ' aria-current="page"' : ''}><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t}</a>`).join('')}</nav><div class="who">Demo User<br><a href="index.html">Sign out</a></div>`;
+  side.innerHTML = `<a class="brand" href="index.html">Investorage</a><nav aria-label="Main">${links.map(([k, t, d]) => `<a href="${k}.html"${k === at ? ' aria-current="page"' : ''}><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t}</a>`).join('')}</nav><div class="who"><a href="help.html">Help</a><br>Demo User<br><a href="index.html">Sign out</a></div>`;
   document.body.prepend(side);
 }
 
@@ -41,4 +44,4 @@ if (at) {
 const looks = document.createElement('div'); looks.className = 'looks'; looks.setAttribute('role', 'group'); looks.setAttribute('aria-label', 'Choose a look');
 const now = document.documentElement.dataset, key = (k, v, more = '') => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${(now[k] || 'F') == v}" ${more}>${v}</button>`;
 looks.innerHTML = '<span>Look</span>' + [1, 2, 3].map(n => key('look', n)).join('') + '<i></i><span>Colour</span>' + Object.entries({ A: '#C4EE4C', B: '#FF9DB2', C: '#FFD62E', D: '#8CD6FF', E: '#A78BFF', F: '#FFFFFF' }).map(([v, c]) => key('color', v, `class="sw" style="--b:${c}" aria-label="Colour ${v}"`)).join('');
-looks.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const u = new URL(location.href); u.searchParams.delete('look'); u.searchParams.delete('color'); try { localStorage.setItem(b.dataset.k, b.dataset.v); } catch (x) {} u.searchParams.set(b.dataset.k, b.dataset.v); location.replace(u); }); document.body.append(looks);
+looks.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const u = new URL(location.href); u.searchParams.delete('look'); u.searchParams.delete('color'); try { localStorage.setItem(b.dataset.k, b.dataset.v); } catch (x) {} u.searchParams.set(b.dataset.k, b.dataset.v); location.replace(u); }); if (document.documentElement.dataset.choose) document.body.append(looks);
