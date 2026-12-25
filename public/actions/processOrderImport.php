@@ -72,7 +72,7 @@ try {
         $skipped = 0;
         $totalAmount = 0.0;
 
-        $orderID = 'ORD' . strtoupper(uniqid());
+        $orderID = 'ORD' . strtoupper(randomCode());
         $expectedDeliveryDate = date('Y-m-d', strtotime('+7 days'));
 
         $allowedStatuses = ["In-Stock", "Ordered", "Backordered", "Reserved", "Dropped"];
@@ -257,7 +257,7 @@ function processEnhancedImport($conn, $items, $User_Id, $GroupID, $skipDuplicate
         }
         
         if (empty($orderID) && $autoGenerateOrderID) {
-            $orderID = 'ORD_' . date('Ymd_His') . '_' . substr(uniqid(), -6);
+            $orderID = 'ORD_' . date('Ymd_His') . '_' . randomCode(4);
         }
         
         if (empty($orderID)) {

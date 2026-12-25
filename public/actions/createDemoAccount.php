@@ -4,7 +4,7 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 
 // Generate unique demo account credentials
-$demoEmail = 'demo_' . uniqid() . '@investorage.com';
+$demoEmail = 'demo_' . randomCode() . '@investorage.com';
 $demoPassword = 'demo123'; // Simple password for demo
 $demoFirstName = 'Demo';
 $demoLastName = 'User';
@@ -13,7 +13,7 @@ $demoRole = 'Admin'; // Give full access for testing
 $date = date("Y-m-d");
 
 // Create a demo warehouse group
-$demoGroupName = 'Demo Warehouse ' . substr(uniqid(), -6);
+$demoGroupName = 'Demo Warehouse ' . randomCode();
 $demoGroupPassword = 'demo';
 
 // Start transaction for data consistency
@@ -67,8 +67,8 @@ try {
     $stmt->close();
 
     // 4. Create sample import orders (pending)
-    $orderID1 = 'ORD_DEMO_' . uniqid();
-    $orderID2 = 'ORD_DEMO_' . uniqid();
+    $orderID1 = 'ORD_DEMO_' . randomCode();
+    $orderID2 = 'ORD_DEMO_' . randomCode();
     
     // First import order
     $orderItems1 = [
@@ -93,7 +93,7 @@ try {
     $stmt->close();
 
     // Second import order (completed)
-    $orderID3 = 'ORD_DEMO_COMPLETE_' . uniqid();
+    $orderID3 = 'ORD_DEMO_COMPLETE_' . randomCode();
     $stmt = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, DateCompleted, TotalAmount, UserID) VALUES (?, DATE_SUB(NOW(), INTERVAL 5 DAY), 'complete', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), ?, ?)");
     $orderItems3 = [
         ['SKU003', 'Wireless Mouse Logitech', 'Electronics', 'Bluetooth wireless mouse with precision tracking', 49.99, 20, 20, 'In-Stock'],
@@ -112,7 +112,7 @@ try {
     $stmt->close();
 
     // 5. Create sample export orders
-    $exportOrderID = 'EXP_DEMO_' . uniqid();
+    $exportOrderID = 'EXP_DEMO_' . randomCode();
     $stmt = $conn->prepare("INSERT INTO ExportOrders (ExportOrderID, ExportDate, Destination, ExportedBy, UserID, GroupID, TotalItems, TotalValue) VALUES (?, DATE_SUB(NOW(), INTERVAL 3 DAY), ?, ?, ?, ?, ?, ?)");
     $destination = 'Branch Office - New York';
     $totalItems = 15;

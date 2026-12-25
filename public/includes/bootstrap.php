@@ -61,6 +61,11 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
+// For order numbers and the like. uniqid() is only the time, so two people could get the same one.
+function randomCode($bytes = 6) {
+    return bin2hex(random_bytes($bytes));
+}
+
 function csrfField() {
     return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($_SESSION['csrf_token']) . '">';
 }

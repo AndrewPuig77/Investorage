@@ -63,7 +63,7 @@ if (empty($lines)) {
     backToList($returnQuery, 'Pick at least one item to reorder.');
 }
 
-$orderID = 'ORD' . strtoupper(uniqid());
+$orderID = 'ORD' . strtoupper(randomCode());
 $total = round($total, 2);
 $expectedDateTime = $expected . ' 00:00:00';
 

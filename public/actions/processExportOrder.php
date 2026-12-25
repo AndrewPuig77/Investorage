@@ -21,7 +21,7 @@ $location      = trim($_POST["location"]);
 $quantities    = $_POST["quantity"] ?? [];
 $exportedBy    = $_SESSION["userName"] ?? "Unknown";
 
-$exportOrderID = uniqid("EXP_");
+$exportOrderID = 'EXP_' . randomCode();
 $totalItems    = 0;
 $totalValue    = 0.0;
 
