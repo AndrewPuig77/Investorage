@@ -1,0 +1,80 @@
+/* One site, three calm looks. The look sits on <html data-look>; everything below the tokens is shared. */
+:root {
+  --bg: #fff; --side: #F4F5F6; --surface: #fff; --raise: #F4F5F6; --ink: #17191C; --muted: #5A6169; --line: #E2E5E8; --field: #868E96;
+  --go: #17191C; --go-ink: #fff; --go-over: #34383D; --hot: #FF7A2F; --hot-ink: #17191C; --hot-soft: #FFE9DC;
+  --red: #B42318; --red-soft: #FDE8E5; --near: #7A4B00; --near-soft: #FFF0CC; --green: #17693B; --green-soft: #E0F3E6; --box: #D9A066;
+  --r: 8px; --r2: 12px; --font: "Instrument Sans"; --h: 600; --track: -.02em; --edge: 0 0 0 1px var(--line);
+}
+[data-look="2"] {
+  color-scheme: dark;
+  --bg: #141715; --side: #141715; --surface: #1C201D; --raise: #262B27; --ink: #EEF1EC; --muted: #A3ADA5; --line: #303632; --field: #707A72;
+  --go: #FFBE3D; --go-ink: #1A1405; --go-over: #FFCD66; --hot: #FFBE3D; --hot-ink: #1A1405; --hot-soft: #3A3018;
+  --red: #FF9C8C; --red-soft: #43211C; --near: #FFD27A; --near-soft: #3A3018; --green: #8FD9A8; --green-soft: #1E3626; --box: #C08D58;
+  --r: 10px; --r2: 16px; --font: "Geist"; --h: 500; --track: -.035em; --edge: none;
+}
+[data-look="3"] {
+  --bg: #DFE5EB; --side: #EDF1F4; --surface: #F6F8FA; --raise: #E6EBF0; --ink: #1B2938; --muted: #4F6072; --line: #D3DBE3; --field: #7D8D9D;
+  --go: #1F5BD8; --go-ink: #fff; --go-over: #2A68E8; --hot: #1F5BD8; --hot-ink: #fff; --hot-soft: #DCE7FC;
+  --red: #AE2318; --red-soft: #FADFDB; --near: #714900; --near-soft: #FBE9BF; --green: #14653A; --green-soft: #D3EEDD; --box: #D9A066;
+  --r: 12px; --r2: 20px; --font: "Onest"; --h: 700; --track: -.025em;
+  --edge: 0 1px 0 #fff inset, 0 2px 0 #C3CDD7, 0 14px 28px -18px rgba(27, 41, 56, .45);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+body { margin: 0; color: var(--ink); font: 400 1.0625rem/1.5 var(--font), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; } ul, ol { padding: 0; list-style: none; }
+h1, h2, h3 { font-weight: var(--h); line-height: 1.12; letter-spacing: var(--track); text-wrap: balance; }
+h1 { font-size: 2.125rem; } h2 { font-size: 1.3125rem; } h3 { font-size: 1.125rem; letter-spacing: -.01em; }
+a { color: inherit; text-underline-offset: 4px; } b { font-weight: 600; }
+button, input, select { font: inherit; color: inherit; } button { cursor: pointer; }
+input, select { height: 48px; padding: 0 14px; border: 1px solid var(--field); border-radius: var(--r); background: var(--surface); }
+[data-look="3"] input:not([type=checkbox]):not([type=radio]), [data-look="3"] select { background-color: #fff; box-shadow: 0 2px 3px rgba(27, 41, 56, .12) inset; }
+input::placeholder { color: var(--muted); opacity: 1; } label { font-weight: 500; }
+:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; } [data-look="1"] :focus-visible { outline-color: #17191C; }
+.muted { color: var(--muted); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; border: 1px solid var(--go); border-radius: var(--r); background: var(--go); color: var(--go-ink); font-weight: 600; text-decoration: none; white-space: nowrap; transition: background-color .15s, transform .1s, box-shadow .1s; }
+.btn:hover { background: var(--go-over); }
+.btn.line { background: var(--surface); color: var(--ink); border-color: var(--field); } .btn.line:hover { background: var(--raise); }
+.btn.small { min-height: 44px; padding: 0 16px; } .btn[disabled] { opacity: .45; cursor: not-allowed; }
+/* Look 3: buttons are keys. They have an edge and go down when pressed. */
+[data-look="3"] .btn { border: 0; box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 4px 0 #123F9E; } [data-look="3"] .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #123F9E; }
+[data-look="3"] .btn.line { background: #fff; box-shadow: 0 0 0 1px #C3CDD7, 0 4px 0 #B4C0CC; } [data-look="3"] .btn.line:active { box-shadow: 0 0 0 1px #C3CDD7, 0 1px 0 #B4C0CC; }
+.spot { display: inline-block; padding: 3px 9px; border-radius: 6px; background: var(--hot-soft); color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums; } a.spot:hover { background: var(--hot); color: var(--hot-ink); }
+.state { display: inline-block; padding: 2px 10px; border-radius: 6px; font-weight: 500; font-size: 1rem; white-space: nowrap; }
+.state.low { background: var(--red-soft); color: var(--red); } .state.near { background: var(--near-soft); color: var(--near); } .state.ok { background: var(--green-soft); color: var(--green); }
+
+/* Frame. Looks 1 and 3 have a side menu; look 2 has it across the top */
+.side { position: fixed; z-index: 10; inset: 0 auto 0 0; width: 224px; display: flex; flex-direction: column; background: var(--side); border-right: 1px solid var(--line); }
+.brand { padding: 26px 24px 22px; font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; text-decoration: none; }
+.side nav { display: grid; gap: 2px; padding: 0 12px; }
+.side nav a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: var(--r); text-decoration: none; font-weight: 500; }
+.side nav a:hover { background: rgba(128, 140, 150, .16); }
+.side svg.i { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.side nav a[aria-current] { background: #fff; box-shadow: 0 0 0 1px var(--line); } [data-look="1"] nav a[aria-current] svg { color: #D45410; }
+[data-look="3"] .side { inset: 16px auto 16px 16px; border: 0; border-radius: var(--r2); box-shadow: var(--edge); } [data-look="3"] .side nav a[aria-current] { background: var(--go); color: #fff; box-shadow: 0 2px 4px rgba(10, 35, 90, .35) inset; }
+.who { margin-top: auto; padding: 18px 24px 20px; } .who a { display: inline-flex; align-items: center; min-height: 44px; }
+.page { margin-left: 224px; padding: 32px max(32px, 3vw) 96px; } [data-look="3"] .page { margin-left: 256px; } .page-in { max-width: 1160px; }
+@media (min-width: 861px) {
+  [data-look="2"] .side { inset: 0 0 auto; width: auto; height: 68px; flex-direction: row; align-items: center; } [data-look="2"] .brand { padding: 0 28px 0 max(28px, 3vw); } [data-look="2"] .side nav { grid-auto-flow: column; padding: 0; } [data-look="2"] .side svg.i { display: none; }
+  [data-look="2"] .side nav a { color: var(--muted); } [data-look="2"] .side nav a[aria-current] { background: var(--raise); color: var(--ink); box-shadow: none; } [data-look="2"] .who { display: flex; align-items: center; gap: 20px; margin: 0 0 0 auto; padding: 0 max(28px, 3vw) 0 0; color: var(--muted); } [data-look="2"] .who br { display: none; }
+  [data-look="2"] .page { margin: 0 auto; max-width: 1240px; padding-top: 108px; } [data-look="2"] h1 { font-size: 2.5rem; }
+}
+.head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: 24px; } .head p { margin-top: 6px; color: var(--muted); }
+.sheet { background: var(--surface); border-radius: var(--r2); box-shadow: var(--edge); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; } th { padding: 12px 20px; text-align: left; font-weight: 500; font-size: 1rem; color: var(--muted); border-bottom: 1px solid var(--line); } td { padding: 12px 20px; border-bottom: 1px solid var(--line); } tr:last-child td { border-bottom: 0; }
+td small { display: block; font-size: 1rem; color: var(--muted); } .num { text-align: right; font-variant-numeric: tabular-nums; }
+.spots { display: flex; flex-wrap: wrap; gap: 6px; } .stock { font-size: 1.1875rem; font-weight: 600; }
+.toast { position: fixed; z-index: 30; left: 50%; bottom: 72px; transform: translate(-50%, 16px); max-width: calc(100vw - 32px); padding: 12px 20px; border-radius: var(--r); background: var(--ink); color: var(--bg); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; } .toast.on { opacity: 1; transform: translate(-50%, 0); }
+dialog { width: min(420px, calc(100vw - 32px)); padding: 26px; border: 0; border-radius: var(--r2); background: var(--surface); color: var(--ink); } dialog::backdrop { background: rgba(10, 14, 18, .55); }
+.stepper { display: flex; align-items: center; gap: 8px; } .stepper button { width: 46px; height: 46px; flex: none; padding: 0; border: 1px solid var(--field); border-radius: var(--r); background: var(--surface); font-size: 1.375rem; line-height: 1; } .stepper button:hover { background: var(--raise); }
+.stepper input { width: 88px; height: 46px; text-align: center; font-weight: 600; font-size: 1.1875rem; padding: 0; appearance: textfield; -moz-appearance: textfield; } .stepper input::-webkit-inner-spin-button { appearance: none; }
+.detail { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: pointer; } .no3d .detail { visibility: hidden; }
+
+/* Preview only: switch between the looks */
+.looks { position: fixed; z-index: 40; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 4px; padding: 5px 5px 5px 16px; border-radius: 12px; background: #000; color: #fff; font: 500 1rem/1 system-ui, sans-serif; box-shadow: 0 0 0 1px rgba(255, 255, 255, .25); } .looks button { min-width: 44px; height: 40px; border: 0; border-radius: 8px; background: none; color: #fff; } .looks button:hover { background: #333; } .looks button[aria-pressed=true] { background: #fff; color: #000; } .looks button:focus-visible { outline-color: #fff; }
+@media (max-width: 860px) {
+  .side, [data-look="3"] .side { inset: auto 0 0; width: auto; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; } .side .brand, .side .who { display: none; } [data-look="2"] .side { background: var(--surface); }
+  .side nav { grid-auto-flow: column; grid-auto-columns: 1fr; padding: 6px; } .side nav a { flex-direction: column; justify-content: center; gap: 3px; min-height: 54px; padding: 0 2px; font-size: 1rem; line-height: 1.1; } [data-look="2"] nav a[aria-current] { background: var(--raise); box-shadow: none; }
+  .page, [data-look="3"] .page { margin-left: 0; padding: 72px 16px 100px; } .looks { inset: 10px 10px auto auto; } .toast { bottom: 84px; } th, td { padding-left: 14px; padding-right: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

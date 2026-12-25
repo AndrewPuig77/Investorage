@@ -1,0 +1,42 @@
+// Sample data shared by every page. Changes last until the browser tab is closed.
+const RACKS = { A: { bays: 4, shelves: 3 }, B: { bays: 3, shelves: 3 }, C: { bays: 3, shelves: 5 } };
+const START = {
+  items: [
+    ['SKU007', 'Desk Lamp LED', 'Furniture', 44.99, 60, 10, { 'B-2-3': 60 }], ['SKU009', 'Keyboard Mechanical', 'Electronics', 129.99, 40, 10, { 'A-4-2': 40 }],
+    ['SKU001', 'Laptop Dell XPS 15', 'Electronics', 1299.99, 25, 5, { 'A-1-1': 25 }], ['SKU006', 'Monitor 27" 4K', 'Electronics', 399.99, 8, 5, { 'A-2-1': 8 }],
+    ['SKU002', 'Office Chair Ergonomic', 'Furniture', 349.99, 50, 10, { 'B-1-1': 30, DOCK: 20 }], ['SKU010', 'Office Supplies Kit', 'Supplies', 29.99, 200, 50, { 'C-2-1': 120, 'C-2-2': 50 }],
+    ['SKU004', 'Standing Desk 60"', 'Furniture', 599.99, 15, 3, { 'B-2-1': 15 }], ['SKU005', 'USB-C Hub 7-in-1', 'Electronics', 79.99, 75, 15, { 'A-3-2': 75 }],
+    ['SKU008', 'Webcam 1080p', 'Electronics', 89.99, 3, 5, { 'A-3-3': 3 }], ['SKU003', 'Wireless Mouse Logitech', 'Electronics', 49.99, 100, 20, { 'A-1-2': 60, 'C-1-4': 40 }],
+  ].map(([sku, name, cat, price, stock, warn, spots]) => ({ sku, name, cat, price, stock, warn, spots })),
+  delivery: [['SKU011', 'Printer Laser Color', 'Electronics', 449.99, 10, 2], ['SKU012', 'Paper Ream A4', 'Supplies', 9.99, 200, 50], ['SKU013', 'Toner Cartridge Set', 'Supplies', 189.99, 20, 5]]
+    .map(([sku, name, cat, cost, due, warn]) => ({ sku, name, cat, cost, due, warn })),
+  received: false,
+  log: [['Sent out', '5 laptops and 10 mice to Branch Office, New York'], ['Received', '20 Wireless Mouse Logitech, 15 Desk Lamp LED']],
+};
+let db; try { db = JSON.parse(sessionStorage.getItem('calm')) || null; } catch (e) {} db = db || structuredClone(START);
+const save = () => { try { sessionStorage.setItem('calm', JSON.stringify(db)); } catch (e) {} };
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const placed = i => Object.values(i.spots).reduce((a, b) => a + b, 0);
+const waiting = i => i.stock - placed(i);
+const level = i => i.stock <= i.warn ? 'low' : i.stock <= i.warn + 10 ? 'near' : '';
+const LEVEL = { low: 'Low', near: 'Getting low' };
+const inSpot = code => db.items.filter(i => i.spots[code]);
+const say = code => { if (code === 'DOCK') return 'Loading dock'; const [r, b, s] = code.split('-'); return `Rack ${r}, bay ${b}, shelf ${s}${+s === RACKS[r].shelves ? ' (top)' : ''}`; };
+const find = q => { q = q.trim().toLowerCase(); return q ? db.items.filter(i => (i.name + ' ' + i.sku + ' ' + Object.keys(i.spots).join(' ')).toLowerCase().includes(q)) : []; };
+function toast(text) { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); } t.textContent = text; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+// Takes stock out the way the app does: from what is not put away first, then the smallest spots
+function setStock(item, next) { item.stock = next; let over = placed(item) - next; for (const [c, n] of Object.entries(item.spots).sort((a, b) => a[1] - b[1])) { if (over <= 0) break; const cut = Math.min(over, n); item.spots[c] -= cut; over -= cut; if (!item.spots[c]) delete item.spots[c]; } }
+const at = document.body.dataset.page;
+if (at) {
+  const links = [['dashboard', 'Dashboard', 'M3 11l9-7 9 7v9H3zM9 20v-6h6v6'], ['inventory', 'Inventory', 'M3 8l9-4 9 4v9l-9 4-9-4zM3 8l9 4 9-4M12 12v9'], ['map', 'Map', 'M4 3v18M20 3v18M4 9h16M4 16h16M8 9V5h4v4M12 16v-4h4v4'], ['orders', 'Orders', 'M2 6h12v11H2zM14 10h4l4 4v3h-8M7 20a2 2 0 100-4 2 2 0 000 4M18 20a2 2 0 100-4 2 2 0 000 4']];
+  const side = document.createElement('div'); side.className = 'side';
+  side.innerHTML = `<a class="brand" href="index.html">Investorage</a><nav aria-label="Main">${links.map(([k, t, d]) => `<a href="${k}.html"${k === at ? ' aria-current="page"' : ''}><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t}</a>`).join('')}</nav><div class="who">Demo User<br><a href="index.html">Sign out</a></div>`;
+  document.body.prepend(side);
+}
+
+// Preview only: the look switcher. look.js in the head has already applied the saved one.
+const looks = document.createElement('div'); looks.className = 'looks'; looks.setAttribute('role', 'group'); looks.setAttribute('aria-label', 'Choose a look');
+looks.innerHTML = 'Look' + [1, 2, 3].map(n => `<button type="button" aria-pressed="${document.documentElement.dataset.look == n}">${n}</button>`).join('');
+looks.addEventListener('click', e => { if (e.target.matches('button')) { try { localStorage.setItem('look', e.target.textContent); } catch (x) {} const u = new URL(location.href); u.searchParams.set('look', e.target.textContent); location.replace(u); } }); document.body.append(looks);
