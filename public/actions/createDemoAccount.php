@@ -134,29 +134,45 @@ try {
     }
     $stmt->close();
 
-    // 6. A small warehouse: racks of different heights, a loading dock and a packing table
+    // 6. A small site: a main warehouse with racks of different heights, and a smaller store beside it
     include '../includes/spots.php';
-    $areas = [
-        // name, code, kind, x, y, w, h, bays, shelves
-        ['Rack A', 'A', 'rack', 1, 1, 14, 2, 4, 3],
-        ['Rack B', 'B', 'rack', 1, 5, 14, 2, 3, 3],
-        ['Rack C', 'C', 'rack', 1, 9, 14, 2, 3, 5],
-        ['Loading dock', 'DOCK', 'open', 18, 1, 8, 5, 1, 1],
-        ['Packing table', 'PACK', 'open', 18, 8, 8, 3, 1, 1],
+    $feet = fn($n) => (int) round($n * 30.48);
+    $sites = [
+        // name, code, width, depth, place on the plot, what stands in it; all in feet
+        ['Main warehouse', 'MAIN', 84, 50, 0, 0, [
+            // name, code, kind, x, y, width, depth, bays, shelves, front
+            ['Electronics', '', 'zone', 3, 3, 40, 14, 0, 0, 'S'],
+            ['Rack A', 'A', 'rack', 6, 6, 32, 3.5, 4, 3, 'S'],
+            ['Rack B', 'B', 'rack', 6, 21, 32, 3.5, 3, 3, 'S'],
+            ['Rack C', 'C', 'rack', 6, 36, 32, 3.5, 3, 5, 'S'],
+            ['Loading dock', 'DOCK', 'open', 58, 3, 22, 14, 1, 1, 'S'],
+            ['Packing table', 'PACK', 'open', 58, 34, 16, 8, 1, 1, 'S'],
+        ]],
+        ['East store', 'EAST', 46, 38, 104, 6, [
+            ['Rack A', 'A', 'rack', 5, 5, 24, 3.5, 3, 8, 'S'],
+            ['Rack B', 'B', 'rack', 5, 20, 24, 3.5, 3, 2, 'S'],
+            ['Bulk floor', 'BULK', 'open', 34, 5, 9, 26, 1, 1, 'S'],
+        ]],
     ];
-    foreach ($areas as $area) {
-        addArea($conn, $GroupID, $area);
+    foreach ($sites as [$name, $code, $width, $depth, $x, $y, $areas]) {
+        $buildingID = addBuilding($conn, $GroupID, $name, $code, $feet($width), $feet($depth), $feet($x), $feet($y));
+        foreach ($areas as [$name, $code, $kind, $x, $y, $width, $depth, $bays, $shelves, $facing]) {
+            addArea($conn, $GroupID, $buildingID, ['name' => $name, 'code' => $code, 'kind' => $kind, 'x' => $feet($x), 'y' => $feet($y),
+                'w' => $feet($width), 'd' => $feet($depth), 'bays' => $bays, 'shelves' => $shelves, 'facing' => $facing]);
+        }
     }
     $places = [
-        ['SKU001', 'A-1-1', 25], ['SKU006', 'A-2-1', 8], ['SKU003', 'A-1-2', 60], ['SKU003', 'C-1-4', 40],
-        ['SKU005', 'A-3-2', 75], ['SKU008', 'A-3-3', 3], ['SKU009', 'A-4-2', 40],
-        ['SKU002', 'B-1-1', 30], ['SKU002', 'DOCK', 20], ['SKU004', 'B-2-1', 15], ['SKU007', 'B-2-3', 60],
-        ['SKU010', 'C-2-1', 120], ['SKU010', 'C-2-2', 50], // 30 left to put away
+        ['SKU001', 'MAIN-A-1-1', 25], ['SKU006', 'MAIN-A-2-1', 8], ['SKU003', 'MAIN-A-1-2', 60], ['SKU003', 'EAST-A-1-7', 40],
+        ['SKU005', 'MAIN-A-3-2', 75], ['SKU008', 'MAIN-A-3-3', 3], ['SKU009', 'MAIN-A-4-2', 40],
+        ['SKU002', 'MAIN-B-1-1', 30], ['SKU002', 'MAIN-DOCK', 20], ['SKU004', 'MAIN-B-2-1', 15], ['SKU007', 'MAIN-B-2-3', 60],
+        ['SKU010', 'MAIN-C-2-1', 100], ['SKU010', 'MAIN-C-2-4', 20], ['SKU010', 'EAST-A-2-3', 50], // 30 left to put away
     ];
     $stmt = $conn->prepare("
         INSERT INTO SpotStock (SpotID, InventoryID, Quantity)
-        SELECT s.SpotID, i.InventoryID, ? FROM Spots s INNER JOIN Inventory i ON i.GroupID = s.GroupID
-        WHERE s.GroupID = ? AND s.Code = ? AND i.SKU = ?
+        SELECT s.SpotID, i.InventoryID, ? FROM Spots s
+        INNER JOIN Buildings b ON b.BuildingID = s.BuildingID
+        INNER JOIN Inventory i ON i.GroupID = s.GroupID
+        WHERE s.GroupID = ? AND CONCAT(b.ShortCode, '-', s.Code) = ? AND i.SKU = ?
     ");
     foreach ($places as [$sku, $code, $quantity]) {
         $stmt->bind_param("iiss", $quantity, $GroupID, $code, $sku);
