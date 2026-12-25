@@ -172,6 +172,7 @@ $activityStyles = [
     'import'          => ['Import', 'pill-watch'],
     'confirmImport'   => ['Import', 'pill-watch'],
     'export'          => ['Export', 'pill-info'],
+    'move'            => ['Move', 'pill-info'],
     'adjust'          => ['Adjust', 'pill-info'],
     'stockImport'     => ['Stock import', 'pill-ok'],
 ];
