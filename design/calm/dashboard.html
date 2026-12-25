@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Dashboard | Investorage preview</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="look.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+.first { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 24px 32px; align-items: center; } .first .obj { height: 220px; }
+.todo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 15px 20px; border-bottom: 1px solid var(--line); } .todo li:last-child { border: 0; } .todo h2 { font-size: 1.125rem; letter-spacing: -.01em; }
+.figures { display: flex; flex-wrap: wrap; gap: 20px 0; margin: 36px 0; } .figures div { display: flex; flex-direction: column-reverse; padding: 0 40px; border-left: 1px solid var(--line); } .figures div:first-child { padding-left: 0; border: 0; } .figures dt { color: var(--muted); } .figures dd { font-size: 1.75rem; font-weight: var(--h); letter-spacing: var(--track); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 48px; } .two h2 { margin-bottom: 10px; }
+.cat li { padding: 9px 0; } .cat div { display: flex; justify-content: space-between; } .cat i { display: block; height: 8px; margin-top: 6px; border-radius: 4px; background: var(--ink); } [data-look="2"] .cat i, [data-look="3"] .cat i { background: var(--hot); }
+.act li { display: grid; grid-template-columns: 104px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); } [data-look="3"] .act li { border-color: #C3CDD7; } .act b { font-weight: 500; }
+@media (max-width: 860px) { .first, .two { grid-template-columns: minmax(0, 1fr); } .first .obj { display: none; } .todo li { padding: 14px; gap: 12px; } .figures { display: grid; grid-template-columns: 1fr 1fr; } .figures div { padding: 0; border: 0; } }
+</style>
+</head>
+<body data-page="dashboard">
+<main class="page"><div class="page-in">
+  <div class="head"><div><h1>What needs doing</h1></div></div>
+  <div class="first"><ul class="sheet todo" id="todo"></ul><div class="obj"><canvas class="detail" aria-hidden="true"></canvas></div></div>
+  <dl class="figures" id="figures"></dl>
+  <div class="two"><section><h2>Value by category</h2><ul class="cat" id="cat"></ul></section><section><h2>Latest changes</h2><ul class="act" id="act"></ul></section></div>
+</div></main>
+<script src="../previews/three.min.js"></script><script src="site.js"></script><script src="detail.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const todo = [], wait = db.items.filter(i => waiting(i) > 0), low = db.items.filter(i => level(i) === 'low');
+  if (!db.received) todo.push(['Check a delivery', `${db.delivery.length} items, ${db.delivery.reduce((a, d) => a + d.due, 0)} units due in 7 days`, 'delivery.html', 'Check it in']);
+  if (wait.length) todo.push(['Put stock away', wait.map(i => `${waiting(i)} ${esc(i.name)}`).join(', '), 'map.html', 'Open the map']);
+  low.forEach(i => todo.push([`Reorder ${esc(i.name)}`, `${i.stock} left. You asked to be warned at ${i.warn}.`, `inventory.html?q=${encodeURIComponent(i.name)}`, 'See the item']));
+  $('todo').innerHTML = todo.map(([h, p, l, b]) => `<li><div><h2>${h}</h2><p class="muted">${p}</p></div><a class="btn small line" href="${l}">${b}</a></li>`).join('') || '<li style="grid-template-columns:1fr"><div><h2>Nothing right now</h2><p class="muted">Everything is counted, put away and well stocked.</p></div></li>';
+  const value = db.items.reduce((a, i) => a + i.stock * i.price, 0), units = db.items.reduce((a, i) => a + i.stock, 0);
+  $('figures').innerHTML = [['Stock value', '$' + Math.round(value).toLocaleString('en-US')], ['Units', units.toLocaleString('en-US')], ['Products', db.items.length], ['On the way', db.received ? '$0' : money(db.delivery.reduce((a, d) => a + d.due * d.cost, 0))]].map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('');
+  const cats = {}; db.items.forEach(i => cats[i.cat] = (cats[i.cat] || 0) + i.stock * i.price);
+  $('cat').innerHTML = Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<li><div><span>${c}</span><b>${Math.round(v / value * 100)}%</b></div><i style="width:${v / value * 100}%"></i></li>`).join('');
+  $('act').innerHTML = db.log.slice(0, 6).map(([k, t]) => `<li><b>${k}</b><span>${esc(t)}</span></li>`).join('');
+})();
+</script>
+</body>
+</html>
