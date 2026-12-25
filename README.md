@@ -31,6 +31,11 @@ A comprehensive web-based inventory management platform designed for small-to-me
 - **Bulk Operations** - Select and manage multiple items simultaneously
 - **Stock Level Indicators** - Visual progress bars and color-coded status badges
 
+###  **Warehouse Map**
+- **Your real site in 3D** - Several buildings, racks of any size, open areas and named zones
+- **Find anything** - Search by name, SKU or spot, and its shelf lights up in whichever building it's in
+- **Draw it once** - Real sizes in feet or metres, and whole rows of racks added at once
+
 ###  **Order Processing & Workflow**
 - **Multi-Format Import** - Support for CSV, JSON, and Excel files
 - **Smart Validation** - Real-time error detection with detailed feedback
@@ -121,6 +126,8 @@ A comprehensive web-based inventory management platform designed for small-to-me
 ├── Inventory (Core Product Data)
 ├── Orders & OrderItems (Import Management)
 ├── ExportOrders & ExportOrderItems (Export Management)
+├── Buildings, Areas & Spots (Warehouse Map, in centimetres)
+├── SpotStock (What Is in Each Spot)
 └── inventory_log (Audit Trail)
 ```
 
@@ -137,7 +144,8 @@ investorage/
 │   │   ├──  connection.php     #   Opens the database connection
 │   │   ├──  config.example.php #   Template for config.php (database login)
 │   │   ├──  indexElements.php  #   Shared <head>, theme, sidebar and footer
-│   │   ├──  dashboardCard.php  #   Dashboard panels
+│   │   ├──  dashboardData.php  #   What the dashboard shows
+│   │   ├──  spots.php          #   Buildings, racks and the stock in each spot
 │   │   └──  addInventoryLogic.php
 │   ├──  assets/images/         # Logos and pictures
 │   └──  lib/fpdf/              # Third-party PDF library

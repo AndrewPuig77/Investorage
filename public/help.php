@@ -209,12 +209,15 @@ echo $license;
 
         <section class="panel panel-pad help-section" id="map">
             <h2>Warehouse map</h2>
-            <p>The <a href="warehouseMap.php">map</a> shows your warehouse from above and each rack from the front, so you can see which shelf something is on.</p>
+            <p>The <a href="warehouseMap.php">map</a> shows your whole site, each building, and each rack from the front, so you can see which shelf something is on.</p>
             <ul>
-                <li><strong>Find something:</strong> search for a name, SKU or spot. Its rack lights up on the map, and its shelf lights up on the rack. Shelf 1 is at the bottom.</li>
-                <li><strong>Draw the map</strong> (admins): choose <strong>Change the map</strong>, then drag on the floor to draw a rack or an open area. Set how many bays wide and shelves high each rack is.</li>
-                <li><strong>Spot names</strong> are made for you: B-2-3 is rack B, bay 2, shelf 3. Admins can rename a spot to match its real label.</li>
-                <li><strong>Put away and move:</strong> new stock waits under <strong>Waiting to be put away</strong>. An item can be in several spots. Moving it never changes your total stock.</li>
+                <li><strong>Find something:</strong> search for a name, SKU or spot. Every spot it's in lights up, in every building. Shelf 1 is at the bottom.</li>
+                <li><strong>Draw the map</strong> (admins): choose <strong>Change the map</strong>, then <strong>Add a rack</strong>, and drag on the floor. Sizes are real, in feet or metres. Set how many bays wide and shelves high each rack is, then use <strong>Add more like this</strong> to fill an aisle.</li>
+                <li><strong>Spot names</strong> are made for you: B-2-3 is rack B, bay 2, shelf 3. With more than one building, the building goes in front: MAIN-B-2-3. Admins can rename a spot to match its real label.</li>
+                <li><strong>Several buildings</strong> (admins): show <strong>The whole site</strong> while drawing to add a building and drag it to where it stands.</li>
+                <li><strong>Zones</strong> name a part of the floor, like Cold store or Aisle 4. Racks standing in one say so.</li>
+                <li><strong>Move around the map:</strong> drag to move, scroll or pinch to zoom, and right-drag or use two fingers to turn.</li>
+                <li><strong>Put away and move:</strong> new stock waits under <strong>Waiting to be put away</strong>. An item can be in several spots. Type or scan the spot's name to say where it goes. Moving never changes your total stock.</li>
                 <li>A rack or shelf can't be removed while it still has stock in it. Move the stock first.</li>
             </ul>
             <p>When stock goes down without a spot being chosen, such as an export, units that weren't put away are used first, then the spots holding the fewest.</p>
