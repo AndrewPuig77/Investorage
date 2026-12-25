@@ -14,3 +14,4 @@
   .dash { gap: 32px; } .dash > .alert, .dash-top { margin-bottom: -12px; } .dash-top form { flex: 1 1 100%; } .next, .two { grid-template-columns: minmax(0, 1fr); } .next > div:first-child { padding: 24px 20px; } .next h2 { font-size: 1.75rem; } .next .btn { width: 100%; } .next-art { min-height: 150px; }
   .todo li { padding: 14px; gap: 12px; } .racks { gap: 14px; padding: 0 6px; } .figures { display: grid; grid-template-columns: 1fr 1fr; } .figures div { padding: 0; border: 0; } .figures dd { font-size: 1.625rem; }
 }
+.rackbar { display: block; height: 14px; overflow: hidden; border-radius: 4px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); } .rackbar i { display: block; height: 100%; background: var(--box); }

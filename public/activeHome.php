@@ -67,7 +67,8 @@ echo $license;
             <li style="--bays: <?php echo $rack['bays']; ?>; --cell: <?php echo max(8, min(24, intdiv(120, $rack['shelves']))); ?>px">
               <a href="<?php echo $link('warehouseMap.php', ['area' => $rack['id']]); ?>">
                 <span><b><?php echo $h($rack['name']); ?></b><span class="muted"><?php echo $rack['used'], ' of ', $rack['bays'] * $rack['shelves']; ?> used</span></span>
-                <span class="minirack" aria-hidden="true"><?php foreach ($rack['cells'] as [$fill, $isLow]): ?><i<?php echo $isLow ? ' class="low"' : ''; ?> style="--full: <?php echo $fill; ?>%"></i><?php endforeach; ?></span>
+                <?php if ($rack['big']): ?><span class="rackbar" aria-hidden="true"><i style="width: <?php echo $rack['used'] / ($rack['bays'] * $rack['shelves']) * 100; ?>%"></i></span><?php else: ?>
+                <span class="minirack" aria-hidden="true"><?php foreach ($rack['cells'] as [$fill, $isLow]): ?><i<?php echo $isLow ? ' class="low"' : ''; ?> style="--full: <?php echo $fill; ?>%"></i><?php endforeach; ?></span><?php endif; ?>
               </a>
             </li>
           <?php endforeach; ?>

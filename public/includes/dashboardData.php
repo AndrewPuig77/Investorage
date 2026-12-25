@@ -24,10 +24,12 @@ $listed = function (array $names) {
 $totals = $fetch("SELECT COUNT(*) AS products, COALESCE(SUM(Stock), 0) AS units, COALESCE(SUM(Stock * SalesPrice), 0) AS value FROM Inventory WHERE GroupID = ?")[0];
 
 // Racks, seen from the front: top shelf first
-$rackRows = $fetch("SELECT AreaID, Name, ShortCode, Kind, Bays, Shelves FROM Areas WHERE GroupID = ? ORDER BY ShortCode");
+$rackRows = $fetch("SELECT a.AreaID, a.Name, a.Kind, a.Bays, a.Shelves, b.Name AS Building FROM Areas a INNER JOIN Buildings b ON b.BuildingID = a.BuildingID WHERE a.GroupID = ? ORDER BY b.BuildingID, LENGTH(a.ShortCode), a.ShortCode");
 $hasMap   = (bool) $rackRows;
 $rackRows = array_values(array_filter($rackRows, fn($area) => $area['Kind'] === 'rack'));
 $rackCount = count($rackRows);
+$severalBuildings = count(array_unique(array_column($rackRows, 'Building'))) > 1;
+$rackRows  = array_slice($rackRows, 0, 4);   // the rest are on the map
 $racks = [];
 if ($rackCount) {
     $cells = [];
@@ -36,20 +38,21 @@ if ($rackCount) {
         FROM Spots s
         INNER JOIN SpotStock ss ON ss.SpotID = s.SpotID
         INNER JOIN Inventory i ON i.InventoryID = ss.InventoryID
-        WHERE s.GroupID = ?
+        WHERE s.GroupID = ? AND s.AreaID IN (" . implode(',', array_map('intval', array_column($rackRows, 'AreaID'))) . ")
         GROUP BY s.AreaID, s.Bay, s.Shelf
     ") as $row) {
         // How tall the box is drawn: any stock shows, and 86 or more fills the shelf
         $cells[$row['AreaID']][$row['Shelf']][$row['Bay']] = [min(100, 40 + (int) ($row['units'] * .7)), (bool) $row['low']];
     }
-    foreach (array_slice($rackRows, 0, 4) as $row) {
-        $rack = ['id' => $row['AreaID'], 'name' => $row['Name'], 'bays' => max(1, (int) $row['Bays']), 'shelves' => max(1, (int) $row['Shelves']), 'cells' => []];
+    foreach ($rackRows as $row) {
+        $rack = ['id' => $row['AreaID'], 'name' => $row['Name'] . ($severalBuildings ? ', ' . $row['Building'] : ''), 'bays' => max(1, (int) $row['Bays']), 'shelves' => max(1, (int) $row['Shelves']), 'cells' => []];
         for ($shelf = $rack['shelves']; $shelf >= 1; $shelf--) {
             for ($bay = 1; $bay <= $rack['bays']; $bay++) {
                 $rack['cells'][] = $cells[$row['AreaID']][$shelf][$bay] ?? [0, false];
             }
         }
         $rack['used'] = count(array_filter($rack['cells'], fn($cell) => $cell[0] > 0));
+        $rack['big']  = $rack['bays'] > 16 || $rack['shelves'] > 12;   // too many shelves to draw this small
         $racks[] = $rack;
     }
 }
