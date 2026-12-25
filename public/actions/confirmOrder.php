@@ -176,6 +176,10 @@ try {
     backTo($receivePage, 'error', 'Something went wrong saving the delivery. Nothing was changed.');
 }
 
+$spotCheck = $conn->prepare("SELECT 1 FROM Spots WHERE GroupID = ? LIMIT 1");
+$spotCheck->bind_param("i", $GroupID);
+$spotCheck->execute();
+$hasMap = $spotCheck->get_result()->num_rows > 0;
 $conn->close();
 
 $message = "Received $orderID: $addedCount " . ($addedCount === 1 ? 'item' : 'items') . " added to inventory.";
@@ -184,5 +188,9 @@ if ($differences > 0) {
 }
 if ($newCount > 0) {
     $message .= " $newCount new: check the selling " . ($newCount === 1 ? 'price' : 'prices') . ', set to cost for now.';
+}
+if ($hasMap) {
+    // Next job after receiving: give the new stock a place
+    backTo('warehouseMap.php', 'message', $message . ' Now put it away.');
 }
 backTo('orderManagement.php', 'message', $message);
