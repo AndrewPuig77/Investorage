@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS Inventory (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Audit trail. ChangeType values used: add, updateInventory, removeAll,
--- removeSelected, import, confirmImport, export, adjust, stockImport.
+-- removeSelected, import, confirmImport, export, adjust, stockImport, move.
 CREATE TABLE IF NOT EXISTS inventory_log (
   LogID      INT AUTO_INCREMENT PRIMARY KEY,
   SKU        VARCHAR(50),
@@ -120,4 +120,43 @@ CREATE TABLE IF NOT EXISTS ExportOrderItems (
   Category         VARCHAR(100),
   QuantityExported INT NOT NULL DEFAULT 0,
   KEY idx_export (ExportOrderID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- The warehouse map. An area is a rack (Bays wide, Shelves high) or an open space,
+-- placed on a grid seen from above.
+CREATE TABLE IF NOT EXISTS Areas (
+  AreaID    INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID   INT NOT NULL,
+  Name      VARCHAR(60) NOT NULL,
+  ShortCode VARCHAR(10) NOT NULL,
+  Kind      VARCHAR(10) NOT NULL DEFAULT 'rack',
+  GridX     INT NOT NULL,
+  GridY     INT NOT NULL,
+  GridW     INT NOT NULL,
+  GridH     INT NOT NULL,
+  Bays      INT NOT NULL DEFAULT 1,
+  Shelves   INT NOT NULL DEFAULT 1,
+  UNIQUE KEY uq_area_code (GroupID, ShortCode)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- A place to put things. Shelf 1 is at the bottom. An open area has one spot.
+CREATE TABLE IF NOT EXISTS Spots (
+  SpotID  INT AUTO_INCREMENT PRIMARY KEY,
+  AreaID  INT NOT NULL,
+  GroupID INT NOT NULL,
+  Code    VARCHAR(40) NOT NULL,
+  Bay     INT NOT NULL DEFAULT 1,
+  Shelf   INT NOT NULL DEFAULT 1,
+  UNIQUE KEY uq_spot_code (GroupID, Code),
+  UNIQUE KEY uq_spot_place (AreaID, Bay, Shelf)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- How much of an item is in each spot. Inventory.Stock is always the total; whatever
+-- isn't in a spot counts as "not placed". includes/spots.php keeps the two in step.
+CREATE TABLE IF NOT EXISTS SpotStock (
+  SpotID      INT NOT NULL,
+  InventoryID INT NOT NULL,
+  Quantity    INT NOT NULL,
+  PRIMARY KEY (SpotID, InventoryID),
+  KEY idx_inventory (InventoryID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
