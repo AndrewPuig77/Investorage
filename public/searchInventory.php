@@ -3,6 +3,7 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
+include 'includes/spots.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: logIn.php");
@@ -156,15 +157,16 @@ $stmt->close();
 $itemSpots = [];
 if ($results) {
     $ids = array_column($results, 'InventoryID');
+    $prefixes = buildingPrefixes($conn, $GroupID);
     $spotStmt = $conn->prepare("
-        SELECT ss.InventoryID, ss.SpotID, ss.Quantity, s.Code FROM SpotStock ss
+        SELECT ss.InventoryID, ss.SpotID, ss.Quantity, s.Code, s.BuildingID FROM SpotStock ss
         INNER JOIN Spots s ON s.SpotID = ss.SpotID
         WHERE ss.InventoryID IN (" . implode(',', array_fill(0, count($ids), '?')) . ") ORDER BY ss.Quantity DESC
     ");
     $spotStmt->bind_param(str_repeat('i', count($ids)), ...$ids);
     $spotStmt->execute();
     foreach ($spotStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
-        $itemSpots[$row['InventoryID']][] = ['id' => (int) $row['SpotID'], 'code' => $row['Code'], 'qty' => (int) $row['Quantity']];
+        $itemSpots[$row['InventoryID']][] = ['id' => (int) $row['SpotID'], 'code' => ($prefixes[$row['BuildingID']] ?? '') . $row['Code'], 'qty' => (int) $row['Quantity']];
     }
     $spotStmt->close();
 }
