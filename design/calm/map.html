@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Warehouse map | Investorage preview</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="look.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+.page.page { padding: 0; max-width: none; } .stage { position: relative; height: 100vh; min-height: 620px; overflow: hidden; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; } #view:active { cursor: grabbing; }
+.over { position: absolute; z-index: 2; left: 32px; top: 32px; width: 330px; } .over input { width: 100%; margin-top: 14px; }
+.panel { position: absolute; z-index: 2; right: 24px; top: 24px; width: 360px; max-height: calc(100% - 110px); overflow: auto; padding: 20px 22px 22px; border-radius: var(--r2); background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 20px 40px -28px rgba(0, 0, 0, .5); } .panel[hidden], .wait[hidden] { display: none; }
+[data-look="2"] .over { top: 100px; } [data-look="2"] .panel { top: 92px; }
+.panel .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .panel .x { min-height: 44px; margin-right: -8px; padding: 0 8px; border: 0; background: none; text-decoration: underline; text-underline-offset: 4px; }
+.front { display: grid; gap: 4px; margin-top: 12px; } .front button { min-width: 0; height: 52px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding: 0 2px; border: 0; border-radius: 6px; background: var(--raise); color: var(--muted); font-size: 1rem; line-height: 1; } .front button:hover { box-shadow: 0 0 0 2px var(--field); } .front button.has { color: var(--ink); font-weight: 600; } .front button[aria-pressed=true] { background: var(--hot); color: var(--hot-ink); font-weight: 600; }
+.front s { display: block; text-decoration: none; width: 26px; height: 8px; border-radius: 2px; background: var(--box); } .front s.low { background: #E5503F; } .front [aria-pressed=true] s { background: currentColor; }
+.in { margin-top: 10px; } .in li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.wait { position: absolute; z-index: 2; left: 32px; bottom: 28px; width: 330px; padding: 16px 18px; border-radius: var(--r2); background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 20px 40px -28px rgba(0, 0, 0, .5); } .wait h2 { font-size: 1.125rem; } .wait li { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; } .wait .btn { flex: none; }
+.tag { position: absolute; z-index: 1; left: 0; top: 0; padding: 5px 12px; border-radius: 8px; background: var(--ink); color: var(--bg); font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .25s; } .no3d #view { display: none; }
+@media (max-width: 860px) { .stage { height: auto; min-height: 0; display: flex; flex-direction: column; padding-bottom: 100px; } #view { position: relative; order: 2; height: 44vh; } .over, .panel, .wait { position: static; width: auto; max-height: none; margin: 0 16px; } .over { order: 1; padding: 18px 0 8px; } .over h1 { padding-right: 170px; font-size: 1.75rem; } .panel { order: 3; } .wait { order: 4; margin-top: 14px; } }
+</style>
+</head>
+<body data-page="map">
+<main class="page"><div class="stage" id="stage">
+  <div class="over"><h1>Warehouse map</h1><input type="search" id="q" aria-label="Find an item or a spot" placeholder="Find an item or a spot" autocomplete="off"><p id="miss" role="status"></p></div>
+  <canvas id="view" aria-hidden="true"></canvas><div class="tag" id="tag" aria-hidden="true"></div>
+  <section class="panel" id="panel" aria-live="polite"></section>
+  <section class="wait" id="wait"></section>
+</div></main>
+<script src="../previews/three.min.js"></script><script src="site.js"></script><script src="model.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), args = new URLSearchParams(location.search);
+  let rack = null, spot = null, placing = null;
+  const model = buildModel($('view'), $('tag'), (r, s) => choose(r, s));
+  function choose(r, s) {
+    if (placing && s) { const n = waiting(placing); placing.spots[s] = (placing.spots[s] || 0) + n; db.log.unshift(['Put away', `${n} ${placing.name} in ${s === 'DOCK' ? 'the loading dock' : s}`]); save(); toast(`${n} ${placing.name} put away in ${s === 'DOCK' ? 'the loading dock' : s}.`); placing = null; model && model.fill(); }
+    rack = r; spot = s; draw();
+  }
+  function draw() {
+    $('panel').hidden = !rack && !placing;
+    if (rack === 'DOCK') $('panel').innerHTML = `<div class="top"><h2>Loading dock</h2><button class="x">Close</button></div>${list('DOCK')}`;
+    else if (rack) { const R = RACKS[rack]; let c = ''; for (let s = R.shelves; s; s--) for (let b = 1; b <= R.bays; b++) { const code = `${rack}-${b}-${s}`, its = inSpot(code); c += `<button class="${its.length ? 'has' : ''}" data-spot="${code}" aria-pressed="${code === spot}" aria-label="${code}, ${its.map(i => `${i.spots[code]} ${esc(i.name)}`).join(', ') || 'empty'}">${its.length ? `<s class="${its.some(i => level(i) === 'low') ? 'low' : ''}"></s>` : ''}${code}</button>`; }
+      $('panel').innerHTML = `<div class="top"><h2>Rack ${rack} from the front</h2><button class="x">Close</button></div><div class="front" style="grid-template-columns:repeat(${R.bays},1fr)">${c}</div>${spot ? `<p style="margin-top:16px"><b>${say(spot)}</b></p>${list(spot)}` : '<p class="muted" style="margin-top:14px">Pick a spot to see what\'s in it.</p>'}`; }
+    else if (placing) $('panel').innerHTML = `<h2>Where should it go?</h2><p style="margin:8px 0 16px">Pick a rack, then a spot for ${waiting(placing)} ${esc(placing.name)}.</p>${Object.keys(RACKS).map(r => `<button class="btn line small" data-rack="${r}">Rack ${r}</button>`).join(' ')}`;
+    const w = db.items.filter(i => waiting(i) > 0); $('wait').hidden = !w.length;
+    $('wait').innerHTML = `<h2>${placing ? 'Now pick a spot' : 'Waiting to be put away'}</h2><ul>${w.map(i => `<li><span><b>${waiting(i)}</b> ${esc(i.name)}</span><button class="btn small" data-put="${i.sku}">${placing === i ? 'Cancel' : 'Put away'}</button></li>`).join('')}</ul>`;
+    model && model.show(rack, spot);
+  }
+  const list = code => { const its = inSpot(code); return `<ul class="in">${its.map(i => `<li><span>${esc(i.name)}${level(i) ? ` <span class="state ${level(i)}">${LEVEL[level(i)]}</span>` : ''}</span><b>${i.spots[code]}</b></li>`).join('') || '<li class="muted">Empty</li>'}</ul>`; };
+  $('stage').addEventListener('click', e => { const t = e.target; if (t.closest('.x')) { placing = null; return choose(null, null); } const s = t.closest('[data-spot]'), r = t.closest('[data-rack]'), p = t.closest('[data-put]');
+    if (s) { const code = s.dataset.spot; choose(rack, code); const again = document.querySelector(`[data-spot="${code}"]`); if (again) again.focus({ preventScroll: true }); } else if (r) choose(r.dataset.rack, null);
+    else if (p) { const i = db.items.find(x => x.sku === p.dataset.put); placing = placing === i ? null : i; rack = spot = null; draw(); } });
+  $('q').addEventListener('input', () => { placing = null; const hit = find($('q').value)[0], typed = $('q').value.trim(); let code = null; if (hit) { const codes = Object.keys(hit.spots); code = codes.find(c => c.toLowerCase().startsWith(typed.toLowerCase())) || codes.sort((a, b) => hit.spots[b] - hit.spots[a])[0]; } $('miss').textContent = typed && !hit ? 'Nothing here by that name.' : hit && !code ? `${hit.name} is waiting to be put away.` : ''; choose(code ? code.split('-')[0] : null, code || null); });
+  const s = args.get('spot'), r = args.get('rack');
+  if (s && (s === 'DOCK' || /^[A-C]-\d+-\d+$/.test(s))) choose(s.split('-')[0], s); else if (RACKS[r]) choose(r, null); else draw();
+  if (args.get('new')) toast('Delivery added to stock. Now put it away.');
+})();
+</script>
+</body>
+</html>
