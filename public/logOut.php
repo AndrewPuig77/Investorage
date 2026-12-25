@@ -57,6 +57,18 @@ if ($isDemoAccount && $userId && $groupId) {
         $stmt->execute();
         $stmt->close();
         
+        // The warehouse map
+        foreach ([
+            "DELETE ss FROM SpotStock ss INNER JOIN Spots s ON ss.SpotID = s.SpotID WHERE s.GroupID = ?",
+            "DELETE FROM Spots WHERE GroupID = ?",
+            "DELETE FROM Areas WHERE GroupID = ?",
+        ] as $mapQuery) {
+            $stmt = $conn->prepare($mapQuery);
+            $stmt->bind_param("i", $groupId);
+            $stmt->execute();
+            $stmt->close();
+        }
+
         // 7. Delete user from RoleAccess
         $stmt = $conn->prepare("DELETE FROM RoleAccess WHERE UserID = ?");
         $stmt->bind_param("i", $userId);
