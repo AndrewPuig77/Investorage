@@ -92,12 +92,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   if ($validCount === 6) {
     // require a group name
     if (empty($groupName)) {
-      $groupError  = "Warehouse group name is required.";
+      $groupError  = "Warehouse name is required.";
       $groupName   = "";
     }
     // require a group password
     if (empty($groupPassword)) {
-      $groupError .= ($groupError ? " " : "") . "Group password is required.";
+      $groupError .= ($groupError ? " " : "") . "Warehouse password is required.";
       $groupPassword = "";
     }
 
@@ -140,13 +140,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $res = $stmt->get_result();
         if ($row = $res->fetch_assoc()) {
           if (!password_verify($groupPassword, $row['GroupPassword'])) {
-            $groupError    = "Group password is incorrect.";
+            $groupError    = "That warehouse password is wrong.";
             $groupPassword = "";
           } else {
             $GroupID = $row['GroupID'];
           }
         } else {
-          $groupError = "Warehouse group not found.";
+          $groupError = "There's no warehouse with that name.";
           $groupName  = "";
         }
         $stmt->close();
@@ -199,7 +199,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   }
 }
 
-// helper
+// Marks a field as wrong and ties its message to it, for screen readers
+function fieldState($error, $name) {
+  return $error ? ' aria-invalid="true" aria-describedby="' . $name . '-error"' : '';
+}
+function fieldError($error, $name) {
+  return $error ? '<div class="field-error" id="' . $name . '-error">' . htmlspecialchars($error) . '</div>' : '';
+}
+
 function cleanInput($data) {
   return htmlspecialchars(stripslashes(trim($data)));
 }
@@ -209,222 +216,80 @@ function cleanInput($data) {
 <head>
   <?php echo $head; ?>
   <title>Create an account | Investorage</title>
-  <style>
-    .auth-page {
-      padding: 120px 16px 72px;
-    }
-
-    .auth-card {
-      max-width: 560px;
-      margin: 0 auto;
-      padding: 32px;
-      border: 1px solid var(--border-color);
-      border-radius: 16px;
-      background: var(--card-bg);
-    }
-
-    .auth-card h1 {
-      margin-bottom: 8px;
-      font-size: 1.875rem;
-      letter-spacing: -0.02em;
-    }
-
-    .auth-sub {
-      margin-bottom: 28px;
-      color: var(--text-secondary);
-    }
-
-    .auth-form {
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-
-    .auth-form .form-label {
-      margin-bottom: 6px;
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: #C9D0DA;
-    }
-
-    .field-error {
-      margin-top: 6px;
-      font-size: 0.8125rem;
-      color: #F5999B;
-    }
-
-    .field-hint {
-      margin-top: 6px;
-      font-size: 0.8125rem;
-      color: var(--text-muted);
-    }
-
-    .role-options {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 10px;
-    }
-
-    .role-option {
-      position: relative;
-      display: flex;
-      gap: 12px;
-      padding: 14px;
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      cursor: pointer;
-    }
-
-    .role-option:hover {
-      border-color: #3A4352;
-    }
-
-    .role-option input {
-      margin-top: 4px;
-      accent-color: var(--accent-strong);
-    }
-
-    .role-option:has(input:checked) {
-      border-color: var(--primary-color);
-      background: rgba(110,168,222,.08);
-    }
-
-    .role-option strong {
-      display: block;
-      font-size: 0.9375rem;
-    }
-
-    .role-option span {
-      font-size: 0.8125rem;
-      color: var(--text-secondary);
-    }
-
-    .auth-divider {
-      height: 1px;
-      margin: 4px 0;
-      background: var(--border-color);
-    }
-
-    .auth-foot {
-      margin: 20px 0 0;
-      text-align: center;
-      font-size: 0.875rem;
-      color: var(--text-secondary);
-    }
-
-    @media (max-width: 575.98px) {
-      .auth-card { padding: 24px 20px; }
-    }
-  </style>
 </head>
-<body>
-  <?php echo $nav; ?>
-
-  <main class="auth-page">
-    <div class="auth-card">
-      <h1>Create your account</h1>
-      <p class="auth-sub">Start a new warehouse, or join your team's existing one.</p>
-
-      <?php if (!empty($errorMessage)): ?>
-        <div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($errorMessage); ?></div>
-      <?php endif; ?>
-
-      <form class="auth-form" action="logInSignUp.php" method="post" novalidate>
-          <?php echo csrfField(); ?>
+<body class="new">
+<div class="auth">
+  <div class="auth-side">
+    <header><?php echo $brand('index.php'); ?></header>
+    <main class="auth-box wide">
+      <h1>Create an account</h1>
+      <?php if (!empty($errorMessage)): ?><div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($errorMessage); ?></div><?php endif; ?>
+      <form action="logInSignUp.php" method="post" novalidate>
+        <?php echo csrfField(); ?>
         <fieldset>
-          <legend class="form-label">I want to</legend>
-          <div class="role-options">
-            <label class="role-option">
-              <input type="radio" name="Role" value="Admin" <?php echo $role === 'Admin' ? 'checked' : ''; ?>>
-              <div>
-                <strong>Start a new warehouse</strong>
-                <span>You'll be its admin</span>
-              </div>
-            </label>
-            <label class="role-option">
-              <input type="radio" name="Role" value="Staff" <?php echo $role === 'Staff' ? 'checked' : ''; ?>>
-              <div>
-                <strong>Join a warehouse</strong>
-                <span>Your admin gives you its name and password</span>
-              </div>
-            </label>
+          <legend>Your warehouse</legend>
+          <div class="auth-pair">
+            <label class="choice"><input type="radio" name="Role" value="Admin" <?php echo $role !== 'Staff' ? 'checked' : ''; ?>><span><strong>Start a new one</strong><small>You'll be its admin</small></span></label>
+            <label class="choice"><input type="radio" name="Role" value="Staff" <?php echo $role === 'Staff' ? 'checked' : ''; ?>><span><strong>Join my team's</strong><small>Your admin gives you its name and password</small></span></label>
           </div>
-          <?php if ($roleError): ?><div class="field-error"><?php echo $roleError; ?></div><?php endif; ?>
+          <?php echo fieldError($roleError, 'Role'); ?>
         </fieldset>
-
-        <div class="row g-3">
-          <div class="col-sm-6">
-            <label class="form-label" for="FirstName">First name</label>
-            <input class="form-control" id="FirstName" name="FirstName" autocomplete="given-name" value="<?php echo $firstName; ?>">
-            <?php if ($firstNameError): ?><div class="field-error"><?php echo $firstNameError; ?></div><?php endif; ?>
-          </div>
-          <div class="col-sm-6">
-            <label class="form-label" for="LastName">Last name</label>
-            <input class="form-control" id="LastName" name="LastName" autocomplete="family-name" value="<?php echo $lastName; ?>">
-            <?php if ($lastNameError): ?><div class="field-error"><?php echo $lastNameError; ?></div><?php endif; ?>
-          </div>
-        </div>
-
-        <div>
-          <label class="form-label" for="email">Email</label>
-          <input class="form-control" type="email" id="email" name="email" autocomplete="email" placeholder="you@company.com" value="<?php echo $email; ?>">
-          <?php if ($emailError): ?><div class="field-error"><?php echo $emailError; ?></div><?php endif; ?>
-        </div>
-
-        <div class="row g-3">
-          <div class="col-sm-6">
-            <label class="form-label" for="password">Password</label>
-            <input class="form-control" type="password" id="password" name="password" autocomplete="new-password">
-            <?php if ($passwordError): ?><div class="field-error"><?php echo $passwordError; ?></div><?php endif; ?>
-          </div>
-          <div class="col-sm-6">
-            <label class="form-label" for="confirmPassword">Confirm password</label>
-            <input class="form-control" type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password">
-            <?php if ($confirmPasswordError): ?><div class="field-error"><?php echo $confirmPasswordError; ?></div><?php endif; ?>
-          </div>
-        </div>
-
-        <div class="auth-divider"></div>
-
-        <div class="row g-3">
-          <div class="col-sm-6">
+        <div class="auth-pair">
+          <div>
             <label class="form-label" for="GroupName">Warehouse name</label>
-            <input class="form-control" id="GroupName" name="GroupName" value="<?php echo $groupName; ?>">
+            <input class="form-control" type="text" id="GroupName" name="GroupName" autocomplete="off" value="<?php echo $groupName; ?>"<?php echo fieldState($groupError, 'GroupName'); ?>>
+            <?php echo fieldError($groupError, 'GroupName'); ?>
           </div>
-          <div class="col-sm-6">
+          <div>
             <label class="form-label" for="GroupPassword">Warehouse password</label>
-            <input class="form-control" type="password" id="GroupPassword" name="GroupPassword" autocomplete="off">
+            <input class="form-control" type="password" id="GroupPassword" name="GroupPassword" autocomplete="off" aria-describedby="groupHint">
           </div>
         </div>
-        <?php if ($groupError): ?>
-          <div class="field-error" style="margin-top: -8px"><?php echo $groupError; ?></div>
-        <?php else: ?>
-          <div class="field-hint" id="groupHint" style="margin-top: -8px">Admins choose these; staff use the ones their admin shares.</div>
-        <?php endif; ?>
-
-        <button type="submit" class="btn btn-primary w-100">Create account</button>
+        <p class="field-hint" id="groupHint">Pick a name for your new warehouse and a password your team will use to join.</p>
+        <div class="auth-pair">
+          <div>
+            <label class="form-label" for="FirstName">First name</label>
+            <input class="form-control" type="text" id="FirstName" name="FirstName" autocomplete="given-name" value="<?php echo $firstName; ?>"<?php echo fieldState($firstNameError, 'FirstName'); ?>>
+            <?php echo fieldError($firstNameError, 'FirstName'); ?>
+          </div>
+          <div>
+            <label class="form-label" for="LastName">Last name</label>
+            <input class="form-control" type="text" id="LastName" name="LastName" autocomplete="family-name" value="<?php echo $lastName; ?>"<?php echo fieldState($lastNameError, 'LastName'); ?>>
+            <?php echo fieldError($lastNameError, 'LastName'); ?>
+          </div>
+        </div>
+        <div>
+            <label class="form-label" for="email">Email</label>
+            <input class="form-control" type="email" id="email" name="email" autocomplete="email" value="<?php echo $email; ?>"<?php echo fieldState($emailError, 'email'); ?>>
+            <?php echo fieldError($emailError, 'email'); ?>
+          </div>
+        <div class="auth-pair">
+          <div>
+            <label class="form-label" for="password">Your password</label>
+            <input class="form-control" type="password" id="password" name="password" autocomplete="new-password"<?php echo fieldState($passwordError, 'password'); ?>>
+            <?php echo fieldError($passwordError, 'password'); ?>
+          </div>
+          <div>
+            <label class="form-label" for="confirmPassword">Your password again</label>
+            <input class="form-control" type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password"<?php echo fieldState($confirmPasswordError, 'confirmPassword'); ?>>
+            <?php echo fieldError($confirmPasswordError, 'confirmPassword'); ?>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg">Create account</button>
       </form>
-
-      <p class="auth-foot">Already have an account? <a href="logIn.php">Log in</a> · or <a href="actions/createDemoAccount.php">try the demo</a></p>
-    </div>
-  </main>
-
-  <?php echo $footer; ?>
-
-  <script>
-    // Match the warehouse hint to the chosen role
-    (function () {
-      const hint = document.getElementById("groupHint");
-      if (!hint) return;
-      const text = {
-        Admin: "Pick a name for your new warehouse and a password your staff will use to join.",
-        Staff: "Enter the warehouse name and password your admin gave you."
-      };
-      document.querySelectorAll('input[name="Role"]').forEach(function (radio) {
-        radio.addEventListener("change", function () { hint.textContent = text[radio.value]; });
-        if (radio.checked) hint.textContent = text[radio.value];
-      });
-    })();
-  </script>
+      <p>Already have one? <a href="logIn.php">Log in</a>, or <a href="actions/createDemoAccount.php">try the demo</a>.</p>
+    </main>
+  </div>
+  <div class="auth-art" aria-hidden="true"><div><canvas class="detail" data-object="box"></canvas></div></div>
+</div>
+<?php echo $scripts3d; ?>
+<script>
+  // Match the warehouse hint to the choice above it
+  document.querySelectorAll('input[name="Role"]').forEach(function (radio, i, all) {
+    const show = () => { document.getElementById('groupHint').textContent = all[1].checked ? 'Enter the warehouse name and password your admin gave you.' : 'Pick a name for your new warehouse and a password your team will use to join.'; };
+    radio.addEventListener('change', show); show();
+  });
+  const wrong = document.querySelector('[aria-invalid="true"]'); if (wrong) wrong.focus();
+</script>
 </body>
 </html>

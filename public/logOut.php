@@ -111,67 +111,21 @@ echo $license;
 <head>
   <?php echo $head; ?>
   <title>Signed out | Investorage</title>
-  <style>
-    .auth-page {
-      padding: 120px 16px 72px;
-    }
-
-    .auth-card {
-      max-width: 420px;
-      margin: 0 auto;
-      padding: 32px;
-      border: 1px solid var(--border-color);
-      border-radius: 16px;
-      background: var(--card-bg);
-      text-align: center;
-    }
-
-    .auth-card .done {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 48px;
-      height: 48px;
-      margin-bottom: 16px;
-      border-radius: 50%;
-      background: rgba(76,183,130,.14);
-      color: #6FD3A1;
-      font-size: 1.25rem;
-    }
-
-    .auth-card h1 {
-      margin-bottom: 8px;
-      font-size: 1.625rem;
-      letter-spacing: -0.02em;
-    }
-
-    .auth-card p {
-      color: var(--text-secondary);
-    }
-  </style>
 </head>
-<body>
-  <?php echo $nav; ?>
-
-  <main class="auth-page">
-    <div class="auth-card">
-      <span class="done" aria-hidden="true"><i class="fas fa-check"></i></span>
+<body class="new">
+<div class="auth">
+  <div class="auth-side">
+    <header><?php echo $brand('index.php'); ?></header>
+    <main class="auth-box">
       <h1>You're signed out</h1>
-      <?php if ($isDemoAccount): ?>
-        <p>The demo warehouse and everything in it has been deleted. Start a fresh one any time.</p>
-      <?php else: ?>
-        <p>See you next time.</p>
-      <?php endif; ?>
-      <div class="d-flex flex-column gap-2 mt-4">
-        <a href="logIn.php" class="btn btn-primary">Log in again</a>
-        <?php if ($isDemoAccount): ?>
-          <a href="actions/createDemoAccount.php" class="btn btn-secondary">Start a new demo</a>
-        <?php endif; ?>
-        <a href="index.php" class="btn btn-secondary">Home page</a>
-      </div>
-    </div>
-  </main>
-
-  <?php echo $footer; ?>
+      <p><?php echo $isDemoAccount ? 'The demo warehouse and everything in it has been deleted. Start a fresh one any time.' : 'See you next time.'; ?></p>
+      <a href="logIn.php" class="btn btn-primary btn-lg" style="margin-top: 24px">Log in again</a>
+      <?php if ($isDemoAccount): ?><a href="actions/createDemoAccount.php" class="btn btn-secondary">Start a new demo</a><?php endif; ?>
+      <a href="index.php" class="btn btn-secondary">Home page</a>
+    </main>
+  </div>
+  <div class="auth-art" aria-hidden="true"><div><canvas class="detail" data-object="box"></canvas></div></div>
+</div>
+<?php echo $scripts3d; ?>
 </body>
 </html>
