@@ -65,8 +65,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   }
 
   // Role
-  if (empty($role)) {
-    $roleError = "Role is required.";
+  if (!in_array($role, ["Admin", "Staff"], true)) {
+    $roleError = "Choose Admin or Staff.";
     $role = "";
   } else {
     $validCount++;
