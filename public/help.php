@@ -235,8 +235,8 @@ SKU102,USB Cable,Electronics,1m braided cable,6.49,200,30,Ordered</pre>
             <h3>Receive a delivery</h3>
             <ol>
                 <li>When the delivery arrives, click <strong>Mark received</strong>.</li>
-                <li>Check each line against what came. Change the quantity received or the unit cost for anything different. Each row says <em>As ordered</em>, <em>Short</em>, <em>Extra</em>, <em>Not received</em> or <em>Price changed</em>, and the total updates.</li>
-                <li><strong>Confirm receipt</strong> adds what arrived to inventory, saves the corrected order and total, and logs every difference.</li>
+                <li>Go down the list. Tap <strong>All arrived</strong> when a line is complete, or enter how many came. Use <strong>Change cost</strong> if you were charged a different price. Each ticket turns green, or says what is short, extra or missing.</li>
+                <li>Once every line is checked, <strong>Add to stock</strong> puts what arrived in inventory, saves the corrected order and total, and logs every difference.</li>
             </ol>
             <p>Before it arrives you can <strong>Edit</strong> a pending order, or delete it from the ⋯ menu. View, CSV and PDF are in the ⋯ menu too.</p>
         </section>

@@ -55,237 +55,80 @@ foreach ($items as $item) {
 <html lang="en">
 <head>
     <?php echo $head; ?>
-    <title>Receive order <?php echo htmlspecialchars($orderID); ?> | Investorage</title>
-    <style>
-        .receive-table td {
-            padding: 12px 12px;
-        }
-
-        .receive-table .input-cell {
-            width: 150px;
-        }
-
-        .receive-table input.form-control {
-            min-height: 40px;
-            padding: 6px 10px;
-            text-align: right;
-            font-size: 0.875rem;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .receive-table .input-group-text {
-            min-height: 40px;
-            padding: 0 10px;
-            background: var(--card-hover);
-            border: 1px solid var(--border-color);
-            color: var(--text-secondary);
-        }
-
-        .receive-table tr.changed td {
-            background: rgba(224,162,59,.06);
-        }
-
-        .receive-table tr.missing td {
-            background: rgba(229,103,107,.06);
-        }
-
-        .was {
-            margin-top: 4px;
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            text-align: right;
-        }
-
-        .totals {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px 28px;
-            align-items: baseline;
-            font-size: 0.875rem;
-            color: var(--text-secondary);
-        }
-
-        .totals strong {
-            font-size: 1.25rem;
-            color: var(--text-primary);
-            font-variant-numeric: tabular-nums;
-        }
-
-        .totals .diff-down {
-            color: #F5999B;
-        }
-
-        .totals .diff-up {
-            color: #6FD3A1;
-        }
-
-        .confirm-bar {
-            position: sticky;
-            bottom: 0;
-            z-index: 5;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            padding: 16px 20px;
-            border-top: 1px solid var(--border-color);
-            border-radius: 0 0 14px 14px;
-            background: var(--card-bg);
-        }
-
-        .form-error {
-            font-size: 0.8125rem;
-            color: #F5999B;
-        }
-
-        /* Phones: each item is a block, so what arrived can be typed without scrolling sideways */
-        @media (max-width: 767.98px) {
-            .receive-table {
-                min-width: 0 !important;
-            }
-
-            .receive-table thead {
-                display: none;
-            }
-
-            .receive-table tbody tr {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 12px 16px;
-                padding: 16px 20px;
-                border-bottom: 1px solid var(--border-color);
-            }
-
-            .receive-table tbody td,
-            .receive-table tbody td.num,
-            .receive-table .input-cell {
-                width: auto;
-                padding: 0;
-                border: 0;
-                text-align: left;
-            }
-
-            .receive-table tbody td:first-child {
-                grid-column: 1 / -1;
-            }
-
-            .receive-table td[data-label]::before {
-                content: attr(data-label);
-                display: block;
-                margin-bottom: 4px;
-                font-size: 0.75rem;
-                color: var(--text-muted);
-            }
-
-            .receive-table input.form-control {
-                min-height: 44px;
-                font-size: 1rem;
-            }
-
-            .receive-table .row-status {
-                order: 1;
-            }
-
-            .confirm-bar {
-                position: static;
-            }
-        }
-    </style>
+    <title>Check delivery <?php echo htmlspecialchars($orderID); ?> | Investorage</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap">
+    <link rel="stylesheet" href="assets/css/redesign.css">
 </head>
-<body>
+<body class="rd">
     <?php echo $navActive; ?>
 
-    <main class="page">
-        <header class="page-header">
-            <div class="titles">
-                <a class="back-link" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Incoming orders</a>
-                <h1>Receive order <span class="mono" style="font-size: inherit"><?php echo htmlspecialchars($orderID); ?></span></h1>
-            </div>
-            <button type="button" class="btn btn-secondary" id="resetAll"><i class="fas fa-undo" aria-hidden="true"></i> Reset to ordered</button>
-        </header>
-
-        <p class="mb-0" style="color: var(--text-secondary); max-width: 70ch">
-            Check each item against what arrived. If anything is different, change the quantity received or the unit price. Totals update as you go, and only what you mark as received is added to inventory.
+    <main class="rd-page">
+        <a class="rd-back" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Incoming orders</a>
+        <h1>Check the delivery</h1>
+        <p class="rd-facts">
+            <span>Order <b><?php echo htmlspecialchars($orderID); ?></b></span>
+            <span>Placed <b><?php echo date('M j', strtotime($order['OrderDate'])); ?></b></span>
+            <?php if ($order['ExpectedDeliveryDate']): ?><span>Expected <b><?php echo date('M j', strtotime($order['ExpectedDeliveryDate'])); ?></b></span><?php endif; ?>
         </p>
 
         <?php if (empty($items)): ?>
-            <section class="panel">
-                <div class="empty-state">
-                    <h2>This order has no items</h2>
-                    <p>There is nothing to receive. You can delete the order from the orders list.</p>
-                    <a href="orderManagement.php" class="btn btn-secondary">Back to orders</a>
-                </div>
-            </section>
+            <p>This order has no items, so there is nothing to check in. You can delete it from the orders list.</p>
+            <a href="orderManagement.php" class="rd-btn">Back to orders</a>
         <?php else: ?>
-        <form action="actions/confirmOrder.php" method="post" id="receiveForm" class="panel" novalidate>
+        <form action="actions/confirmOrder.php" method="post" id="receiveForm" class="check-layout" novalidate>
             <?php echo csrfField(); ?>
             <input type="hidden" name="orderID" value="<?php echo htmlspecialchars($orderID); ?>">
 
-            <div class="panel-bar">
-                <h2 class="panel-title">Items</h2>
-                <span id="changeSummary">Everything as ordered</span>
-            </div>
+            <ul class="lines">
+            <?php foreach ($items as $item):
+                $id      = (int) $item['id'];
+                $ordered = (int) ($item['Quantity'] ?? $item['Stock']);
+                $price   = number_format((float) $item['SalesPrice'], 2, '.', '');
+                $name    = htmlspecialchars($item['Name'] ?? $item['SKU']);
+            ?>
+                <li class="line" data-ordered="<?php echo $ordered; ?>" data-price="<?php echo $price; ?>" data-name="<?php echo $name; ?>">
+                    <div class="ticket<?php echo $ordered > 9999 ? ' long' : ''; ?>">
+                        <b><?php echo number_format($ordered); ?></b>
+                        <span class="verdict" aria-live="polite">ordered</span>
+                    </div>
+                    <div>
+                        <h2><?php echo $name; ?></h2>
+                        <div class="sku"><?php echo htmlspecialchars($item['SKU']); ?></div>
+                        <div class="cost">
+                            <span class="cost-text">$<?php echo number_format((float) $price, 2); ?> each</span>
+                            <button type="button" class="rd-link cost-toggle" aria-expanded="false" aria-label="Change the cost of <?php echo $name; ?>">Change cost</button>
+                        </div>
+                        <div class="cost-edit" hidden>
+                            <span aria-hidden="true">$</span>
+                            <input type="number" inputmode="decimal" class="price-input" name="price[<?php echo $id; ?>]" min="0" step="0.01" value="<?php echo $price; ?>" aria-label="Unit cost of <?php echo $name; ?>">
+                            <span>each</span>
+                        </div>
+                    </div>
+                    <div class="act">
+                        <button type="button" class="rd-btn all-here" aria-pressed="false" aria-label="All <?php echo $ordered; ?> of <?php echo $name; ?> arrived">All arrived</button>
+                        <div class="rd-step">
+                            <button type="button" data-by="-1" aria-label="One fewer <?php echo $name; ?>">−</button>
+                            <input type="number" inputmode="numeric" class="qty-input" name="received[<?php echo $id; ?>]" min="0" step="1" value="<?php echo $ordered; ?>" aria-label="How many <?php echo $name; ?> arrived">
+                            <button type="button" data-by="1" aria-label="One more <?php echo $name; ?>">+</button>
+                        </div>
+                    </div>
+                </li>
+            <?php endforeach; ?>
+            </ul>
 
-            <div class="table-wrap">
-                <table class="data-table receive-table" style="min-width: 860px">
-                    <thead>
-                        <tr>
-                            <th>Product</th>
-                            <th class="num">Ordered</th>
-                            <th class="input-cell num">Received</th>
-                            <th class="input-cell num">Unit price</th>
-                            <th class="num">Line total</th>
-                            <th>Check</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    <?php foreach ($items as $item):
-                        $id      = (int) $item['id'];
-                        $ordered = (int) ($item['Quantity'] ?? $item['Stock']);
-                        $price   = number_format((float) $item['SalesPrice'], 2, '.', '');
-                        $name    = htmlspecialchars($item['Name']);
-                    ?>
-                        <tr data-ordered="<?php echo $ordered; ?>" data-price="<?php echo $price; ?>">
-                            <td>
-                                <div style="font-weight: 600"><?php echo $name; ?></div>
-                                <div class="cell-sub mono"><?php echo htmlspecialchars($item['SKU']); ?></div>
-                            </td>
-                            <td class="num" data-label="Ordered"><?php echo number_format($ordered); ?></td>
-                            <td class="input-cell" data-label="Received">
-                                <input type="number" class="form-control qty-input" name="received[<?php echo $id; ?>]"
-                                       min="0" step="1" value="<?php echo $ordered; ?>" required
-                                       aria-label="Quantity of <?php echo $name; ?> received">
-                            </td>
-                            <td class="input-cell" data-label="Unit price">
-                                <div class="input-group">
-                                    <span class="input-group-text">$</span>
-                                    <input type="number" class="form-control price-input" name="price[<?php echo $id; ?>]"
-                                           min="0" step="0.01" value="<?php echo $price; ?>" required
-                                           aria-label="Unit price of <?php echo $name; ?>">
-                                </div>
-                                <div class="was price-was" hidden>was $<?php echo number_format((float) $price, 2); ?></div>
-                            </td>
-                            <td class="num line-total" data-label="Line total">$<?php echo number_format($ordered * (float) $price, 2); ?></td>
-                            <td class="row-status"><span class="pill pill-ok">As ordered</span></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="confirm-bar">
-                <div class="totals" aria-live="polite">
-                    <span>Ordered <strong>$<?php echo number_format($orderedTotal, 2); ?></strong></span>
-                    <span>Received <strong id="receivedTotal">$<?php echo number_format($orderedTotal, 2); ?></strong></span>
-                    <span id="totalDiff"></span>
-                </div>
-                <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <span class="form-error" id="formError" hidden></span>
-                    <a href="orderManagement.php" class="btn btn-secondary">Cancel</a>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-check" aria-hidden="true"></i> Confirm receipt</button>
-                </div>
-            </div>
+            <aside class="docket" aria-label="Delivery summary">
+                <h2 id="progressText">Count what arrived</h2>
+                <progress id="progress" max="<?php echo count($items); ?>" value="0" aria-labelledby="progressText"></progress>
+                <ul id="issues"></ul>
+                <dl>
+                    <div><dt>Ordered</dt><dd>$<?php echo number_format($orderedTotal, 2); ?></dd></div>
+                    <div><dt id="arrivedLabel">Arrived so far</dt><dd id="arrivedTotal">$<?php echo number_format($orderedTotal, 2); ?></dd></div>
+                    <div class="diff" id="diffRow" hidden><dt>Difference</dt><dd id="diffTotal"></dd></div>
+                </dl>
+                <button type="submit" class="rd-btn solid" id="submitBtn">Add to stock</button>
+                <button type="button" class="rd-btn" id="restHere" hidden>The rest arrived</button>
+                <p class="msg" id="formError" role="alert" hidden></p>
+            </aside>
         </form>
         <?php endif; ?>
     </main>
@@ -295,108 +138,132 @@ foreach ($items as $item) {
     document.addEventListener('DOMContentLoaded', function () {
         const form = document.getElementById('receiveForm');
         if (!form) return;
-        const rows = Array.from(form.querySelectorAll('tbody tr'));
+        const lines = Array.from(form.querySelectorAll('.line'));
         const orderedTotal = <?php echo json_encode(round($orderedTotal, 2)); ?>;
+        const $ = function (id) { return document.getElementById(id); };
         const money = function (n) {
             return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         };
+        const count = function (n) { return n.toLocaleString('en-US'); };
 
-        // Compare one row with the order and describe the difference
-        function checkRow(row) {
-            const ordered = parseInt(row.dataset.ordered, 10);
-            const origPrice = parseFloat(row.dataset.price);
-            const qtyInput = row.querySelector('.qty-input');
-            const priceInput = row.querySelector('.price-input');
-            const qty = parseInt(qtyInput.value, 10);
-            const price = parseFloat(priceInput.value);
-            const valid = qtyInput.value !== '' && qty >= 0 && priceInput.value !== '' && price >= 0;
-
-            row.querySelector('.line-total').textContent = valid ? money(qty * price) : '–';
-            const priceChanged = valid && Math.abs(price - origPrice) > 0.004;
-            row.querySelector('.price-was').hidden = !priceChanged;
-
-            const notes = [];
-            let pill = 'pill-ok';
-            if (!valid) {
-                notes.push('Check the numbers');
-                pill = 'pill-low';
-            } else if (qty === 0) {
-                notes.push('Not received');
-                pill = 'pill-low';
-            } else if (qty < ordered) {
-                notes.push('Short ' + (ordered - qty));
-                pill = 'pill-watch';
-            } else if (qty > ordered) {
-                notes.push((qty - ordered) + ' extra');
-                pill = 'pill-info';
-            }
-            if (priceChanged) {
-                notes.push('Price changed');
-                if (pill === 'pill-ok') pill = 'pill-info';
-            }
-            row.querySelector('.row-status').innerHTML =
-                '<span class="pill ' + pill + '">' + (notes.length ? notes.join(' · ') : 'As ordered') + '</span>';
-            row.classList.toggle('missing', valid && qty === 0);
-            row.classList.toggle('changed', valid && qty !== 0 && notes.length > 0);
-
-            return { valid: valid, changed: notes.length > 0, total: valid ? qty * price : 0, qty: valid ? qty : 0 };
+        // What one line says. Nothing counts until someone has checked it.
+        function read(line) {
+            const ordered = parseInt(line.dataset.ordered, 10);
+            const qtyText = line.querySelector('.qty-input').value.trim();
+            const priceText = line.querySelector('.price-input').value.trim();
+            const qty = parseInt(qtyText, 10);
+            const price = parseFloat(priceText);
+            const valid = /^\d+$/.test(qtyText) && priceText !== '' && price >= 0;
+            const checked = line.dataset.checked === '1';
+            const costChanged = valid && Math.abs(price - parseFloat(line.dataset.price)) > 0.004;
+            let state = '', verdict = 'ordered';
+            if (!valid) { state = 'bad'; verdict = 'check number'; }
+            else if (checked && qty === ordered) { state = 'ok'; verdict = 'all here'; }
+            else if (checked && qty === 0) { state = 'missing'; verdict = 'none came'; }
+            else if (checked && qty < ordered) { state = 'short'; verdict = count(ordered - qty) + ' short'; }
+            else if (checked) { state = 'extra'; verdict = count(qty - ordered) + ' extra'; }
+            return { valid: valid, checked: checked, qty: valid ? qty : 0, price: valid ? price : 0, state: state, verdict: verdict, costChanged: costChanged };
         }
 
         function refresh() {
-            let total = 0, changed = 0, invalid = 0;
-            rows.forEach(function (row) {
-                const r = checkRow(row);
-                total += r.total;
-                if (r.changed) changed++;
-                if (!r.valid) invalid++;
+            let done = 0, units = 0, total = 0, bad = 0;
+            const issues = [];
+            const note = function (cls, text) {
+                const li = document.createElement('li');
+                li.className = cls;
+                li.textContent = text;
+                issues.push(li);
+            };
+            lines.forEach(function (line) {
+                const r = read(line);
+                line.dataset.state = r.state;
+                line.querySelector('.verdict').textContent = r.verdict;
+                line.querySelector('.all-here').setAttribute('aria-pressed', r.state === 'ok');
+                line.querySelector('.all-here').textContent = r.state === 'ok' ? 'Undo' : 'All arrived';
+                line.querySelector('.cost-text').textContent = r.valid ? money(r.price) + ' each' : 'Check the cost';
+                if (!r.valid) { bad++; note('bad', line.dataset.name + ': check the numbers'); return; }
+                if (!r.checked) return;
+                done++;
+                units += r.qty;
+                total += r.qty * r.price;
+                if (r.state !== 'ok') note(r.state, line.dataset.name + ': ' + r.verdict);
+                if (r.costChanged) note('cost', line.dataset.name + ': cost was ' + money(parseFloat(line.dataset.price)));
             });
-            document.getElementById('receivedTotal').textContent = money(total);
+            const left = lines.length - done;
+            $('progress').value = done;
+            $('progressText').textContent = done === lines.length ? 'Everything is checked' : done + ' of ' + lines.length + ' checked';
+            $('issues').replaceChildren.apply($('issues'), issues);
+            $('arrivedLabel').textContent = left ? 'Arrived so far' : 'Arrived';
+            $('arrivedTotal').textContent = money(total);
             const diff = Math.round((total - orderedTotal) * 100) / 100;
-            const diffEl = document.getElementById('totalDiff');
-            diffEl.className = diff < 0 ? 'diff-down' : diff > 0 ? 'diff-up' : '';
-            diffEl.textContent = diff === 0 ? '' : (diff < 0 ? '−' : '+') + money(Math.abs(diff)) + ' vs ordered';
-            document.getElementById('changeSummary').textContent = changed === 0
-                ? 'Everything as ordered'
-                : changed + (changed === 1 ? ' item differs' : ' items differ') + ' from the order';
-            return { total: total, changed: changed, invalid: invalid };
+            $('diffRow').hidden = left > 0 || diff === 0;
+            $('diffTotal').textContent = (diff < 0 ? '−' : '+') + money(Math.abs(diff));
+            $('submitBtn').textContent = left === 0 && units > 0 ? 'Add ' + count(units) + (units === 1 ? ' unit' : ' units') + ' to stock' : 'Add to stock';
+            $('restHere').hidden = left === 0 || bad > 0;
+            $('restHere').textContent = done === 0 ? 'Everything arrived' : 'The rest arrived';
+            return { left: left, units: units, bad: bad };
         }
 
-        form.addEventListener('input', refresh);
+        function mark(line, checked) { line.dataset.checked = checked ? '1' : ''; }
 
-        document.getElementById('resetAll').addEventListener('click', function () {
-            rows.forEach(function (row) {
-                row.querySelector('.qty-input').value = row.dataset.ordered;
-                row.querySelector('.price-input').value = row.dataset.price;
+        lines.forEach(function (line) {
+            const qty = line.querySelector('.qty-input');
+            line.querySelector('.all-here').addEventListener('click', function () {
+                const undo = line.dataset.state === 'ok';
+                qty.value = line.dataset.ordered;
+                mark(line, !undo);
+                refresh();
             });
+            line.querySelectorAll('[data-by]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    qty.value = Math.max(0, (parseInt(qty.value, 10) || 0) + parseInt(button.dataset.by, 10));
+                    mark(line, true);
+                    refresh();
+                });
+            });
+            qty.addEventListener('focus', function () { qty.select(); });
+            qty.addEventListener('input', function () { mark(line, true); });
+            line.querySelector('.cost-toggle').addEventListener('click', function (e) {
+                const box = line.querySelector('.cost-edit');
+                box.hidden = !box.hidden;
+                e.currentTarget.setAttribute('aria-expanded', !box.hidden);
+                e.currentTarget.textContent = box.hidden ? 'Change cost' : 'Done';
+                if (!box.hidden) line.querySelector('.price-input').select();
+            });
+        });
+        form.addEventListener('input', function () { $('formError').hidden = true; refresh(); });
+        form.addEventListener('click', function () { $('formError').hidden = true; }, true);
+
+        $('restHere').addEventListener('click', function () {
+            lines.forEach(function (line) { if (line.dataset.checked !== '1') mark(line, true); });
             refresh();
+            $('submitBtn').focus();
         });
 
         form.addEventListener('submit', function (e) {
             const state = refresh();
-            const error = document.getElementById('formError');
-            error.hidden = true;
-            const anyReceived = rows.some(function (row) { return parseInt(row.querySelector('.qty-input').value, 10) > 0; });
-
-            if (state.invalid > 0) {
+            let problem = '', target = null;
+            if (state.bad) {
+                problem = 'Counts must be whole numbers, and costs 0 or more.';
+                target = lines.find(function (l) { return l.dataset.state === 'bad'; });
+                target.querySelector('.cost-edit').hidden = false;
+            } else if (state.left) {
+                problem = state.left + (state.left === 1 ? ' item still needs' : ' items still need') + ' checking.';
+                target = lines.find(function (l) { return l.dataset.checked !== '1'; });
+            } else if (!state.units) {
+                problem = 'Nothing arrived, so there is nothing to add. Leave the order waiting, or delete it.';
+            }
+            if (problem) {
                 e.preventDefault();
-                error.textContent = 'Quantities must be whole numbers and prices 0 or more.';
-                error.hidden = false;
+                $('formError').textContent = problem;
+                $('formError').hidden = false;
+                if (target) target.querySelector('.qty-input').focus();
                 return;
             }
-            if (!anyReceived) {
-                e.preventDefault();
-                error.textContent = 'Nothing is marked as received. If nothing arrived, keep the order pending or delete it.';
-                error.hidden = false;
-                return;
-            }
-            const message = state.changed === 0
-                ? 'Everything arrived as ordered. Add it to inventory?'
-                : state.changed + (state.changed === 1 ? ' item differs' : ' items differ') + ' from the order. The order total becomes ' +
-                  money(state.total) + '. Add what arrived to inventory?';
-            if (!window.confirm(message)) {
-                e.preventDefault();
-            }
+            $('submitBtn').disabled = true; // one tap is enough
         });
+        // Coming back with the browser's Back button
+        window.addEventListener('pageshow', function () { $('submitBtn').disabled = false; });
 
         refresh();
     });
