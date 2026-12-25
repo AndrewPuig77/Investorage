@@ -12,7 +12,8 @@ $User_Id = $_SESSION["userID"];
 $GroupID = $_SESSION["GroupID"];
 $sku     = is_string($_POST['sku'] ?? null) ? trim($_POST['sku']) : '';
 $from    = $_POST['from'] ?? '';  // a SpotID, or empty for "not placed"
-$to      = $_POST['to'] ?? '';
+$to      = $_POST['to'] ?? '';    // the same
+$toName  = is_string($_POST['toName'] ?? null) ? trim($_POST['toName']) : '';  // or the spot's name, typed or scanned
 $amount  = $_POST['amount'] ?? '';
 
 function backToMap($key, $text, $sku = '') {
@@ -22,6 +23,20 @@ function backToMap($key, $text, $sku = '') {
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $sku === '') {
     backToMap('error', 'Choose an item to move.');
+}
+if (isset($_POST['toName']) && !isset($_POST['off'])) {
+    if ($toName === '') {
+        backToMap('error', 'Type or scan the spot it goes to.', $sku);
+    }
+    $named = findSpots($conn, $GroupID, $toName);
+    if (!$named) {
+        backToMap('error', "There is no spot called $toName.", $sku);
+    }
+    if (count($named) > 1) {
+        $prefix = buildingPrefixes($conn, $GroupID)[$named[0]['BuildingID']];
+        backToMap('error', "More than one building has a $toName. Add the building in front, like $prefix{$named[0]['Code']}.", $sku);
+    }
+    $to = (string) $named[0]['SpotID'];
 }
 foreach ([$from, $to] as $spotID) {
     if (!is_string($spotID) || ($spotID !== '' && !ctype_digit($spotID))) {
