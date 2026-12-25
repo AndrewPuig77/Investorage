@@ -26,8 +26,8 @@
 <main class="page"><div class="stage" id="stage">
   <div class="over"><h1>Warehouse map</h1><input type="search" id="q" aria-label="Find an item or a spot" placeholder="Find an item or a spot" autocomplete="off"><p id="miss" role="status"></p><a class="edit" href="racks.html">Change the racks</a></div>
   <canvas id="view" aria-hidden="true"></canvas><div class="tag" id="tag" aria-hidden="true"></div>
-  <section class="panel" id="panel" aria-live="polite"></section>
-  <section class="wait" id="wait"></section>
+  <section class="panel" id="panel" aria-label="What is in the rack"></section><p class="sr" id="said" role="status"></p>
+  <section class="wait" id="wait" aria-label="Waiting to be put away"></section>
 </div></main>
 <script src="../previews/three.min.js"></script><script src="site.js"></script><script src="model.js"></script>
 <script>
@@ -36,7 +36,7 @@
   let rack = null, spot = null, placing = null;
   const model = buildModel($('view'), $('tag'), (r, s) => choose(r, s));
   function choose(r, s) {
-    if (placing && s) { const n = waiting(placing); placing.spots[s] = (placing.spots[s] || 0) + n; db.log.unshift(['Put away', `${n} ${placing.name} in ${s === 'DOCK' ? 'the loading dock' : s}`]); save(); toast(`${n} ${placing.name} put away in ${s === 'DOCK' ? 'the loading dock' : s}.`); placing = null; model && model.fill(); }
+    if (placing && s) { const n = waiting(placing), item = placing, where = s === 'DOCK' ? 'the loading dock' : s; change(`${n} ${item.name} put away in ${where}.`, () => { item.spots[s] = (item.spots[s] || 0) + n; db.log.unshift(['Put away', `${n} ${item.name} in ${where}`]); }); placing = null; model && model.fill(); }
     rack = r; spot = s; draw();
   }
   function draw() {
@@ -46,7 +46,8 @@
       $('panel').innerHTML = `<div class="top"><h2>Rack ${rack} from the front</h2><button class="x">Close</button></div><div class="front" style="grid-template-columns:repeat(${R.bays},1fr)">${c}</div>${spot ? `<p style="margin-top:16px"><b>${say(spot)}</b></p>${list(spot)}` : '<p class="muted" style="margin-top:14px">Pick a spot to see what\'s in it.</p>'}`; }
     else if (placing) $('panel').innerHTML = `<h2>Where should it go?</h2><p style="margin:8px 0 16px">Pick a rack, then a spot for ${waiting(placing)} ${esc(placing.name)}.</p>${Object.keys(RACKS).map(r => `<button class="btn line small" data-rack="${r}">Rack ${r}</button>`).join(' ')}`;
     const w = db.items.filter(i => waiting(i) > 0); $('wait').hidden = !w.length;
-    $('wait').innerHTML = `<h2>${placing ? 'Now pick a spot' : 'Waiting to be put away'}</h2><ul>${w.map(i => `<li><span><b>${waiting(i)}</b> ${esc(i.name)}</span><button class="btn small" data-put="${i.sku}">${placing === i ? 'Cancel' : 'Put away'}</button></li>`).join('')}</ul>`;
+    $('wait').innerHTML = `<h2>${placing ? 'Now pick a spot' : 'Waiting to be put away'}</h2><ul>${w.map((i, n) => `<li><span><b>${waiting(i)}</b> ${esc(i.name)}</span><button class="btn small${n || placing ? '' : ' main'}" aria-label="${placing === i ? 'Cancel putting away' : 'Put away'} ${esc(i.name)}" data-put="${i.sku}">${placing === i ? 'Cancel' : 'Put away'}</button></li>`).join('')}</ul>`;
+    const its = spot ? inSpot(spot) : []; $('said').textContent = spot ? `${say(spot)}: ${its.map(i => `${i.spots[spot]} ${i.name}`).join(', ') || 'empty'}` : rack && RACKS[rack] ? `Rack ${rack} open` : '';
     model && model.show(rack, spot);
   }
   const list = code => { const its = inSpot(code); return `<ul class="in">${its.map(i => `<li><span>${esc(i.name)}${level(i) ? ` <span class="state ${level(i)}">${LEVEL[level(i)]}</span>` : ''}</span><b>${i.spots[code]}</b></li>`).join('') || '<li class="muted">Empty</li>'}</ul>`; };
@@ -56,7 +57,6 @@
   $('q').addEventListener('input', () => { placing = null; const hit = find($('q').value)[0], typed = $('q').value.trim(); let code = null; if (hit) { const codes = Object.keys(hit.spots); code = codes.find(c => c.toLowerCase().startsWith(typed.toLowerCase())) || codes.sort((a, b) => hit.spots[b] - hit.spots[a])[0]; } $('miss').textContent = typed && !hit ? 'Nothing here by that name.' : hit && !code ? `${hit.name} is waiting to be put away.` : ''; choose(code ? code.split('-')[0] : null, code || null); });
   const s = args.get('spot'), r = args.get('rack');
   if (s && (s === 'DOCK' || (RACKS[s.split('-')[0]] && /^[A-Z]-\d+-\d+$/.test(s)))) choose(s.split('-')[0], s); else if (RACKS[r]) choose(r, null); else draw();
-  if (args.get('new')) toast('Delivery added to stock. Now put it away.');
 })();
 </script>
 </body>
