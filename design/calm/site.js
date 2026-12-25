@@ -28,6 +28,7 @@ const find = q => { q = q.trim().toLowerCase(); return q ? db.items.filter(i => 
 function toast(text) { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); } t.textContent = text; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
 // Takes stock out the way the app does: from what is not put away first, then the smallest spots
 function setStock(item, next) { item.stock = next; let over = placed(item) - next; for (const [c, n] of Object.entries(item.spots).sort((a, b) => a[1] - b[1])) { if (over <= 0) break; const cut = Math.min(over, n); item.spots[c] -= cut; over -= cut; if (!item.spots[c]) delete item.spots[c]; } }
+const tone = name => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
 const at = document.body.dataset.page;
 if (at) {
   const links = [['dashboard', 'Dashboard', 'M3 11l9-7 9 7v9H3zM9 20v-6h6v6'], ['inventory', 'Inventory', 'M3 8l9-4 9 4v9l-9 4-9-4zM3 8l9 4 9-4M12 12v9'], ['map', 'Map', 'M4 3v18M20 3v18M4 9h16M4 16h16M8 9V5h4v4M12 16v-4h4v4'], ['orders', 'Orders', 'M2 6h12v11H2zM14 10h4l4 4v3h-8M7 20a2 2 0 100-4 2 2 0 000 4M18 20a2 2 0 100-4 2 2 0 000 4']];
@@ -38,5 +39,6 @@ if (at) {
 
 // Preview only: the look switcher. look.js in the head has already applied the saved one.
 const looks = document.createElement('div'); looks.className = 'looks'; looks.setAttribute('role', 'group'); looks.setAttribute('aria-label', 'Choose a look');
-looks.innerHTML = 'Look' + [1, 2, 3].map(n => `<button type="button" aria-pressed="${document.documentElement.dataset.look == n}">${n}</button>`).join('');
-looks.addEventListener('click', e => { if (e.target.matches('button')) { try { localStorage.setItem('look', e.target.textContent); } catch (x) {} const u = new URL(location.href); u.searchParams.set('look', e.target.textContent); location.replace(u); } }); document.body.append(looks);
+const now = document.documentElement.dataset, key = (k, v, more = '') => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${(now[k] || 'F') == v}" ${more}>${v}</button>`;
+looks.innerHTML = '<span>Look</span>' + [1, 2, 3].map(n => key('look', n)).join('') + '<i></i><span>Colour</span>' + Object.entries({ A: '#C4EE4C', B: '#FF9DB2', C: '#FFD62E', D: '#8CD6FF', E: '#A78BFF', F: '#FFFFFF' }).map(([v, c]) => key('color', v, `class="sw" style="--b:${c}" aria-label="Colour ${v}"`)).join('');
+looks.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const u = new URL(location.href); u.searchParams.delete('look'); u.searchParams.delete('color'); try { localStorage.setItem(b.dataset.k, b.dataset.v); } catch (x) {} u.searchParams.set(b.dataset.k, b.dataset.v); location.replace(u); }); document.body.append(looks);

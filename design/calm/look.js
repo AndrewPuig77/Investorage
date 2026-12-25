@@ -1,2 +1,6 @@
-// Applies the chosen look before anything is drawn
-(function () { let n = new URLSearchParams(location.search).get('look'); try { n = n || localStorage.getItem('look'); if (/^[123]$/.test(n)) localStorage.setItem('look', n); } catch (e) {} document.documentElement.dataset.look = /^[123]$/.test(n) ? n : 1; })();
+// Applies the chosen look and colours before anything is drawn
+(function () {
+  const args = new URLSearchParams(location.search), root = document.documentElement.dataset;
+  const pick = (key, ok, normal) => { let v = args.get(key); try { v = v || localStorage.getItem(key); if (ok.test(v)) localStorage.setItem(key, v); } catch (e) {} return ok.test(v) ? v : normal; };
+  root.look = pick('look', /^[123]$/, '1'); const c = pick('color', /^[A-F]$/, 'C'); if (c !== 'F') root.color = c;
+})();
