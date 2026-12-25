@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Help | Investorage preview</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="look.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+.guide { display: grid; grid-template-columns: 200px minmax(0, 68ch); gap: 24px 64px; align-items: start; } .toc { position: sticky; top: 32px; } .toc a { display: flex; align-items: center; min-height: 40px; }
+.guide section { padding-bottom: 36px; scroll-margin-top: 24px; } .guide h2 { font-size: 1.5rem; margin-bottom: 10px; } .guide p + p, .guide ol { margin-top: 12px; } .guide ol { list-style: decimal; padding-left: 22px; } .guide li + li { margin-top: 6px; } .key { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; align-items: center; margin-top: 14px; } .key > * { justify-self: start; }
+@media (max-width: 860px) { .guide { grid-template-columns: minmax(0, 1fr); } .toc { position: static; display: flex; flex-wrap: wrap; gap: 0 20px; } .toc a { min-height: 44px; } }
+</style>
+</head>
+<body data-page="help">
+<main class="page"><div class="page-in"><div class="head"><h1>Help</h1></div><div class="guide">
+  <nav class="toc" aria-label="On this page"><a href="#start">Getting started</a><a href="#stock">Changing stock</a><a href="#map">The map</a><a href="#in">Deliveries</a><a href="#out">Sending stock out</a><a href="#team">Your team</a></nav>
+  <div>
+    <section id="start"><h2>Getting started</h2><ol><li>Create an account and choose to start a new warehouse. Pick the password your team will use to join.</li><li>Import your spreadsheet as a CSV file, or add items one by one.</li><li>Draw your racks, then put your stock away on the map.</li></ol></section>
+    <section id="stock"><h2>Changing stock</h2><p>In Inventory, choose Adjust next to an item, then take units out or put them in. The change is saved with your name and the time.</p><div class="key"><span class="state low">Low</span><span>At or under the warning level you set</span><span class="state near">Getting low</span><span>Within 10 units of that level</span></div></section>
+    <section id="map"><h2>The map</h2><p>Every shelf has a code, like <span class="spot">B-2-3</span>. That means rack B, second bay from the left, third shelf up from the floor.</p><p>Search for an item and the map opens its rack and lights up the shelf. Drag the map to turn it.</p><p>New stock starts under "Waiting to be put away". Choose Put away, then pick a shelf.</p></section>
+    <section id="in"><h2>Deliveries</h2><p>When an order arrives, open it from Orders and count each line. If fewer or more came than you ordered, change the number. Only what came is added, and the difference is written down.</p></section>
+    <section id="out"><h2>Sending stock out</h2><p>Choose Send stock out in Orders, set how many of each item to send and where they're going. The units come off your stock when you press Send. Stock that hasn't been put away is used first.</p></section>
+    <section id="team"><h2>Your team</h2><p>People join with your warehouse's name and password, and everyone sees the same stock. Admins can also draw the racks, send stock out and see reports. Staff can't.</p></section>
+  </div></div>
+</div></main>
+<script src="site.js"></script>
+</body>
+</html>

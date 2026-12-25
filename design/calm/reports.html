@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Reports | Investorage preview</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="look.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+.figures { display: flex; flex-wrap: wrap; gap: 20px 0; margin-bottom: 36px; } .figures div { display: flex; flex-direction: column-reverse; padding: 0 40px; border-left: 1px solid var(--line); } .figures div:first-child { padding-left: 0; border: 0; } .figures dt { color: var(--muted); } .figures dd { font-size: 1.75rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+section + section { margin-top: 44px; } section h2 { margin-bottom: 14px; } .share { display: flex; align-items: center; justify-content: flex-end; gap: 12px; } .share i { width: 160px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; } .share i::before { content: ""; display: block; width: var(--w); height: 100%; background: var(--hot); }
+.pickers { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: 14px; } .pickers h2 { margin: 0; } .seg { display: flex; border: 1px solid var(--field); border-radius: var(--r); overflow: hidden; } .seg button { min-height: 44px; padding: 0 16px; border: 0; background: none; } .seg button + button { border-left: 1px solid var(--field); } .seg button:hover { background: var(--raise); } .seg button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.btns { display: flex; gap: 10px; } @media (max-width: 860px) { .figures { display: grid; grid-template-columns: 1fr 1fr; } .figures div { padding: 0; border: 0; } .share i { width: 48px; } .u { display: none; } .seg { width: 100%; } .seg button { flex: 1; padding: 0 4px; } }
+</style>
+</head>
+<body data-page="reports">
+<main class="page"><div class="page-in">
+  <div class="head"><h1>Reports</h1><div class="btns noprint"><button class="btn line" id="csv">Download CSV</button><button class="btn" id="print">Print or save PDF</button></div></div>
+  <dl class="figures" id="figures"></dl>
+  <section><h2>What your stock is worth</h2><div class="sheet"><table><thead><tr><th>Category</th><th class="num u">Units</th><th class="num">Value</th><th class="num">Share</th></tr></thead><tbody id="cats"></tbody></table></div></section>
+  <section><div class="pickers"><h2>What changed</h2><div class="seg noprint" role="group" aria-label="Period" id="seg"><button data-d="1">Today</button><button data-d="7">7 days</button><button data-d="30">30 days</button></div></div><div class="sheet"><table><thead><tr><th>Change</th><th>What</th><th class="num">When</th></tr></thead><tbody id="log"></tbody></table></div></section>
+</div></main>
+<script src="site.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), value = db.items.reduce((a, i) => a + i.stock * i.price, 0), cats = {}; db.items.forEach(i => { const c = cats[i.cat] = cats[i.cat] || [0, 0]; c[0] += i.stock; c[1] += i.stock * i.price; });
+  $('figures').innerHTML = [['Stock value', '$' + Math.round(value).toLocaleString('en-US')], ['Units', db.items.reduce((a, i) => a + i.stock, 0).toLocaleString('en-US')], ['Sent out', '$' + Math.round(db.sent.reduce((a, s) => a + s.value, 0)).toLocaleString('en-US')], ['Items to reorder', db.items.filter(i => level(i) === 'low').length]].map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('');
+  $('cats').innerHTML = Object.entries(cats).sort((a, b) => b[1][1] - a[1][1]).map(([c, [n, v]]) => `<tr><td>${c}</td><td class="num u">${n}</td><td class="num">${money(v)}</td><td class="num"><div class="share"><i style="--w:${v / value * 100}%"></i>${Math.round(v / value * 100)}%</div></td></tr>`).join('');
+  function log(d) { document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.d === d))); $('log').innerHTML = db.log.filter(l => (l[2] || 0) < d).map(([k, t, n]) => `<tr><td><b>${k}</b></td><td>${esc(t)}</td><td class="num" style="white-space:nowrap">${n ? n + ' days ago' : 'Today'}</td></tr>`).join('') || '<tr><td colspan="3">Nothing changed today. Pick a longer period to see more.</td></tr>'; }
+  $('seg').addEventListener('click', e => e.target.dataset.d && log(+e.target.dataset.d)); log(7); $('print').onclick = () => print();
+  $('csv').onclick = () => { const cell = v => `"${String(v).replace(/"/g, '""')}"`, rows = [['SKU', 'Name', 'Category', 'Price', 'Stock', 'Spots'], ...db.items.map(i => [i.sku, i.name, i.cat, i.price, i.stock, Object.entries(i.spots).map(([c, n]) => `${c}: ${n}`).join('; ')])]; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = 'inventory.csv'; a.click(); URL.revokeObjectURL(a.href); };
+})();
+</script>
+</body>
+</html>
