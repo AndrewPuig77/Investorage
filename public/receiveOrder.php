@@ -56,8 +56,7 @@ foreach ($items as $item) {
 <head>
     <?php echo $head; ?>
     <title>Check delivery <?php echo htmlspecialchars($orderID); ?> | Investorage</title>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap">
-    <link rel="stylesheet" href="assets/css/redesign.css">
+    <link rel="stylesheet" href="<?php echo asset('css/redesign.css'); ?>">
 </head>
 <body class="rd">
     <?php echo $navActive; ?>
