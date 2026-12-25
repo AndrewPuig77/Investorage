@@ -631,6 +631,7 @@ $navActive = '
     ' . $appNavLink('activeHome.php', 'fas fa-th-large', 'Dashboard') . '
     <div class="app-nav-label">Inventory</div>
     ' . $appNavLink('searchInventory.php', 'fas fa-boxes', 'All items', [], $currentPage === 'stockImport.php' || ($currentPage === 'searchInventory.php' && !$navLowStockView)) . '
+    ' . $appNavLink('warehouseMap.php', 'fas fa-map-marked-alt', 'Warehouse map', ['editMap.php']) . '
     ' . $appNavLink('searchInventory.php?stock=low', 'fas fa-exclamation-triangle', 'Low stock', [], $navLowStockView) . '
     <div class="app-nav-label">Orders</div>
     ' . $appNavLink('orderManagement.php', 'fas fa-exchange-alt', 'Orders', ['editOrder.php', 'receiveOrder.php', 'exportOrder.php', 'exportWarehouseView.php', 'exportWarehouseManagement.php']) . '
