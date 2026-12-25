@@ -138,6 +138,59 @@ foreach ($items as $item) {
             font-size: 0.8125rem;
             color: #F5999B;
         }
+
+        /* Phones: each item is a block, so what arrived can be typed without scrolling sideways */
+        @media (max-width: 767.98px) {
+            .receive-table {
+                min-width: 0 !important;
+            }
+
+            .receive-table thead {
+                display: none;
+            }
+
+            .receive-table tbody tr {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 12px 16px;
+                padding: 16px 20px;
+                border-bottom: 1px solid var(--border-color);
+            }
+
+            .receive-table tbody td,
+            .receive-table tbody td.num,
+            .receive-table .input-cell {
+                width: auto;
+                padding: 0;
+                border: 0;
+                text-align: left;
+            }
+
+            .receive-table tbody td:first-child {
+                grid-column: 1 / -1;
+            }
+
+            .receive-table td[data-label]::before {
+                content: attr(data-label);
+                display: block;
+                margin-bottom: 4px;
+                font-size: 0.75rem;
+                color: var(--text-muted);
+            }
+
+            .receive-table input.form-control {
+                min-height: 44px;
+                font-size: 1rem;
+            }
+
+            .receive-table .row-status {
+                order: 1;
+            }
+
+            .confirm-bar {
+                position: static;
+            }
+        }
     </style>
 </head>
 <body>
@@ -198,13 +251,13 @@ foreach ($items as $item) {
                                 <div style="font-weight: 600"><?php echo $name; ?></div>
                                 <div class="cell-sub mono"><?php echo htmlspecialchars($item['SKU']); ?></div>
                             </td>
-                            <td class="num"><?php echo number_format($ordered); ?></td>
-                            <td class="input-cell">
+                            <td class="num" data-label="Ordered"><?php echo number_format($ordered); ?></td>
+                            <td class="input-cell" data-label="Received">
                                 <input type="number" class="form-control qty-input" name="received[<?php echo $id; ?>]"
                                        min="0" step="1" value="<?php echo $ordered; ?>" required
                                        aria-label="Quantity of <?php echo $name; ?> received">
                             </td>
-                            <td class="input-cell">
+                            <td class="input-cell" data-label="Unit price">
                                 <div class="input-group">
                                     <span class="input-group-text">$</span>
                                     <input type="number" class="form-control price-input" name="price[<?php echo $id; ?>]"
@@ -213,7 +266,7 @@ foreach ($items as $item) {
                                 </div>
                                 <div class="was price-was" hidden>was $<?php echo number_format((float) $price, 2); ?></div>
                             </td>
-                            <td class="num line-total">$<?php echo number_format($ordered * (float) $price, 2); ?></td>
+                            <td class="num line-total" data-label="Line total">$<?php echo number_format($ordered * (float) $price, 2); ?></td>
                             <td class="row-status"><span class="pill pill-ok">As ordered</span></td>
                         </tr>
                     <?php endforeach; ?>
