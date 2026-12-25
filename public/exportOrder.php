@@ -3,6 +3,7 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 require 'lib/fpdf/fpdf.php';
+include 'includes/orderAccess.php';
 
 
 // Make sure they’re logged in
@@ -12,38 +13,21 @@ if (!isset($_SESSION['userID'])) {
 
 $orderID    = $_GET['orderID'] ?? '';
 $exportType = strtolower($_GET['type'] ?? 'web');
-$User_Id    = $_SESSION['userID'];
-$Role       = strtolower($_SESSION['Role'] ?? '');
 
 // Validate orderID
 if (empty($orderID)) {
     die("No OrderID provided.");
 }
 
-// Fetch the order (admins see all; staff only their own)
-if ($Role === 'admin') {
-    $stmt = $conn->prepare("SELECT * FROM Orders WHERE OrderID = ?");
-    $stmt->bind_param("s", $orderID);
-} else {
-    $stmt = $conn->prepare("SELECT * FROM Orders WHERE OrderID = ? AND UserID = ?");
-    $stmt->bind_param("si", $orderID, $User_Id);
-}
-$stmt->execute();
-$orderResult = $stmt->get_result();
-if ($orderResult->num_rows === 0) {
+// The order must be in this warehouse, and staff can only see their own
+$order = findAccessibleOrder($conn, $orderID);
+if (!$order) {
     die("Order not found or you do not have permission.");
 }
-$order = $orderResult->fetch_assoc();
-$stmt->close();
 
 // Fetch the items
-if ($Role === 'admin') {
-    $stmt = $conn->prepare("SELECT * FROM OrderItems WHERE OrderID = ?");
-    $stmt->bind_param("s", $orderID);
-} else {
-    $stmt = $conn->prepare("SELECT * FROM OrderItems WHERE OrderID = ? AND User_Id = ?");
-    $stmt->bind_param("si", $orderID, $User_Id);
-}
+$stmt = $conn->prepare("SELECT * FROM OrderItems WHERE OrderID = ?");
+$stmt->bind_param("s", $orderID);
 $stmt->execute();
 $itemResult = $stmt->get_result();
 $items = $itemResult->fetch_all(MYSQLI_ASSOC);
