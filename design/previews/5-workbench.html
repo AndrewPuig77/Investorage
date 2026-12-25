@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Straight to work | Investorage preview</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+:root { --ink: #14211C; --muted: #4B5D55; --line: #CBD5D0; --green: #0B5D44; --deep: #12332A; --yellow: #F2C14E; }
+body { background: #E8EDEB; color: var(--ink); font-family: Barlow, sans-serif; font-size: 1.125rem; }
+.top { background: var(--deep); color: #fff; padding: 24px max(24px, 5vw) 120px; }
+.top nav { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+.top nav b { font-size: 1.375rem; }
+.top nav a { display: flex; align-items: center; min-height: 44px; color: #fff; }
+.intro { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px 64px; align-items: end; padding-top: 56px; max-width: 1200px; margin: 0 auto; }
+h1 { font: 700 clamp(3rem, 6.4vw, 5.75rem)/.92 "Barlow Condensed", sans-serif; }
+.intro p { font-size: 1.25rem; }
+.bench { max-width: 1200px; margin: -72px auto 0; padding: 0 max(16px, 2vw); }
+.sheet { background: #FBFCFB; border-radius: 6px; min-height: 560px; box-shadow: 0 24px 50px -30px rgba(10, 35, 27, .55); view-transition-name: sheet; }
+.tools { display: flex; gap: 12px; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+.tools input { flex: 1; min-width: 0; height: 52px; padding: 0 16px; border: 1px solid #7F918A; border-radius: 6px; background: #fff; }
+.row { display: grid; grid-template-columns: 100px minmax(0, 1fr) auto; gap: 20px; align-items: center; width: 100%; min-height: 64px; padding: 8px 24px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
+.row:hover { background: #EEF3F0; }
+.code { justify-self: start; padding: 5px 10px 4px; border-radius: 4px; background: var(--yellow); font: 700 1.375rem/1 "Barlow Condensed", sans-serif; }
+.row b { font-weight: 600; display: block; }
+.row em { color: #9C2622; font-style: normal; }
+.count { font: 700 1.875rem/1 "Barlow Condensed", sans-serif; text-align: right; }
+.none { padding: 40px 24px; }
+.back { display: inline-flex; align-items: center; min-height: 48px; margin: 12px 24px 0; padding: 0; border: 0; background: none; color: var(--green); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.one { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px 64px; padding: 12px 24px 40px; }
+.one h2 { width: fit-content; font: 700 clamp(2rem, 4vw, 3.25rem)/1 "Barlow Condensed", sans-serif; }
+.big { width: fit-content; margin: 20px 0 4px; font: 700 clamp(6rem, 15vw, 11rem)/.8 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+.step { display: flex; gap: 10px; margin-top: 28px; }
+.step button { min-height: 56px; padding: 0 24px; border: 2px solid var(--green); border-radius: 6px; background: #fff; color: var(--green); font-weight: 600; cursor: pointer; }
+.step button:last-child { background: var(--green); color: #fff; }
+.step button:active { transform: translateY(1px); }
+.rack { display: grid; margin-top: 14px; }
+.cell { display: flex; align-items: end; min-height: 92px; padding: 8px; border-left: 6px solid #2F4A41; border-bottom: 8px solid #C4581B; background: #F0F4F2; color: var(--muted); }
+.cell:nth-child(n) { border-right: 0; }
+.cell.on { background: var(--yellow); color: var(--ink); font: 700 1.5rem/1 "Barlow Condensed", sans-serif; }
+.facts { max-width: 1200px; margin: 0 auto; padding: 88px max(24px, 2vw); display: grid; grid-template-columns: 1fr 1.4fr; gap: 24px 64px; }
+.facts h2 { font: 700 clamp(2.25rem, 4vw, 3.5rem)/1 "Barlow Condensed", sans-serif; }
+.facts p + p { margin-top: 16px; }
+::view-transition-group(*) { animation-duration: .34s; animation-timing-function: cubic-bezier(.3, .9, .3, 1); }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+@media (max-width: 800px) {
+  .intro, .one, .facts { grid-template-columns: minmax(0, 1fr); }
+  .intro { padding-top: 32px; }
+  .row { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 12px; padding: 8px 14px; }
+  .tools, .one { padding-left: 14px; padding-right: 14px; } .back { margin-left: 14px; }
+}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <nav><b>Investorage</b><a href="#why">Why it's like this</a></nav>
+  <div class="intro"><h1>Go on, count something.</h1><p>Free stock tracking for small warehouses. This is a sample warehouse, already open. Search it, or pick an item and change its stock.</p></div>
+</div>
+<div class="bench"><div class="sheet" id="sheet"></div></div>
+<div class="facts" id="why"><h2>No show, just the tool</h2><div><p>In this version the home page is the app. Nothing to scroll through: a visitor is using it within seconds.</p><p>Pick an item to see the movement. Its name, spot and number slide into place on the next screen. It loads the fastest of the six and uses the same look as the delivery check and warehouse map you already have.</p></div></div>
+</main>
+<script src="shared.js"></script>
+<script>
+(function () {
+  const sheet = document.getElementById('sheet'); let query = '', last = null;
+  // The clicked row's parts keep their names on both screens, so the browser moves them across
+  const name = (els, on) => ['item-name', 'item-count', 'item-code'].forEach((n, i) => els[i] && (els[i].style.viewTransitionName = on ? n : ''));
+  const swap = (fn, before) => { if (!document.startViewTransition || calm) return fn(); before && before(); const t = document.startViewTransition(fn); t.finished.then(() => document.querySelectorAll('.row').forEach(r => name(parts(r), false))); };
+  const parts = r => [r.querySelector('b'), r.querySelector('.count'), r.querySelector('.code')];
+
+  function rows() {
+    const q = query.trim().toLowerCase(), list = sheet.querySelector('.list'), hits = ITEMS.filter(i => (i.name + i.sku + i.spot).toLowerCase().includes(q));
+    list.innerHTML = hits.map(i => `<button type="button" class="row" data-sku="${i.sku}"><span class="code">${i.spot}</span><span><b style="width:fit-content">${i.name}</b>${i.stock <= 8 ? `<em>${i.stock <= 3 ? 'Low' : 'Getting low'}</em>` : ''}</span><span class="count">${i.stock}</span></button>`).join('') || '<p class="none">Nothing here by that name.</p>';
+  }
+  function list(from) {
+    sheet.innerHTML = '<div class="tools"><input type="search" aria-label="Find an item or a spot" placeholder="Find an item or a spot" autocomplete="off"></div><div class="list"></div>';
+    const input = sheet.querySelector('input'); input.value = query; input.oninput = () => { query = input.value; rows(); }; rows();
+    if (from) { const r = sheet.querySelector(`[data-sku="${from}"]`); if (r) { if (!calm) name(parts(r), true); r.focus({ preventScroll: true }); } }
+  }
+  function one(item) {
+    const [rack, bay, shelf] = item.spot.split('-').map((v, i) => i ? +v : v), bays = rack === 'A' ? 4 : 3; let cells = '';
+    for (let s = 3; s >= 1; s--) for (let b = 1; b <= bays; b++) cells += `<div class="cell${b === bay && s === shelf ? ' on' : ''}">${b === bay && s === shelf ? item.spot : ''}</div>`;
+    sheet.innerHTML = `<button type="button" class="back">Back to the list</button><div class="one"><div><h2>${item.name}</h2><div class="big" aria-live="polite">${item.stock}</div><p>in stock</p><div class="step"><button type="button" data-d="-1">Take one out</button><button type="button" data-d="1">Put one in</button></div></div><div><p style="width:fit-content"><span class="code" style="display:inline-block">${item.spot}</span></p><div class="rack" style="grid-template-columns:repeat(${bays},1fr)">${cells}</div><p style="margin-top:10px">Rack ${rack} from the front: bay ${bay}, shelf ${shelf}</p></div></div>`;
+    const big = sheet.querySelector('.big'); if (!calm) name([sheet.querySelector('h2'), big, sheet.querySelector('.code')], true);
+    sheet.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { item.stock = Math.max(0, item.stock + +b.dataset.d); big.textContent = item.stock; });
+    const back = sheet.querySelector('.back'); back.onclick = () => swap(() => list(item.sku)); back.focus({ preventScroll: true });
+  }
+  sheet.addEventListener('click', e => { const r = e.target.closest('.row'); if (!r) return; const item = ITEMS.find(i => i.sku === r.dataset.sku); swap(() => one(item), () => name(parts(r), true)); });
+  list(); document.documentElement.dataset.ready = 1;
+})();
+</script>
+</body>
+</html>
