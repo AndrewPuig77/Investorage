@@ -4,6 +4,8 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/inventoryReturn.php';
 include '../includes/orderRules.php';
+include '../includes/codes.php';
+include '../includes/contacts.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -27,6 +29,7 @@ $sku             = $field('SKU');
 $name            = $field('Name');
 $category        = $field('Category');
 $description     = $field('Description');
+$barcode         = $field('Barcode');
 $price           = $field('SalesPrice');
 $cost            = $field('CostPrice');
 $stock           = $field('Stock');
@@ -64,6 +67,10 @@ if (!ctype_digit($lowStockWarning)) {
 if (orderLineProblem($price, $stock, $lowStockWarning) !== null || ($cost !== '' && orderLineProblem($cost, 0, 0) !== null)) {
     backToList($returnQuery, 'error', 'One of those numbers is too big.', $retry);
 }
+$supplier = contactName($_POST['Supplier'] ?? '');
+if ($supplier === null) {
+    backToList($returnQuery, 'error', "The supplier's name can have up to 190 characters.", $retry);
+}
 if (!in_array($status, $allowedStatuses, true)) {
     backToList($returnQuery, 'error', 'Pick a status from the list.', $retry);
 }
@@ -79,15 +86,20 @@ try {
         backToList('', 'error', "$sku is already in your warehouse as {$existing['Name']}. Opened it so you can update it.", ['search' => $sku, 'edit' => $sku]);
     }
 
+    if ($problem = barcodeProblem($conn, $GroupID, $barcode)) {
+        backToList($returnQuery, 'error', $problem, $retry);
+    }
+    $barcode    = $barcode === '' ? null : $barcode;
     $priceValue = (float) $price;
     $costValue  = $cost === '' ? null : (float) $cost;
     $stockValue = (int) $stock;
     $lowValue   = (int) $lowStockWarning;
+    $supplierID = contactNamed($conn, $GroupID, 'supplier', $supplier);
     $insert = $conn->prepare("
-        INSERT INTO Inventory (SKU, Name, Category, Description, SalesPrice, CostPrice, Stock, LowStockWarning, Status, GroupID, User_Id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO Inventory (SKU, Barcode, Name, Category, Description, SalesPrice, CostPrice, Stock, LowStockWarning, Status, GroupID, User_Id, SupplierID)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
-    $insert->bind_param("ssssddiisii", $sku, $name, $category, $description, $priceValue, $costValue, $stockValue, $lowValue, $status, $GroupID, $User_Id);
+    $insert->bind_param("sssssddiisiii", $sku, $barcode, $name, $category, $description, $priceValue, $costValue, $stockValue, $lowValue, $status, $GroupID, $User_Id, $supplierID);
     $insert->execute();
     $insert->close();
 

@@ -74,10 +74,10 @@ echo $license;
           <?php endforeach; ?>
         </ul>
         <?php if ($rackCount > count($racks)): ?><p class="after"><a href="warehouseMap.php">See all <?php echo $rackCount; ?> racks</a></p><?php endif; ?>
-      <?php elseif ($isAdmin): ?>
+      <?php elseif (can('map')): ?>
         <p class="muted">Draw your racks and you'll see here how full they are.</p><p class="after"><a href="editMap.php">Draw your racks</a></p>
       <?php else: ?>
-        <p class="muted">Your admin hasn't drawn the racks yet.</p>
+        <p class="muted">Nobody has drawn the racks yet.</p>
       <?php endif; ?>
     </section>
   </div>
@@ -102,7 +102,7 @@ echo $license;
       <?php else: ?><p class="muted">Give your items a price and you'll see it here.</p><?php endif; ?>
     </section>
     <section>
-      <div class="heading"><h2>Latest changes</h2><?php if ($isAdmin && $changes): ?><a href="inventoryReport.php">See them all</a><?php endif; ?></div>
+      <div class="heading"><h2>Latest changes</h2><?php if (can('reports') && $changes): ?><a href="inventoryReport.php">See them all</a><?php endif; ?></div>
       <?php if ($changes): ?>
         <ul class="changes">
           <?php foreach ($changes as $change): ?>
@@ -114,6 +114,6 @@ echo $license;
   </div>
   <?php endif; ?>
 </main>
-<?php echo $scripts3d; ?>
+<?php include 'includes/flash.php'; echo $scripts3d; ?>
 </body>
 </html>

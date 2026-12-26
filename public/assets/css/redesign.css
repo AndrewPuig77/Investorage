@@ -59,6 +59,7 @@ body.rd {
 .line .cost { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--ink-2); }
 .line .cost-edit { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .line .cost-edit[hidden] { display: none; }
+.line .batch-edit { display: grid; gap: 12px; max-width: 420px; margin: 6px 0 10px; } .line .batch-edit[hidden] { display: none; } .batch-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; } .batch-line + .batch-line { padding-top: 12px; border-top: 1px solid #DEE2E6; } .batch-line label { min-width: 0; color: var(--ink-2); } .batch-line label[hidden] { display: none; } .line .batch-line input { display: block; width: 100%; height: 44px; min-height: 0; padding: 0 10px; border: 1px solid #868E96; border-radius: 8px; background: #fff; color: var(--ink); font-size: 1rem; font-weight: 400; text-align: left; } .batch-edit .rd-link { justify-self: start; } @media (max-width: 420px) { .batch-line { grid-template-columns: minmax(0, 1fr); } }
 .line .act { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 208px; }
 .rd-step { display: grid; grid-template-columns: 48px 1fr 48px; }
 .rd-step button { border: 1px solid #868E96; background: var(--surface); color: var(--ink); font-size: 1.375rem; line-height: 1; }
@@ -88,6 +89,9 @@ body.rd {
 .docket .rd-btn + .rd-btn { margin-top: 8px; }
 .docket .msg { margin: 12px 0 0; color: var(--red); font-weight: 600; }
 
+.rest { margin: 0 0 16px; padding: 14px 0 0; border: 0; border-top: 1px solid var(--line); } .rest legend { float: left; width: 100%; margin: 0 0 6px; font-size: 1.0625rem; font-weight: 600; } .rest > label { clear: both; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; } .rest input[type="radio"] { width: 20px; height: 20px; accent-color: var(--ink); }
+#restWhen { padding: 0 0 8px 30px; } #restWhen label { display: block; margin-bottom: 4px; color: var(--ink-2); } #restWhen input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #868E96; border-radius: 6px; background: #fff; color: var(--ink); font: inherit; }
+
 @media (max-width: 1199.98px) {
   .check-layout { grid-template-columns: minmax(0, 1fr); }
   .docket { position: static; }
@@ -106,3 +110,5 @@ body.rd {
 .rd main input::placeholder { color: #5A6169; }
 .rd main a:not([class]) { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
 .rd-link.danger { color: var(--red); }
+.scan-in { grid-column: 1; } .scan-in label { display: block; margin-bottom: 6px; font-weight: 500; } .scan-in .scan-wrap { max-width: 560px; } .scan-in p { min-height: 1.45em; margin: 6px 0 0; color: var(--ink-2); } .docket { grid-row: 1 / span 2; grid-column: 2; }
+@media (max-width: 1199.98px) { .docket { grid-row: auto; grid-column: 1; } }

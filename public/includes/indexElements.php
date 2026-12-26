@@ -21,7 +21,15 @@ $head = '
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="' . asset('css/app.css') . '">
-  <script src="' . asset('js/forms.js') . '" defer></script>';
+  <script src="' . asset('js/forms.js') . '" defer></script>
+  <script src="' . asset('js/scan.js') . '" defer></script>';
+// Leaves out what this person's role can't do: <button data-needs="items">. access.php refuses it as well.
+if (isset($_SESSION['userID']) && function_exists('can')) {
+    $cannot = array_filter(array_keys(ABILITIES), fn($what) => !can($what));
+    if ($cannot) {
+        $head .= '<style>' . implode(', ', array_map(fn($what) => "[data-needs=$what]", $cannot)) . ' { display: none !important; }</style>';
+    }
+}
 
 // The small 3D objects (canvas.detail). Pages that show one print this at the end of the body.
 $scripts3d = '
@@ -41,14 +49,14 @@ $nav = '
 $currentPage = basename($_SERVER['PHP_SELF']);
 $menu = [
     ['activeHome.php', 'Dashboard', 'M3 11l9-7 9 7v9H3zM9 20v-6h6v6', []],
-    ['searchInventory.php', 'Inventory', 'M3 8l9-4 9 4v9l-9 4-9-4zM3 8l9 4 9-4M12 12v9', ['stockImport.php']],
+    ['searchInventory.php', 'Inventory', 'M3 8l9-4 9 4v9l-9 4-9-4zM3 8l9 4 9-4M12 12v9', ['stockImport.php', 'labels.php', 'stockCounts.php', 'stockCount.php', 'batches.php']],
     ['warehouseMap.php', 'Map', 'M4 3v18M20 3v18M4 9h16M4 16h16M8 9V5h4v4M12 16v-4h4v4', ['editMap.php']],
     ['orderManagement.php', 'Orders', 'M2 6h12v11H2zM14 10h4l4 4v3h-8M7 20a2 2 0 100-4 2 2 0 000 4M18 20a2 2 0 100-4 2 2 0 000 4',
-        ['orderImport.php', 'editOrder.php', 'receiveOrder.php', 'exportOrder.php', 'exportWarehouseView.php', 'exportWarehouseManagement.php', 'warehouseExport.php']],
+        ['newOrder.php', 'orderImport.php', 'editOrder.php', 'receiveOrder.php', 'exportOrder.php', 'exportWarehouseView.php', 'exportWarehouseManagement.php', 'warehouseExport.php', 'connections.php', 'pickList.php', 'contacts.php', 'contact.php']],
     ['inventoryReport.php', 'Reports', 'M4 20V10M10 20V4M16 20v-7M21 20H3', []],
 ];
-if (($_SESSION['Role'] ?? '') === 'Staff') {
-    array_pop($menu);   // reports are for admins
+if (function_exists('can') && !can('reports')) {
+    array_pop($menu);
 }
 $menuLinks = '';
 foreach ($menu as [$href, $label, $icon, $also]) {
@@ -64,7 +72,7 @@ $navActive = '
 <header class="app-side">
   ' . $brand('activeHome.php') . '
   <nav aria-label="Main">' . $menuLinks . '</nav>
-  <div class="app-who"><span>' . $navUserName . '<small>' . $navUserRole . '</small></span><a href="help.php">Help</a><a href="logOut.php">Sign out</a></div>
+  <div class="app-who"><span>' . $navUserName . '<small>' . $navUserRole . '</small></span><a href="account.php">Account</a><a href="help.php">Help</a><a class="out" href="logOut.php">Sign out</a></div>
 </header>
 <div id="content" tabindex="-1"></div>';
 

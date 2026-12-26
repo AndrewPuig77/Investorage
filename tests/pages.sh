@@ -17,9 +17,9 @@ open() {   # address, then where it should end up (the same page unless given)
 }
 
 curl -s --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null "$site/index.php"
-for p in index.php logIn.php logInSignUp.php help.php; do open "$p"; done
+for p in index.php logIn.php logInSignUp.php forgot.php help.php; do open "$p"; done
 open activeHome.php logIn.php   # signed out: sent to log in
 open actions/createDemoAccount.php activeHome.php
-for p in activeHome.php searchInventory.php 'searchInventory.php?stock=low' warehouseMap.php editMap.php orderManagement.php \
-         orderImport.php exportWarehouseView.php warehouseExport.php stockImport.php inventoryReport.php; do open "$p"; done
+for p in activeHome.php searchInventory.php 'searchInventory.php?stock=low' warehouseMap.php editMap.php orderManagement.php newOrder.php \
+         orderImport.php labels.php 'labels.php?sku[]=SKU001' exportWarehouseView.php warehouseExport.php stockImport.php stockCounts.php batches.php 'batches.php?show=expired' 'batches.php?find=KIT' contacts.php 'contacts.php?kind=customer' contact.php connections.php account.php backup.php team.php inventoryReport.php; do open "$p"; done
 exit $failed

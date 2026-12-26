@@ -15,9 +15,6 @@ function backToSpot($spotID, $key, $text) {
     header("Location: ../warehouseMap.php?" . http_build_query(['spot' => $spotID, $key => $text]));
     exit();
 }
-if (strtolower($_SESSION['Role'] ?? '') !== 'admin') {
-    backToSpot($spotID, 'error', 'Only admins can rename spots.');
-}
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $code === '' || mb_strlen($code) > 40) {
     backToSpot($spotID, 'error', 'Enter a name of up to 40 characters.');
 }

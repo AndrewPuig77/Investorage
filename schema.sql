@@ -16,10 +16,14 @@ CREATE TABLE IF NOT EXISTS WarehouseGroups (
   GroupPassword VARCHAR(255) NOT NULL,
   -- What the map is measured in: 'ft' or 'm'. Lengths are always stored in centimetres.
   MapUnit       VARCHAR(2) NOT NULL DEFAULT 'ft',
+  -- The role of someone who joins with the warehouse password.
+  JoinRole      VARCHAR(20) NOT NULL DEFAULT 'Staff',
+  -- When an admin last downloaded a backup.
+  BackupAt      DATETIME NULL,
   UNIQUE KEY uq_groupname (GroupName)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- User accounts. Role is 'Admin' or 'Staff'.
+-- User accounts. Role is Admin, Manager, Staff, Floor or Viewer (see includes/access.php), or Removed.
 CREATE TABLE IF NOT EXISTS RoleAccess (
   UserID    INT AUTO_INCREMENT PRIMARY KEY,
   email     VARCHAR(255) NOT NULL,
@@ -30,6 +34,8 @@ CREATE TABLE IF NOT EXISTS RoleAccess (
   Role      VARCHAR(20)  NOT NULL DEFAULT 'Staff',
   userName  VARCHAR(100),
   GroupID   INT NOT NULL,
+  -- Of the code that resets a forgotten password, SHA-256.
+  RecoveryHash CHAR(64) NULL,
   KEY idx_email (email),
   KEY idx_group (GroupID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -39,6 +45,8 @@ CREATE TABLE IF NOT EXISTS RoleAccess (
 CREATE TABLE IF NOT EXISTS Inventory (
   InventoryID     INT AUTO_INCREMENT PRIMARY KEY,
   SKU             VARCHAR(50)  NOT NULL,
+  -- The maker's barcode, when it isn't the SKU.
+  Barcode         VARCHAR(64) NULL,
   Name            VARCHAR(255) NOT NULL,
   Category        VARCHAR(100),
   Description     TEXT,
@@ -50,6 +58,10 @@ CREATE TABLE IF NOT EXISTS Inventory (
   Status          VARCHAR(30) DEFAULT 'In-Stock',
   GroupID         INT NOT NULL,
   User_Id         INT,
+  -- Who it was last bought from, or usually is: a ContactID.
+  SupplierID      INT NULL,
+  -- When someone last counted all of it.
+  CountedAt       DATETIME NULL,
   KEY idx_sku_group (SKU, GroupID),
   KEY idx_group (GroupID),
   KEY idx_group_name (GroupID, Name),
@@ -57,11 +69,14 @@ CREATE TABLE IF NOT EXISTS Inventory (
   KEY idx_group_status (GroupID, Status, Name),
   KEY idx_group_stock (GroupID, Stock, LowStockWarning, SalesPrice),
   KEY idx_group_price (GroupID, SalesPrice),
+  KEY idx_group_barcode (GroupID, Barcode),
+  KEY idx_group_counted (GroupID, CountedAt),
+  KEY idx_group_supplier (GroupID, SupplierID),
   KEY idx_user (User_Id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Audit trail. ChangeType values used: add, updateInventory, removeAll,
--- removeSelected, import, confirmImport, export, adjust, stockImport, move, undo.
+-- removeSelected, import, confirmImport, export, adjust, stockImport, move, undo, count, batch.
 CREATE TABLE IF NOT EXISTS inventory_log (
   LogID      INT AUTO_INCREMENT PRIMARY KEY,
   SKU        VARCHAR(50),
@@ -85,7 +100,9 @@ CREATE TABLE IF NOT EXISTS Orders (
   TotalAmount          DECIMAL(12,2) NOT NULL DEFAULT 0,
   UserID               INT NOT NULL,
   OrderType            VARCHAR(20) NULL,
-  KEY idx_user (UserID)
+  ContactID            INT NULL,
+  KEY idx_user (UserID),
+  KEY idx_contact (ContactID, OrderDate)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- SalesPrice here is the unit cost on the order, not the selling price.
@@ -117,8 +134,13 @@ CREATE TABLE IF NOT EXISTS ExportOrders (
   GroupID       INT NOT NULL,
   TotalItems    INT NOT NULL DEFAULT 0,
   TotalValue    DECIMAL(12,2) NOT NULL DEFAULT 0,
+  ContactID     INT NULL,
+  -- The order's number in another program, such as #1001 in Shopify.
+  Reference     VARCHAR(60) NULL,
   KEY idx_user (UserID),
-  KEY idx_group (GroupID)
+  KEY idx_group (GroupID),
+  KEY idx_group_reference (GroupID, Reference),
+  KEY idx_contact (ContactID, ExportDate)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS ExportOrderItems (
@@ -127,6 +149,8 @@ CREATE TABLE IF NOT EXISTS ExportOrderItems (
   SKU              VARCHAR(50) NOT NULL,
   Category         VARCHAR(100),
   QuantityExported INT NOT NULL DEFAULT 0,
+  -- What one of them sold for at the time.
+  Price            DECIMAL(12,2) NULL,
   KEY idx_export (ExportOrderID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -190,4 +214,102 @@ CREATE TABLE IF NOT EXISTS SpotStock (
   Quantity    INT NOT NULL,
   PRIMARY KEY (SpotID, InventoryID),
   KEY idx_inventory (InventoryID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Something to collect before it is sent. The list is deleted once it is sent (it becomes an export
+-- order) or cancelled, so every list here is still open and its items are spoken for.
+CREATE TABLE IF NOT EXISTS PickLists (
+  PickID      INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID     INT NOT NULL,
+  Destination VARCHAR(255) NOT NULL,
+  ContactID   INT NULL,
+  -- The order's number in another program, such as #1001 in Shopify.
+  Reference   VARCHAR(60) NULL,
+  UserID      INT NOT NULL,
+  CreatedAt   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_group (GroupID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS PickItems (
+  PickID      INT NOT NULL,
+  InventoryID INT NOT NULL,
+  SKU         VARCHAR(50) NOT NULL,
+  Name        VARCHAR(255) NOT NULL,
+  Quantity    INT NOT NULL,
+  PRIMARY KEY (PickID, InventoryID),
+  KEY idx_inventory (InventoryID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Where someone has been and what they took. SpotID 0 is stock that isn't in a spot. A quantity
+-- of 0 means they looked and it wasn't there. Stock only goes down when the list is sent.
+CREATE TABLE IF NOT EXISTS PickTakes (
+  PickID      INT NOT NULL,
+  InventoryID INT NOT NULL,
+  SpotID      INT NOT NULL,
+  Quantity    INT NOT NULL,
+  TakenAt     DATETIME(3) NOT NULL,
+  PRIMARY KEY (PickID, InventoryID, SpotID),
+  KEY idx_inventory (InventoryID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- A stock count that is still going on. It is deleted when its differences are put into stock or it is
+-- cancelled; what changed is in the log. Expected is what the system said at the moment of counting,
+-- so stock can keep moving meanwhile. SpotID 0 is stock that isn't in a spot.
+CREATE TABLE IF NOT EXISTS StockCounts (
+  CountID   INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID   INT NOT NULL,
+  Name      VARCHAR(120) NOT NULL,
+  UserID    INT NOT NULL,
+  CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_group (GroupID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS CountLines (
+  CountID     INT NOT NULL,
+  InventoryID INT NOT NULL,
+  SpotID      INT NOT NULL,
+  Expected    INT NULL,
+  Counted     INT NULL,
+  UserID      INT NULL,
+  PRIMARY KEY (CountID, InventoryID, SpotID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Who stock comes from (Kind supplier) and goes to (Kind customer). A new name typed on an order is
+-- added by itself. Removed ones that have orders stay for the record and are no longer suggested.
+CREATE TABLE IF NOT EXISTS Contacts (
+  ContactID INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID   INT NOT NULL,
+  Kind      VARCHAR(10) NOT NULL,
+  Name      VARCHAR(190) NOT NULL,
+  Email     VARCHAR(190) NOT NULL DEFAULT '',
+  Phone     VARCHAR(50) NOT NULL DEFAULT '',
+  Address   VARCHAR(500) NOT NULL DEFAULT '',
+  Notes     TEXT NULL,
+  Removed   TINYINT NOT NULL DEFAULT 0,
+  UNIQUE KEY idx_group_kind_name (GroupID, Kind, Name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- So many of an item with the same batch number and expiry date. What isn't in a batch is just stock.
+CREATE TABLE IF NOT EXISTS Batches (
+  BatchID     INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID     INT NOT NULL,
+  InventoryID INT NOT NULL,
+  Code        VARCHAR(60) NOT NULL DEFAULT '',
+  Expires     DATE NULL,
+  Quantity    INT NOT NULL,
+  KEY idx_item (InventoryID),
+  KEY idx_group_expires (GroupID, Expires)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Which batches went out with an export order, to trace a recall.
+CREATE TABLE IF NOT EXISTS ExportBatches (
+  ExportBatchID INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID       INT NOT NULL,
+  ExportOrderID VARCHAR(64) NOT NULL,
+  SKU           VARCHAR(50) NOT NULL,
+  Code          VARCHAR(60) NOT NULL DEFAULT '',
+  Expires       DATE NULL,
+  Quantity      INT NOT NULL,
+  KEY idx_export (ExportOrderID),
+  KEY idx_group_sku (GroupID, SKU)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

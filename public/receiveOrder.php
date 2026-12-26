@@ -2,6 +2,8 @@
 // receiveOrder.php - check a delivery against the order before adding it to inventory
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
+include 'includes/orderSave.php';
+include 'includes/codes.php';
 include 'includes/indexElements.php';
 
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
@@ -22,7 +24,8 @@ if (!is_string($orderID) || $orderID === '') {
 
 // The order, if it was placed by someone in this warehouse
 $stmt = $conn->prepare("
-    SELECT o.* FROM Orders o
+    SELECT o.*, c.Name AS Supplier FROM Orders o
+    LEFT JOIN Contacts c ON c.ContactID = o.ContactID
     INNER JOIN RoleAccess r ON o.UserID = r.UserID
     WHERE o.OrderID = ? AND r.GroupID = ?
 ");
@@ -39,8 +42,8 @@ if ($order['OrderStatus'] !== 'pending') {
     exit();
 }
 
-$stmt = $conn->prepare("SELECT * FROM OrderItems WHERE OrderID = ? ORDER BY id");
-$stmt->bind_param("s", $orderID);
+$stmt = $conn->prepare("SELECT oi.*, i.Barcode, (SELECT 1 FROM Batches b WHERE b.InventoryID = i.InventoryID LIMIT 1) AS HasBatches FROM OrderItems oi LEFT JOIN Inventory i ON i.SKU = oi.SKU AND i.GroupID = ? WHERE oi.OrderID = ? ORDER BY oi.id");
+$stmt->bind_param("is", $GroupID, $orderID);
 $stmt->execute();
 $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
@@ -65,6 +68,7 @@ foreach ($items as $item) {
         <a class="rd-back" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
         <h1>Check the delivery</h1>
         <p class="rd-facts">
+            <?php if ($order['Supplier'] !== null): ?><span>From <b><?php echo htmlspecialchars($order['Supplier']); ?></b></span><?php endif; ?>
             <span>Order <b><?php echo htmlspecialchars($orderID); ?></b></span>
             <span>Placed <b><?php echo date('M j', strtotime($order['OrderDate'])); ?></b></span>
             <?php if ($order['ExpectedDeliveryDate']): ?><span>Expected <b><?php echo date('M j', strtotime($order['ExpectedDeliveryDate'])); ?></b></span><?php endif; ?>
@@ -78,6 +82,13 @@ foreach ($items as $item) {
             <?php echo csrfField(); ?>
             <input type="hidden" name="orderID" value="<?php echo htmlspecialchars($orderID); ?>">
 
+            <input type="hidden" name="seen" value="<?php echo orderMark($items); ?>">
+
+            <div class="scan-in">
+                <label for="scanIn">Scan what arrived, or type a SKU</label>
+                <input type="search" id="scanIn" autocomplete="off" autocapitalize="off" spellcheck="false" data-scan="an item that arrived" data-scan-many>
+                <p id="scanSaid" role="status"></p>
+            </div>
             <ul class="lines">
             <?php foreach ($items as $item):
                 $id      = (int) $item['id'];
@@ -85,7 +96,7 @@ foreach ($items as $item) {
                 $price   = number_format((float) $item['SalesPrice'], 2, '.', '');
                 $name    = htmlspecialchars($item['Name'] ?? $item['SKU']);
             ?>
-                <li class="line" data-ordered="<?php echo $ordered; ?>" data-price="<?php echo $price; ?>" data-name="<?php echo $name; ?>">
+                <li class="line" data-ordered="<?php echo $ordered; ?>" data-price="<?php echo $price; ?>" data-name="<?php echo $name; ?>" data-codes="<?php echo htmlspecialchars(json_encode(array_values(array_unique([$item['SKU'], ...array_slice(codeParams((string) ($item['Barcode'] ?? '') ?: $item['SKU']), 1)])), JSON_INVALID_UTF8_SUBSTITUTE)); ?>">
                     <div class="ticket<?php echo $ordered > 9999 ? ' long' : ''; ?>">
                         <b><?php echo number_format($ordered); ?></b>
                         <span class="verdict" aria-live="polite">ordered</span>
@@ -96,6 +107,15 @@ foreach ($items as $item) {
                         <div class="cost">
                             <span class="cost-text">$<?php echo number_format((float) $price, 2); ?> each</span>
                             <button type="button" class="rd-link cost-toggle" aria-expanded="false" aria-label="Change cost of <?php echo $name; ?>">Change cost</button>
+                        </div>
+                        <div class="cost"><button type="button" class="rd-link batch-toggle" aria-expanded="<?php echo $item['HasBatches'] ? 'true' : 'false'; ?>" aria-label="Batch or expiry date of <?php echo $name; ?>">Batch or expiry date</button></div>
+                        <div class="batch-edit"<?php echo $item['HasBatches'] ? '' : ' hidden'; ?>>
+                            <div class="batch-line">
+                                <label>Batch <input type="text" name="batch[<?php echo $id; ?>][0][code]" maxlength="60" autocomplete="off"></label>
+                                <label>Expires <input type="date" name="batch[<?php echo $id; ?>][0][expires]" min="2000-01-01" max="2199-12-31"></label>
+                                <label class="batch-qty" hidden>How many <input type="number" inputmode="numeric" name="batch[<?php echo $id; ?>][0][qty]" min="0" step="1" placeholder="The rest"></label>
+                            </div>
+                            <button type="button" class="rd-link batch-more" aria-label="Another batch of <?php echo $name; ?>">Another batch</button>
                         </div>
                         <div class="cost-edit" hidden>
                             <span aria-hidden="true">$</span>
@@ -124,8 +144,15 @@ foreach ($items as $item) {
                     <div><dt id="arrivedLabel">Arrived so far</dt><dd id="arrivedTotal">$<?php echo number_format($orderedTotal, 2); ?></dd></div>
                     <div class="diff" id="diffRow" hidden><dt>Difference</dt><dd id="diffTotal"></dd></div>
                 </dl>
+                <fieldset class="rest" id="rest" hidden disabled>
+                    <legend id="restText"></legend>
+                    <label><input type="radio" name="rest" value="later" checked> Coming later</label>
+                    <div id="restWhen"><label for="restDate">When, if you know</label><input type="date" id="restDate" name="restDate" min="<?php echo localToday(); ?>"></div>
+                    <label><input type="radio" name="rest" value="none"> Not coming</label>
+                </fieldset>
                 <button type="submit" class="rd-btn solid" id="submitBtn">Add to stock</button>
                 <button type="button" class="rd-btn" id="restHere" hidden>The rest arrived</button>
+                <button type="button" class="rd-btn" id="noMore" hidden>Nothing else came</button>
                 <p class="msg" id="formError" role="alert" hidden></p>
             </aside>
         </form>
@@ -165,7 +192,7 @@ foreach ($items as $item) {
         }
 
         function refresh() {
-            let done = 0, units = 0, total = 0, bad = 0;
+            let done = 0, units = 0, total = 0, bad = 0, short = 0;
             const issues = [];
             const note = function (cls, text) {
                 const li = document.createElement('li');
@@ -186,6 +213,7 @@ foreach ($items as $item) {
                 done++;
                 units += r.qty;
                 total += r.qty * r.price;
+                short += Math.max(0, parseInt(line.dataset.ordered, 10) - r.qty);
                 if (r.state !== 'ok') note(r.state, line.dataset.name + ': ' + r.verdict);
                 if (r.costChanged) note('cost', line.dataset.name + ': cost was ' + money(parseFloat(line.dataset.price)));
             });
@@ -201,6 +229,11 @@ foreach ($items as $item) {
             $('submitBtn').textContent = left === 0 && units > 0 ? 'Add ' + count(units) + (units === 1 ? ' unit' : ' units') + ' to stock' : 'Add to stock';
             $('restHere').hidden = left === 0 || bad > 0;
             $('restHere').textContent = done === 0 ? 'Everything arrived' : 'The rest arrived';
+            $('noMore').hidden = left === 0 || bad > 0 || units === 0;
+            // Some of it is missing: is it still coming?
+            $('rest').hidden = $('rest').disabled = left > 0 || bad > 0 || short === 0 || units === 0;
+            $('restText').textContent = count(short) + (short === 1 ? ' unit didn’t come' : ' units didn’t come');
+            $('restWhen').hidden = form.elements.rest.value !== 'later';
             return { left: left, units: units, bad: bad };
         }
 
@@ -240,6 +273,92 @@ foreach ($items as $item) {
             $('submitBtn').focus();
         });
 
+        // Batches: one is all of the line; with more of them, each says how many
+        function batchRows(line) { return Array.from(line.querySelectorAll('.batch-line')); }
+        function field(row, name) { return row.querySelector('[name$="[' + name + ']"]'); }
+        function openBatches(line) { line.querySelector('.batch-edit').hidden = false; line.querySelector('.batch-toggle').setAttribute('aria-expanded', 'true'); }
+        function addBatchRow(line) {
+            const rows = batchRows(line), row = rows[0].cloneNode(true);
+            delete row.dataset.scans;
+            row.querySelectorAll('input').forEach(function (i) { i.value = ''; i.name = i.name.replace(/\[\d+\](\[\w+\])$/, '[' + rows.length + ']$1'); });
+            rows[rows.length - 1].after(row);
+            batchRows(line).forEach(function (r) { r.querySelector('.batch-qty').hidden = false; });
+            return row;
+        }
+        lines.forEach(function (line) {
+            line.querySelector('.batch-toggle').addEventListener('click', function (e) {
+                const box = line.querySelector('.batch-edit');
+                box.hidden = !box.hidden;
+                e.currentTarget.setAttribute('aria-expanded', !box.hidden);
+                if (!box.hidden) box.querySelector('input').focus();
+            });
+            line.querySelector('.batch-more').addEventListener('click', function () { field(addBatchRow(line), 'code').focus(); });
+            line.querySelector('.batch-edit').addEventListener('input', function (e) { e.stopPropagation(); $('formError').hidden = true; });
+        });
+        // The same rules as readBatches() in batches.php, so nothing typed is lost
+        function batchProblem() {
+            for (const line of lines) {
+                const got = parseInt(line.querySelector('.qty-input').value, 10) || 0;
+                let sum = 0, rest = 0;
+                for (const row of batchRows(line)) {
+                    const code = field(row, 'code'), expires = field(row, 'expires'), qty = field(row, 'qty'), n = qty.value.trim();
+                    const stop = function (text, at) { return { text: line.dataset.name + ': ' + text, field: at, line: line }; };
+                    if (!expires.validity.valid) return stop('choose a real expiry date.', expires);
+                    if (!code.value.trim() && !expires.value) {
+                        if (n !== '' && n !== '0') return stop('give the batch a number or an expiry date.', code);
+                        continue;
+                    }
+                    if (!qty.validity.valid || (n === '' && rest++)) return stop('enter how many are in each batch.', qty);
+                    sum += parseInt(n, 10) || 0;
+                    if (sum > got) return stop('the batches hold ' + sum + ' together, but ' + got + ' arrived.', qty);
+                }
+            }
+            return null;
+        }
+        // A label that also says the batch and the date fills them in
+        function scannedBatch(line, label) {
+            let row = batchRows(line).find(function (r) { return field(r, 'code').value.trim() === label.lot && field(r, 'expires').value === label.expires; });
+            if (!row) {
+                row = batchRows(line).find(function (r) { return !field(r, 'code').value.trim() && !field(r, 'expires').value; }) || addBatchRow(line);
+                field(row, 'code').value = label.lot;
+                field(row, 'expires').value = label.expires;
+                openBatches(line);
+            }
+            row.dataset.scans = (parseInt(row.dataset.scans, 10) || 0) + 1;
+            if (batchRows(line).length > 1) batchRows(line).forEach(function (r) { if (r.dataset.scans) field(r, 'qty').value = r.dataset.scans; });
+        }
+
+        // Scanning counts one at a time. The first scan of a line starts it at 1.
+        function scanned(code, say) {
+            const label = window.gs1 && window.gs1(code);
+            if (label) code = label.gtin;
+            const hits = lines.filter(function (l) { return JSON.parse(l.dataset.codes).some(function (c) { return c.toLowerCase() === code.toLowerCase(); }); });
+            const line = hits.find(function (l) { return l.dataset.checked !== '1' || parseInt(l.querySelector('.qty-input').value, 10) < parseInt(l.dataset.ordered, 10); }) || hits[0];
+            if (!line) { say(code + ' is not on this order.'); return; }
+            const qty = line.querySelector('.qty-input');
+            qty.value = (line.dataset.checked === '1' ? parseInt(qty.value, 10) || 0 : 0) + 1;
+            if (label && (label.lot || label.expires)) scannedBatch(line, label);
+            mark(line, true);
+            refresh();
+            say(line.dataset.name + ': ' + qty.value + ' of ' + line.dataset.ordered);
+        }
+        const scanIn = $('scanIn'), said = function (text) { $('scanSaid').textContent = text; };
+        scanIn.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const code = scanIn.value.trim();
+            scanIn.value = '';
+            if (code) scanned(code, said);
+        });
+        scanIn.addEventListener('input', function (e) { e.stopPropagation(); });
+        scanIn.addEventListener('scanned', function (e) { e.preventDefault(); scanned(e.detail.code, function (text) { said(text); e.detail.say(text); }); });
+
+        $('noMore').addEventListener('click', function () {
+            lines.forEach(function (line) { if (line.dataset.checked !== '1') { line.querySelector('.qty-input').value = 0; mark(line, true); } });
+            refresh();
+            $('submitBtn').focus();
+        });
+
         form.addEventListener('submit', function (e) {
             const state = refresh();
             let problem = '', target = null;
@@ -252,6 +371,15 @@ foreach ($items as $item) {
                 target = lines.find(function (l) { return l.dataset.checked !== '1'; });
             } else if (!state.units) {
                 problem = 'Nothing arrived, so there is nothing to add. Leave the order waiting, or delete it.';
+            }
+            const batches = problem ? null : batchProblem();
+            if (batches) {
+                e.preventDefault();
+                $('formError').textContent = batches.text;
+                $('formError').hidden = false;
+                openBatches(batches.line);
+                batches.field.focus();
+                return;
             }
             if (problem) {
                 e.preventDefault();

@@ -1,6 +1,7 @@
 <?php
 // stockImport.php - bring in the stock you already have from a spreadsheet
 require_once __DIR__ . '/includes/bootstrap.php';
+include 'includes/connection.php';
 include 'includes/indexElements.php';
 
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
@@ -11,8 +12,8 @@ if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
 if (($_GET['template'] ?? '') === '1') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="stock-template.csv"');
-    echo "SKU,Name,Category,Description,Price,Cost,Stock,Warning level\r\n";
-    echo "FAN-01,Desk fan,Furniture,\"Quiet, 3 speeds\",24.99,14.50,40,8\r\n";
+    echo "SKU,Name,Category,Description,Price,Cost,Stock,Warning level,Barcode,Batch,Expires\r\n";
+    echo "FAN-01,Desk fan,Furniture,\"Quiet, 3 speeds\",24.99,14.50,40,8,012345678905,,\r\n";
     exit();
 }
 
@@ -76,14 +77,14 @@ $shown = array_slice($problems, 0, 20);
                 <button type="submit" class="btn btn-primary">Import stock</button>
                 <a href="searchInventory.php" class="btn btn-secondary">Cancel</a>
             </div>
-            <p class="field-hint mb-0">Items go straight into your inventory. For goods still on their way from a supplier, use <a href="orderImport.php">Add an order</a> instead.</p>
+            <p class="field-hint mb-0">Items go straight into your inventory. For goods still on their way from a supplier, use <a href="newOrder.php">Add an order</a> instead.</p>
         </form>
         <section class="panel" aria-labelledby="guide">
             <div class="panel-bar"><h2 class="panel-title" id="guide">What your file should look like</h2></div>
             <table class="data-table file-guide">
                 <thead><tr><th scope="col">Column</th><th scope="col">Needed?</th><th scope="col">Example</th></tr></thead>
                 <tbody>
-                    <?php foreach ([['SKU', true, 'FAN-01'], ['Name', true, 'Desk fan'], ['Stock', true, '40'], ['Category', false, 'Furniture'], ['Description', false, 'Quiet, 3 speeds'], ['Price', false, '24.99'], ['Cost', false, '14.50'], ['Warning level', false, '8']] as [$column, $needed, $example]): ?>
+                    <?php foreach ([['SKU', true, 'FAN-01'], ['Name', true, 'Desk fan'], ['Stock', true, '40'], ['Category', false, 'Furniture'], ['Description', false, 'Quiet, 3 speeds'], ['Price', false, '24.99'], ['Cost', false, '14.50'], ['Warning level', false, '8'], ['Barcode', false, '012345678905'], ['Batch', false, 'L2407'], ['Expires', false, '2027-01-31']] as [$column, $needed, $example]): ?>
                     <tr><td><strong><?php echo $column; ?></strong></td><td><?php echo $needed ? 'Yes' : 'Optional'; ?></td><td><?php echo $example; ?></td></tr>
                     <?php endforeach; ?>
                 </tbody>

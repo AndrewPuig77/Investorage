@@ -31,7 +31,10 @@ while ($row = $result->fetch_assoc()) {
     $items[] = $row;
 }
 $stmt->close();
+include 'includes/contacts.php';
+$suppliers = contactOptions($conn, (int) $_SESSION['GroupID'], 'supplier', 'suppliers');
 mysqli_close($conn);
+include 'includes/orderSave.php';
 $statusOptions = ['In-Stock', 'Ordered', 'Backordered', 'Reserved', 'Dropped'];
 $isPending = $order['OrderStatus'] === 'pending';
 ?>
@@ -105,6 +108,12 @@ $isPending = $order['OrderStatus'] === 'pending';
         <form action="actions/updateOrder.php" method="post" id="orderForm" class="panel">
             <?php echo csrfField(); ?>
             <input type="hidden" name="orderID" value="<?php echo htmlspecialchars($orderID); ?>">
+            <input type="hidden" name="seen" value="<?php echo orderMark($items); ?>">
+            <div class="panel-pad" style="max-width: 560px">
+                <label class="form-label" for="supplier">Who is it from?</label>
+                <input class="form-control" type="text" id="supplier" name="supplier" maxlength="190" autocomplete="off" list="suppliers" value="<?php echo htmlspecialchars($order['Supplier'] ?? ''); ?>">
+                <?php echo $suppliers; ?>
+            </div>
             <div class="panel-bar">
                 <h2 class="panel-title">Items</h2>
                 <span>Quantity is what will be added to inventory when the order is marked received.</span>

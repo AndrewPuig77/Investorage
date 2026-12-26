@@ -12,11 +12,6 @@ function backToExports($key, $text) {
     exit();
 }
 
-// Only admins manage export records (the list hides Delete from staff)
-if (($_SESSION['Role'] ?? '') === 'Staff') {
-    backToExports('error', 'Only admins can delete export records.');
-}
-
 // Must be a POST request and have ExportOrderID
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || empty($_POST['ExportOrderID'])) {
     backToExports('error', 'Choose an export to delete.');
@@ -36,6 +31,11 @@ try {
     $stmtItems->bind_param("si", $exportOrderID, $GroupID);
     $stmtItems->execute();
     $stmtItems->close();
+
+    $stmtBatches = $conn->prepare("DELETE FROM ExportBatches WHERE ExportOrderID = ? AND GroupID = ?");
+    $stmtBatches->bind_param("si", $exportOrderID, $GroupID);
+    $stmtBatches->execute();
+    $stmtBatches->close();
 
     $stmtDel = $conn->prepare("DELETE FROM ExportOrders WHERE ExportOrderID = ? AND GroupID = ?");
     $stmtDel->bind_param("si", $exportOrderID, $GroupID);

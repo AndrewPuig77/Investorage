@@ -66,6 +66,9 @@ if ($exportType === 'pdf') {
     $pdf->Cell(0,10,"Order Summary: {$orderID}",0,1,'C');
     $pdf->SetFont('Arial','',12);
     $pdf->Ln(5);
+    if ($order['Supplier'] !== null) {
+        $pdf->MultiCell(0, 7, 'Supplier: ' . iconv('UTF-8', 'windows-1252//TRANSLIT//IGNORE', $order['Supplier'] . ($order['SupplierAddress'] !== '' ? "\n" . $order['SupplierAddress'] : '')));
+    }
     $pdf->Cell(0,10,"Order Date: {$order['OrderDate']}",0,1);
     $pdf->Cell(0,10,"Status: {$order['OrderStatus']}",0,1);
     $pdf->Cell(0,10,"Expected Delivery: {$order['ExpectedDeliveryDate']}",0,1);
@@ -101,6 +104,19 @@ if ($exportType === 'pdf') {
 include 'includes/indexElements.php';
 $isPending = $order['OrderStatus'] === 'pending';
 $downloadQuery = fn($type) => htmlspecialchars(http_build_query(['orderID' => $orderID, 'type' => $type]));
+// A ready email to the supplier, opened in the person's own mail program. Very long links don't open everywhere.
+$mail = '';
+if ($isPending && ($order['SupplierEmail'] ?? '') !== '') {
+    $body = "Hello,\n\nWe would like to order:\n\n";
+    foreach ($items as $item) {
+        $body .= (int) $item['Quantity'] . " x {$item['Name']} ({$item['SKU']})\n";
+    }
+    if (strlen(rawurlencode($body)) > 1500) {
+        $body = "Hello,\n\nOur order is in the attached file.\n";
+    }
+    $body .= "\nOrder number: $orderID\n" . ($order['ExpectedDeliveryDate'] ? 'We need it by ' . date('F j, Y', strtotime($order['ExpectedDeliveryDate'])) . ".\n" : '') . "\nThank you,\n" . ($_SESSION['userName'] ?? '');
+    $mail = 'mailto:' . str_replace('%40', '@', rawurlencode($order['SupplierEmail'])) . '?subject=' . rawurlencode("Order $orderID") . '&body=' . rawurlencode(str_replace("\n", "\r\n", $body));
+}
 $formatDay = fn($value) => $value ? date('M j, Y', strtotime($value)) : '–';
 echo $license;
 ?>
@@ -120,9 +136,10 @@ echo $license;
       </div>
       <a class="btn btn-secondary" href="exportOrder.php?<?php echo $downloadQuery('csv'); ?>"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
       <a class="btn btn-secondary" href="exportOrder.php?<?php echo $downloadQuery('pdf'); ?>" target="_blank"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a>
+      <?php if ($mail): ?><a data-needs="orders" class="btn btn-secondary" href="<?php echo htmlspecialchars($mail); ?>"><i class="fas fa-envelope" aria-hidden="true"></i> Email the supplier</a><?php endif; ?>
       <?php if ($isPending): ?>
-        <a class="btn btn-secondary" href="editOrder.php?orderID=<?php echo urlencode($orderID); ?>"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
-        <a class="btn btn-primary" href="receiveOrder.php?orderID=<?php echo urlencode($orderID); ?>"><i class="fas fa-check" aria-hidden="true"></i> Check it in</a>
+        <a data-needs="orders" class="btn btn-secondary" href="editOrder.php?orderID=<?php echo urlencode($orderID); ?>"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
+        <a data-needs="stock" class="btn btn-primary" href="receiveOrder.php?orderID=<?php echo urlencode($orderID); ?>"><i class="fas fa-check" aria-hidden="true"></i> Check it in</a>
       <?php endif; ?>
     </header>
 
@@ -131,6 +148,7 @@ echo $license;
         <span>Status</span>
         <div><?php echo $isPending ? '<span class="pill pill-watch">Awaiting delivery</span>' : '<span class="pill pill-ok">Received</span>'; ?></div>
       </div>
+      <?php if ($order['Supplier'] !== null): ?><div class="stat-tile"><span>Supplier</span><strong style="font-size: 1.125rem"><a href="contact.php?id=<?php echo (int) $order['ContactID']; ?>"><?php echo htmlspecialchars($order['Supplier']); ?></a></strong></div><?php endif; ?>
       <div class="stat-tile"><span>Placed</span><strong style="font-size: 1.125rem"><?php echo $formatDay($order['OrderDate']); ?></strong></div>
       <div class="stat-tile">
         <span><?php echo $isPending ? 'Expected' : 'Received'; ?></span>

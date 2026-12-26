@@ -24,7 +24,7 @@
 details summary { min-height: 32px; font-weight: 600; cursor: pointer; } details .stack { margin-top: 10px; }
 .way { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .way label { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--field); border-radius: var(--r); font-weight: 600; cursor: pointer; } .way input { position: absolute; opacity: 0; } .way label:has(:checked) { background: var(--ink); border-color: var(--ink); color: #fff; } .way label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 #adjustResult b { font-size: 1.25rem; } #adjustResult.bad { color: var(--red); }
-.restock-table .qty { width: 110px; } .restock-table .price { width: 150px; } .restock-table input { text-align: right; } .restock-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 20px; margin-right: auto; } .restock-foot p { padding-bottom: 12px; }
+.restock-table .qty { width: 110px; } .restock-table .price { width: 150px; } .restock-table input { text-align: right; } .restock-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 20px; margin-right: auto; } .restock-foot p { padding-bottom: 12px; } #restockSplit { flex: 1 1 100%; margin: 0; } #restockSplit:empty { display: none; } .restock-foot > div { flex: 1 1 130px; min-width: 0; max-width: 200px; } .restock-foot { flex: 1 1 320px; } .restock-foot p { margin: 0; }
 
 /* On a phone every item is a small block: name and stock on top, where it is below */
 /* Tablets and small laptops: the category gives way so Adjust and Edit fit. It is still in the filter and under Edit. */

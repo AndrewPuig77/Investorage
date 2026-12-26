@@ -35,6 +35,7 @@ try {
     // Include connection
     include '../includes/connection.php';
     include '../includes/orderRules.php';
+    include '../includes/contacts.php';
     
     if (!isset($conn) || $conn->connect_error) {
         handleError('Database connection failed.');
@@ -42,6 +43,11 @@ try {
 
     $User_Id = $_SESSION["userID"];
     $GroupID = $_SESSION["GroupID"];
+
+    $supplier = contactName($_POST['supplier'] ?? '');
+    if ($supplier === null) {
+        throw new Exception("The supplier's name can have up to 190 characters");
+    }
 
     // Check if this is the enhanced import or original import
     if (isset($_POST['items'])) {
@@ -55,7 +61,7 @@ try {
         $autoGenerateOrderID = filter_var($_POST['autoGenerateOrderID'] ?? true, FILTER_VALIDATE_BOOLEAN);
         
         // Process enhanced import
-        processEnhancedImport($conn, $items, $User_Id, $GroupID, $skipDuplicates, $autoGenerateOrderID);
+        processEnhancedImport($conn, $items, $User_Id, $GroupID, $skipDuplicates, $autoGenerateOrderID, $supplier);
         
     } else {
         // Original file upload system
@@ -180,8 +186,9 @@ try {
             }
 
             // Create order record
-            $orderStmt = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, TotalAmount, UserID) VALUES (?, NOW(), 'pending', ?, ?, ?)");
-            $orderStmt->bind_param("ssdi", $orderID, $expectedDeliveryDate, $totalAmount, $User_Id);
+            $contactID = contactNamed($conn, $GroupID, 'supplier', $supplier);
+            $orderStmt = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, TotalAmount, UserID, ContactID) VALUES (?, NOW(), 'pending', ?, ?, ?, ?)");
+            $orderStmt->bind_param("ssdii", $orderID, $expectedDeliveryDate, $totalAmount, $User_Id, $contactID);
             $orderStmt->execute();
             $orderStmt->close();
 
@@ -227,7 +234,7 @@ function requireValidRow($item, $rowNumber) {
 }
 
 // Function to process enhanced import
-function processEnhancedImport($conn, $items, $User_Id, $GroupID, $skipDuplicates, $autoGenerateOrderID) {
+function processEnhancedImport($conn, $items, $User_Id, $GroupID, $skipDuplicates, $autoGenerateOrderID, $supplier) {
     $response = [
         'success' => true,
         'orderID' => '',
@@ -327,8 +334,9 @@ function processEnhancedImport($conn, $items, $User_Id, $GroupID, $skipDuplicate
 
         // Create order
         if ($response['imported'] > 0) {
-            $orderStmt = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, TotalAmount, UserID) VALUES (?, NOW(), 'pending', ?, ?, ?)");
-            $orderStmt->bind_param("ssdi", $orderID, $expectedDeliveryDate, $totalAmount, $User_Id);
+            $contactID = contactNamed($conn, $GroupID, 'supplier', $supplier);
+            $orderStmt = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, TotalAmount, UserID, ContactID) VALUES (?, NOW(), 'pending', ?, ?, ?, ?)");
+            $orderStmt->bind_param("ssdii", $orderID, $expectedDeliveryDate, $totalAmount, $User_Id, $contactID);
             $orderStmt->execute();
             $orderStmt->close();
             

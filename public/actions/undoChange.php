@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/spots.php';
+include '../includes/batches.php';
 include '../includes/undo.php';
 include '../includes/inventoryReturn.php';
 
@@ -49,7 +50,10 @@ try {
             if ($same) {
                 $refuse("{$row['SKU']} has been added again since, so nothing was brought back.");
             }
-            unset($row['InventoryID']);
+            // The same number as before, so pick lists still know it
+            if ($run("SELECT 1 FROM Inventory WHERE InventoryID = ?", [$row['InventoryID']])->get_result()->num_rows) {
+                unset($row['InventoryID']);
+            }
             $columns = implode(', ', array_keys($row));
             $inventoryID = $run("INSERT INTO Inventory ($columns) VALUES (" . implode(', ', array_fill(0, count($row), '?')) . ")", array_values($row))->insert_id;
             $oldValue = 'Removed';
@@ -63,10 +67,14 @@ try {
             if ($changed) {
                 $run("UPDATE Inventory SET " . implode(' = ?, ', array_keys($changed)) . " = ? WHERE InventoryID = ?", [...array_values($changed), $inventoryID]);
             }
-            $labels = ['SalesPrice' => 'Price', 'CostPrice' => 'Cost', 'LowStockWarning' => 'LowWarn'];
+            $labels = ['SalesPrice' => 'Price', 'CostPrice' => 'Cost', 'LowStockWarning' => 'LowWarn', 'SupplierID' => 'Supplier number'];
             $describe = fn($from) => implode('; ', array_map(fn($column) => ($labels[$column] ?? $column) . ': ' . ($from[$column] ?? 'none'), array_keys($changed)));
             $oldValue = $describe($after['row']);
             $newValue = $describe($row) . ' (undone)';
+        }
+
+        if (($before['batches'] ?? []) !== ($after['batches'] ?? [])) {
+            replaceBatches($conn, $GroupID, $inventoryID, $before['batches'] ?? []);
         }
 
         // Every spot holds what it did before

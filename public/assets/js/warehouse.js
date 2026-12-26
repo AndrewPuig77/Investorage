@@ -27,7 +27,7 @@
     const mine = ++asked, u = new URL(url, location.href), focus = document.activeElement, at = focus && focus.dataset ? focus.dataset.at : null, moved = !back && focus && focus.closest('#side, #panel');
     let doc; try { const ask = new URL(u); ask.searchParams.set('have', data.building === null ? 'site' : data.building); const answer = await fetch(ask); if (!answer.ok || answer.redirected) throw 0; doc = new DOMParser().parseFromString(await answer.text(), 'text/html'); if (!doc.getElementById('mapData')) throw 0; } catch (e) { location.href = u; return; }
     if (mine !== asked) return;   // something else was picked meanwhile
-    const next = read(doc), inside = $('panel').hidden; for (const id of ['side', 'panel']) $(id).replaceWith(document.adoptNode(doc.getElementById(id)));
+    const next = read(doc), inside = $('panel').hidden; for (const id of ['side', 'panel']) $(id).replaceWith(document.adoptNode(doc.getElementById(id))); addScanButtons();
     document.title = doc.title; if (!back) history.pushState(null, '', u);
     if (next.areas) { data = next; model.load(next); } model.show(next.pick); after();
     const title = document.querySelector('#spot h3') || document.querySelector('#panel h2') || document.querySelector('#side h1'); $('said').textContent = title.textContent;

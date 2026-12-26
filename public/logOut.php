@@ -57,8 +57,16 @@ if ($isDemoAccount && $userId && $groupId) {
         $stmt->execute();
         $stmt->close();
         
-        // The warehouse map
+        // The pick lists and the warehouse map
         foreach ([
+            "DELETE t FROM PickTakes t INNER JOIN PickLists p ON p.PickID = t.PickID WHERE p.GroupID = ?",
+            "DELETE i FROM PickItems i INNER JOIN PickLists p ON p.PickID = i.PickID WHERE p.GroupID = ?",
+            "DELETE FROM PickLists WHERE GroupID = ?",
+            "DELETE l FROM CountLines l INNER JOIN StockCounts c ON c.CountID = l.CountID WHERE c.GroupID = ?",
+            "DELETE FROM StockCounts WHERE GroupID = ?",
+            "DELETE FROM Contacts WHERE GroupID = ?",
+            "DELETE FROM Batches WHERE GroupID = ?",
+            "DELETE FROM ExportBatches WHERE GroupID = ?",
             "DELETE ss FROM SpotStock ss INNER JOIN Spots s ON ss.SpotID = s.SpotID WHERE s.GroupID = ?",
             "DELETE FROM Spots WHERE GroupID = ?",
             "DELETE FROM Areas WHERE GroupID = ?",
@@ -70,9 +78,9 @@ if ($isDemoAccount && $userId && $groupId) {
             $stmt->close();
         }
 
-        // 7. Delete user from RoleAccess
-        $stmt = $conn->prepare("DELETE FROM RoleAccess WHERE UserID = ?");
-        $stmt->bind_param("i", $userId);
+        // 7. Delete the user and the sample colleagues
+        $stmt = $conn->prepare("DELETE FROM RoleAccess WHERE GroupID = ?");
+        $stmt->bind_param("i", $groupId);
         $stmt->execute();
         $stmt->close();
         

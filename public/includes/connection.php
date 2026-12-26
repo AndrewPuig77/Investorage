@@ -22,3 +22,6 @@ if (!$conn) {
 	$dbError = "Connection Error: There was an error processing your request.";
 	$specError = "mqsqli Error: ".mysqli_connect_error();
 }
+
+require_once __DIR__ . "/access.php";
+checkAccess($conn);

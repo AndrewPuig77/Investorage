@@ -1,0 +1,21 @@
+/* Collecting an order: the next stop on the left, the walk on the right; on a phone the walk is on top */
+.pick { display: grid; grid-template-columns: minmax(400px, 34%) minmax(0, 1fr); min-height: 100vh; } .no-walk .pick { grid-template-columns: minmax(0, 720px); }
+.pick-panel { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 24px 28px 48px; } .pick-panel h1 { overflow-wrap: anywhere; } .pick-panel h3 { margin-top: 10px; } .pick-panel .back-link { justify-self: start; }
+.pick-next { padding: 20px 22px 22px; border-radius: var(--r2); box-shadow: 0 0 0 2px var(--ink); } .pick-next h2 { font-size: clamp(2rem, 3.2vw, 2.75rem); overflow-wrap: anywhere; } .pick-next h2:focus { outline: 0; }
+.pick-what { margin-top: 16px; font-size: 1.1875rem; } .pick-what b, .pick-what span { display: block; overflow-wrap: anywhere; } .pick-what span { font-size: 1.0625rem; }
+.pick-batch { margin-top: 12px; font-weight: 600; }
+.pick-take { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 16px; } .take { font-size: 1.1875rem; } .take b { font-size: 2.5rem; line-height: 1; font-variant-numeric: tabular-nums; } .pick-take .btn { flex: 1 1 180px; min-height: 60px; font-size: 1.25rem; }
+.pick-check { margin-top: 14px; } .pick-check p { margin-top: 8px; font-weight: 600; overflow-wrap: anywhere; } .pick-check p:empty { display: none; } .pick-check .right { color: var(--green); } .pick-check .wrong { color: var(--red); }
+.pick-panel summary { min-height: 44px; padding: 10px 0; font-weight: 500; } .pick-fewer form { display: grid; gap: 8px; } .pick-fewer div { display: flex; gap: 8px; } .pick-fewer input { width: 110px; }
+.pick-list { border-radius: var(--r2); box-shadow: 0 0 0 1px var(--line); } .pick-list li { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); } .pick-list li:last-child { border: 0; } .pick-list li > span:not(.num) { flex: 1; min-width: 0; overflow-wrap: anywhere; } .pick-list .muted { display: block; } .pick-list li > b { font-size: 1.1875rem; font-variant-numeric: tabular-nums; }
+.num { display: grid; flex: none; place-items: center; min-width: 30px; height: 28px; padding: 0 6px; border-radius: 7px; background: var(--ink); color: #fff; font-weight: 600; }
+.pick-panel .alert ul { margin-top: 4px; } .pick-send { display: grid; gap: 14px; justify-items: start; } .pick-send .btn { white-space: normal; padding-block: 12px; } .pick-more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .pick-more .btn, .pick-more .btn-danger-soft { min-height: 44px; }
+.pick-map { position: sticky; top: 0; height: 100vh; border-left: 1px solid var(--line); background: #fff; } .pick-map[hidden] { display: none; } .pick-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .pick .map-tools { left: 20px; bottom: 20px; }
+.pick-paper { display: none; }
+@media (max-width: 991.98px) {
+  .pick { grid-template-columns: minmax(0, 1fr); min-height: 0; } .pick-panel { padding: 8px 16px 24px; } .pick-map { position: relative; order: -1; height: 36vh; min-height: 230px; border: 0; border-bottom: 1px solid var(--line); } .pick .map-tools { left: 8px; bottom: 8px; }
+  .pick-panel .back-link { display: none; } .pick-panel h1 { font-size: 1.5rem; }
+}
+@media print {
+  .pick { display: none; } .pick-paper { display: block; padding: 0; } .pick-paper h1 { font-size: 16pt; } .pick-paper table { width: 100%; margin-top: 12pt; border-collapse: collapse; } .pick-paper th, .pick-paper td { padding: 7pt 6pt; border: 1px solid #000; text-align: left; } .pick-paper td:last-child { width: 60pt; } .pick-paper tr { break-inside: avoid; }
+}

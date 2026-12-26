@@ -1,7 +1,10 @@
 <?php
-// confirmOrder.php - records what actually arrived for an order and adds it to inventory
+// confirmOrder.php - records what actually arrived for an order and adds it to inventory.
+// When the rest is still to come, what arrived becomes its own received order and the rest stays waiting.
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
+include '../includes/orderSave.php';
+include '../includes/batches.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -37,12 +40,33 @@ if (!$order) {
     backTo('orderManagement.php', 'error', 'That order was already received or is not in your warehouse.');
 }
 
-// 2. Items, with what arrived (defaults to what was ordered when not sent)
-$itemQuery = $conn->prepare("SELECT * FROM OrderItems WHERE OrderID = ?");
+// 2. Lock the order, so two people (or two taps) can't add the same delivery twice
+$conn->begin_transaction();
+$lockOrder = $conn->prepare("SELECT * FROM Orders WHERE OrderID = ? FOR UPDATE");
+$lockOrder->bind_param("s", $orderID);
+$lockOrder->execute();
+$order = $lockOrder->get_result()->fetch_assoc();
+$lockOrder->close();
+if (!$order || $order['OrderStatus'] !== 'pending') {
+    backTo('orderManagement.php', 'error', 'That order was already received.');
+}
+
+// Its items, with what arrived (defaults to what was ordered when not sent)
+$itemQuery = $conn->prepare("SELECT * FROM OrderItems WHERE OrderID = ? FOR UPDATE");
 $itemQuery->bind_param("s", $orderID);
 $itemQuery->execute();
 $items = $itemQuery->get_result()->fetch_all(MYSQLI_ASSOC);
 $itemQuery->close();
+
+$restLater = ($_POST['rest'] ?? '') === 'later';
+$seen      = $_POST['seen'] ?? null;
+if (($restLater || $seen !== null) && $seen !== orderMark($items)) {
+    backTo($receivePage, 'error', 'Someone else changed or received part of this order after you opened it. Nothing was added. Please check it again.');
+}
+$restDate = null;
+if ($restLater && ($_POST['restDate'] ?? '') !== '' && !($restDate = futureDate($_POST['restDate']))) {
+    backTo($receivePage, 'error', 'Choose a date of today or later for the rest, or leave it empty. Nothing was added.');
+}
 
 $receivedInput = (array) ($_POST['received'] ?? []);
 $priceInput    = (array) ($_POST['price'] ?? []);
@@ -67,12 +91,17 @@ foreach ($items as $item) {
     }
 
     $received = (int) $qtyText;
+    $batches  = readBatches(is_array($_POST['batch'] ?? null) ? $_POST['batch'][$id] ?? [] : [], $received, true);
+    if (is_string($batches)) {
+        backTo($receivePage, 'error', "{$item['Name']}: $batches. Nothing was added.");
+    }
     $anyReceived = $anyReceived || $received > 0;
     $orderedTotal += $ordered * (float) $item['SalesPrice'];
     $lines[] = [
         'item'      => $item,
         'ordered'   => $ordered,
         'received'  => $received,
+        'batches'   => $batches,
         'oldPrice'  => (float) $item['SalesPrice'],
         'price'     => round((float) $priceText, 2),
     ];
@@ -83,25 +112,28 @@ if (!$anyReceived) {
 }
 
 try {
-    $conn->begin_transaction();
-
-    // Lock the order, so submitting twice can't add the stock twice
-    $lockOrder = $conn->prepare("SELECT OrderStatus FROM Orders WHERE OrderID = ? FOR UPDATE");
-    $lockOrder->bind_param("s", $orderID);
-    $lockOrder->execute();
-    $lockedOrder = $lockOrder->get_result()->fetch_assoc();
-    $lockOrder->close();
-    if (!$lockedOrder || $lockedOrder['OrderStatus'] !== 'pending') {
-        $conn->rollback();
-        backTo('orderManagement.php', 'error', 'That order was already received.');
+    // The rest only waits if there is any
+    $stillToCome = array_sum(array_map(fn($line) => max(0, $line['ordered'] - $line['received']), $lines));
+    $isPart  = $restLater && $stillToCome > 0;
+    $savedAs = $isPart ? partOrderID($conn, $orderID) : $orderID;
+    if ($isPart) {
+        $partOrder = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, DateCompleted, TotalAmount, UserID, OrderType, ContactID) VALUES (?, ?, 'complete', ?, NOW(), 0, ?, 'part', ?)");
+        $partOrder->bind_param("sssii", $savedAs, $order['OrderDate'], $order['ExpectedDeliveryDate'], $order['UserID'], $order['ContactID']);
+        $partOrder->execute();
+        $partOrder->close();
+        $copyLine = $conn->prepare("
+            INSERT INTO OrderItems (OrderID, SKU, Name, Category, Description, SalesPrice, Stock, LowStockWarning, Status, User_Id, Quantity)
+            SELECT ?, SKU, Name, Category, Description, ?, ?, LowStockWarning, Status, User_Id, ? FROM OrderItems WHERE id = ?
+        ");
+        $restLine = $conn->prepare("UPDATE OrderItems SET Quantity = ?, Stock = ? WHERE id = ?");
     }
 
-    $updateLine = $conn->prepare("UPDATE OrderItems SET Quantity = ?, Stock = ?, SalesPrice = ? WHERE id = ? AND OrderID = ?");
-    $findStock  = $conn->prepare("SELECT Stock FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
-    $addStock   = $conn->prepare("UPDATE Inventory SET Stock = ?, CostPrice = ?, LowStockWarning = ?, Status = 'In-Stock' WHERE SKU = ? AND GroupID = ?");
+    $updateLine = $conn->prepare("UPDATE OrderItems SET OrderID = ?, Quantity = ?, Stock = ?, SalesPrice = ? WHERE id = ?");
+    $findStock  = $conn->prepare("SELECT InventoryID, Stock FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
+    $addStock   = $conn->prepare("UPDATE Inventory SET Stock = ?, CostPrice = ?, LowStockWarning = ?, SupplierID = COALESCE(?, SupplierID), Status = 'In-Stock' WHERE SKU = ? AND GroupID = ?");
     $newItem    = $conn->prepare("
-        INSERT INTO Inventory (SKU, Name, Category, Description, SalesPrice, CostPrice, Stock, Status, GroupID, LowStockWarning, User_Id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'In-Stock', ?, ?, ?)
+        INSERT INTO Inventory (SKU, Name, Category, Description, SalesPrice, CostPrice, Stock, Status, GroupID, LowStockWarning, User_Id, SupplierID)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'In-Stock', ?, ?, ?, ?)
     ");
     $logLine    = $conn->prepare("INSERT INTO inventory_log (SKU, ChangeType, OldValue, NewValue, CreatedAt, User_Id) VALUES (?, 'import', ?, ?, NOW(), ?)");
 
@@ -119,8 +151,19 @@ try {
         $receivedTotal += $received * $price;
 
         // 3. The order line now records what arrived and at what price
-        $updateLine->bind_param("iidis", $received, $received, $price, $item['id'], $orderID);
-        $updateLine->execute();
+        $left = $isPart ? max(0, $line['ordered'] - $received) : 0;
+        if ($left === 0) {
+            $updateLine->bind_param("siidi", $savedAs, $received, $received, $price, $item['id']);
+            $updateLine->execute();
+        } else {
+            $restLine->bind_param("iii", $left, $left, $item['id']);
+            $restLine->execute();
+            if ($received === 0) {
+                continue;   // nothing of this one yet
+            }
+            $copyLine->bind_param("sdiii", $savedAs, $price, $received, $received, $item['id']);
+            $copyLine->execute();
+        }
 
         $shortOrOver   = $received !== $line['ordered'];
         $priceChanged  = abs($price - $line['oldPrice']) > 0.004;
@@ -138,13 +181,16 @@ try {
 
             if ($existing) {
                 $newStock = (int) $existing['Stock'] + $received;
-                $addStock->bind_param("idisi", $newStock, $price, $low, $sku, $GroupID);
+                $addStock->bind_param("idiisi", $newStock, $price, $low, $order['ContactID'], $sku, $GroupID);
                 $addStock->execute();
             } else {
                 $isNew = true;
                 $newCount++;
-                $newItem->bind_param("ssssddiiii", $sku, $item['Name'], $item['Category'], $item['Description'], $price, $price, $received, $GroupID, $low, $User_Id);
+                $newItem->bind_param("ssssddiiiii", $sku, $item['Name'], $item['Category'], $item['Description'], $price, $price, $received, $GroupID, $low, $User_Id, $order['ContactID']);
                 $newItem->execute();
+            }
+            foreach ($line['batches'] as $batch) {
+                addBatch($conn, $GroupID, $existing['InventoryID'] ?? $newItem->insert_id, $batch['Code'], $batch['Expires'], $batch['Quantity']);
             }
             $addedCount++;
         }
@@ -156,18 +202,23 @@ try {
         } else {
             $newVal = ($isNew ? "New item. " : "") . "Received $received at $" . number_format($price, 2);
             if ($shortOrOver) {
-                $newVal .= $received < $line['ordered'] ? " (short " . ($line['ordered'] - $received) . ")" : " (" . ($received - $line['ordered']) . " extra)";
+                $newVal .= $received < $line['ordered'] ? ($left ? " ($left still to come)" : " (short " . ($line['ordered'] - $received) . ")") : " (" . ($received - $line['ordered']) . " extra)";
             }
         }
         $logLine->bind_param("sssi", $sku, $oldVal, $newVal, $User_Id);
         $logLine->execute();
     }
 
-    // 6. Recalculated total, and the order is complete
+    // 6. Recalculated total, and what arrived is complete
     $receivedTotal = round($receivedTotal, 2);
     $updateOrder = $conn->prepare("UPDATE Orders SET OrderStatus = 'complete', DateCompleted = NOW(), TotalAmount = ? WHERE OrderID = ?");
-    $updateOrder->bind_param("ds", $receivedTotal, $orderID);
+    $updateOrder->bind_param("ds", $receivedTotal, $savedAs);
     $updateOrder->execute();
+    if ($isPart) {
+        $restOrder = $conn->prepare("UPDATE Orders SET OrderType = 'rest', ExpectedDeliveryDate = ?, TotalAmount = (SELECT COALESCE(SUM(SalesPrice * Quantity), 0) FROM OrderItems WHERE OrderID = ?) WHERE OrderID = ?");
+        $restOrder->bind_param("sss", $restDate, $orderID, $orderID);
+        $restOrder->execute();
+    }
 
     foreach ([$updateLine, $findStock, $addStock, $newItem, $logLine, $updateOrder] as $stmt) {
         $stmt->close();
@@ -186,7 +237,9 @@ $hasMap = $spotCheck->get_result()->num_rows > 0;
 $conn->close();
 
 $message = "Received $orderID: $addedCount " . ($addedCount === 1 ? 'item' : 'items') . " added to inventory.";
-if ($differences > 0) {
+if ($isPart) {
+    $message .= ' ' . number_format($stillToCome) . ($stillToCome === 1 ? ' unit is' : ' units are') . ' still on the way.';
+} elseif ($differences > 0) {
     $message .= " Total $" . number_format($receivedTotal, 2) . " (ordered $" . number_format($orderedTotal, 2) . ").";
 }
 if ($newCount > 0) {

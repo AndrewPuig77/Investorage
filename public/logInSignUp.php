@@ -11,6 +11,11 @@ $emailError = $passwordError = $confirmPasswordError =
 $roleError = $firstNameError = $lastNameError = $groupError = "";
 $successMessage = "";
 $date = date("Y-m-d");
+// A link from the team page: join this warehouse
+if (is_string($_GET["join"] ?? null)) {
+  $role      = "Staff";
+  $groupName = $_GET["join"];
+}
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
   // 1) read & sanitize
@@ -133,9 +138,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       } else {
         // Staff must join existing
         $stmt = $conn->prepare(
-          "SELECT GroupID, GroupPassword FROM WarehouseGroups WHERE GroupName = ?"
+          "SELECT GroupID, GroupPassword, JoinRole FROM WarehouseGroups WHERE GroupName IN (?, ?)"
         );
-        $stmt->bind_param("s", $groupName);
+        $escaped = htmlspecialchars($groupName);   // how names used to be saved
+        $stmt->bind_param("ss", $groupName, $escaped);
         $stmt->execute();
         $res = $stmt->get_result();
         if ($row = $res->fetch_assoc()) {
@@ -144,6 +150,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $groupPassword = "";
           } else {
             $GroupID = $row['GroupID'];
+            $role    = isset(ROLES[$row['JoinRole']]) ? $row['JoinRole'] : 'Staff';
           }
         } else {
           $groupError = "There's no warehouse with that name.";
@@ -180,6 +187,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
           // Auto-login the user by setting session variables
           // New session ID on sign-in, so an ID planted before login is useless
           session_regenerate_id(true);
+          unset($_SESSION["mark"], $_SESSION["isDemoAccount"]);
           $_SESSION["email"]    = $email;
           $_SESSION["userName"] = $userName;
           $_SESSION["userID"]   = $newUserId;
@@ -208,7 +216,7 @@ function fieldError($error, $name) {
 }
 
 function cleanInput($data) {
-  return htmlspecialchars(stripslashes(trim($data)));
+  return is_string($data) ? trim($data) : '';
 }
 ?>
 <?php echo $license; ?>
@@ -229,15 +237,15 @@ function cleanInput($data) {
         <fieldset>
           <legend>Your warehouse</legend>
           <div class="auth-pair">
-            <label class="choice"><input type="radio" name="Role" value="Admin" <?php echo $role !== 'Staff' ? 'checked' : ''; ?>><span><strong>Start a new one</strong><small>You'll be its admin</small></span></label>
-            <label class="choice"><input type="radio" name="Role" value="Staff" <?php echo $role === 'Staff' ? 'checked' : ''; ?>><span><strong>Join my team's</strong><small>Your admin gives you its name and password</small></span></label>
+            <label class="choice"><input type="radio" name="Role" value="Admin" <?php echo $role === '' || $role === 'Admin' ? 'checked' : ''; ?>><span><strong>Start a new one</strong><small>You'll be its admin</small></span></label>
+            <label class="choice"><input type="radio" name="Role" value="Staff" <?php echo $role !== '' && $role !== 'Admin' ? 'checked' : ''; ?>><span><strong>Join my team's</strong><small>Your admin gives you its name and password</small></span></label>
           </div>
           <?php echo fieldError($roleError, 'Role'); ?>
         </fieldset>
         <div class="auth-pair">
           <div>
             <label class="form-label" for="GroupName">Warehouse name</label>
-            <input class="form-control" type="text" id="GroupName" name="GroupName" autocomplete="off" value="<?php echo $groupName; ?>"<?php echo fieldState($groupError, 'GroupName'); ?>>
+            <input class="form-control" type="text" id="GroupName" name="GroupName" autocomplete="off" value="<?php echo htmlspecialchars($groupName); ?>"<?php echo fieldState($groupError, 'GroupName'); ?>>
             <?php echo fieldError($groupError, 'GroupName'); ?>
           </div>
           <div>
@@ -249,18 +257,18 @@ function cleanInput($data) {
         <div class="auth-pair">
           <div>
             <label class="form-label" for="FirstName">First name</label>
-            <input class="form-control" type="text" id="FirstName" name="FirstName" autocomplete="given-name" value="<?php echo $firstName; ?>"<?php echo fieldState($firstNameError, 'FirstName'); ?>>
+            <input class="form-control" type="text" id="FirstName" name="FirstName" autocomplete="given-name" value="<?php echo htmlspecialchars($firstName); ?>"<?php echo fieldState($firstNameError, 'FirstName'); ?>>
             <?php echo fieldError($firstNameError, 'FirstName'); ?>
           </div>
           <div>
             <label class="form-label" for="LastName">Last name</label>
-            <input class="form-control" type="text" id="LastName" name="LastName" autocomplete="family-name" value="<?php echo $lastName; ?>"<?php echo fieldState($lastNameError, 'LastName'); ?>>
+            <input class="form-control" type="text" id="LastName" name="LastName" autocomplete="family-name" value="<?php echo htmlspecialchars($lastName); ?>"<?php echo fieldState($lastNameError, 'LastName'); ?>>
             <?php echo fieldError($lastNameError, 'LastName'); ?>
           </div>
         </div>
         <div>
             <label class="form-label" for="email">Email</label>
-            <input class="form-control" type="email" id="email" name="email" autocomplete="email" value="<?php echo $email; ?>"<?php echo fieldState($emailError, 'email'); ?>>
+            <input class="form-control" type="email" id="email" name="email" autocomplete="email" value="<?php echo htmlspecialchars($email); ?>"<?php echo fieldState($emailError, 'email'); ?>>
             <?php echo fieldError($emailError, 'email'); ?>
           </div>
         <div class="auth-pair">

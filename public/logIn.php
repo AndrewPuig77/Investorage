@@ -14,6 +14,8 @@ $email = "";
 $password = "";
 $emailError = "";
 $passwordError = "";
+$notice = $_SESSION["signedOut"] ?? "";   // why access.php signed them out
+unset($_SESSION["signedOut"]);
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     if (empty($_POST["email"])) {
@@ -34,9 +36,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $results = $stmt->get_result();
         $detail = ($results && $results->num_rows == 1) ? $results->fetch_assoc() : null;
         // Passwords are stored as password_hash() hashes
-        if ($detail && password_verify($password, $detail["password"])) {
+        if ($detail && $detail["Role"] === "Removed" && password_verify($password, $detail["password"])) {
+            $passwordError = "You are no longer on this team. Ask an admin if that is a mistake.";
+        } elseif ($detail && password_verify($password, $detail["password"])) {
             // New session ID on sign-in, so an ID planted before login is useless
             session_regenerate_id(true);
+            unset($_SESSION["mark"], $_SESSION["isDemoAccount"]);
             $_SESSION["email"]    = $detail["email"];
             $_SESSION["userName"] = $detail["userName"];
             $_SESSION["userID"]   = $detail["UserID"];
@@ -64,6 +69,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <main class="auth-box">
       <h1>Log in</h1>
       <?php if ($emailError || $passwordError): ?><div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($emailError ?: $passwordError); ?></div><?php endif; ?>
+      <?php if ($notice !== '' && !$emailError && !$passwordError): ?><div class="alert" role="status"><?php echo htmlspecialchars($notice); ?></div><?php endif; ?>
       <form action="logIn.php" method="post">
         <?php echo csrfField(); ?>
         <div>
@@ -77,6 +83,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         <button type="submit" class="btn btn-primary btn-lg">Log in</button>
       </form>
       <a href="actions/createDemoAccount.php" class="btn btn-secondary">Try the demo, no sign-up</a>
+      <p><a href="forgot.php">Forgot your password?</a></p>
       <p>New here? <a href="logInSignUp.php">Create an account</a></p>
     </main>
   </div>

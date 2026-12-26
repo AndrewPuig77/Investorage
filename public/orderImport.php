@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
+include 'includes/contacts.php';
 
 if (!isset($_SESSION["userID"])) {
     header("Location: logIn.php");
@@ -12,7 +13,7 @@ if (!isset($_SESSION["userID"])) {
 <html lang="en">
 <head>
   <?php echo $head; ?>
-  <title>Add an order | Investorage</title>
+  <title>Upload an order | Investorage</title>
   <style>
     .steps {
       display: grid;
@@ -183,8 +184,8 @@ if (!isset($_SESSION["userID"])) {
   <main class="page">
     <header class="page-header">
       <div class="titles">
-        <a class="back-link" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
-        <h1>Add an order</h1>
+        <a class="back-link" href="newOrder.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Add an order</a>
+        <h1>Upload an order</h1>
       </div>
     </header>
 
@@ -228,6 +229,11 @@ if (!isset($_SESSION["userID"])) {
         </table>
       </div>
       <div class="import-options">
+        <div style="flex: 1 1 100%; max-width: 420px">
+          <label class="form-label" for="supplier">Who is it from?</label>
+          <input class="form-control" type="text" id="supplier" maxlength="190" autocomplete="off" list="suppliers">
+          <?php echo contactOptions($conn, (int) $_SESSION["GroupID"], 'supplier', 'suppliers'); ?>
+        </div>
         <div class="form-check">
           <input class="form-check-input" type="checkbox" id="skipDuplicates" checked>
           <label class="form-check-label" for="skipDuplicates">Skip SKUs that appear twice in the file</label>
@@ -446,6 +452,7 @@ if (!isset($_SESSION["userID"])) {
     formData.append('items', JSON.stringify(validItems));
     formData.append('skipDuplicates', document.getElementById('skipDuplicates').checked);
     formData.append('autoGenerateOrderID', document.getElementById('autoGenerateOrderID').checked);
+    formData.append('supplier', document.getElementById('supplier').value);
     formData.append('invalidCount', invalidItems.length);
     formData.append('csrf_token', <?php echo json_encode(csrfToken()); ?>);
 

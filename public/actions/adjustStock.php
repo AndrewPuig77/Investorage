@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/spots.php';
+include '../includes/batches.php';
 include '../includes/undo.php';
 include '../includes/inventoryReturn.php';
 
@@ -24,7 +25,8 @@ $direction = $_POST['direction'] ?? '';
 $amount    = $_POST['amount'] ?? '';
 $reason    = $_POST['reason'] ?? '';
 $spotID    = $_POST['spot'] ?? '';  // empty: not from a particular spot
-$reasons   = ['Used or sold', 'Damaged or lost', 'Returned', 'Count correction'];
+$batchID   = $_POST['batch'] ?? ''; // empty: whichever should be used first
+$reasons   = ['Used or sold', 'Damaged or lost', 'Expired', 'Returned', 'Count correction'];
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_string($sku) || $sku === '') {
     backToList($returnQuery, 'error', 'Choose an item to adjust.');
@@ -40,6 +42,9 @@ if (!in_array($reason, $reasons, true)) {
 }
 if (!is_string($spotID) || ($spotID !== '' && !ctype_digit($spotID))) {
     backToList($returnQuery, 'error', 'Pick a spot from the list.');
+}
+if (!is_string($batchID) || ($batchID !== '' && !ctype_digit($batchID))) {
+    backToList($returnQuery, 'error', 'Pick a batch from the list.');
 }
 $amount = (int) $amount;
 
@@ -84,6 +89,18 @@ try {
         }
         changeSpot($conn, $spot['SpotID'], $item['InventoryID'], $direction === 'out' ? -$amount : $amount);
         $spotNote = ", {$spot['Code']}";
+    }
+
+    if ($batchID !== '') {
+        $batch = array_column(itemBatches($conn, $item['InventoryID']), null, 'BatchID')[(int) $batchID] ?? null;
+        if (!$batch || ($direction === 'out' && $amount > (int) $batch['Quantity'])) {
+            $conn->rollback();
+            backToList($returnQuery, 'error', $batch ? "Only {$batch['Quantity']} of {$item['Name']} in " . lcfirst(batchName($batch)) . ", so $amount can't be taken out." : 'That batch is no longer there. Please try again.');
+        }
+        setBatch($conn, $batch['BatchID'], $batch['Quantity'] + ($direction === 'out' ? -$amount : $amount));
+        $spotNote .= ', ' . lcfirst(batchName($batch));
+    } else {
+        takeBatches($conn, $item['InventoryID'], $oldStock, $newStock, $reason === 'Expired');
     }
 
     $update = $conn->prepare("UPDATE Inventory SET Stock = ? WHERE SKU = ? AND GroupID = ?");

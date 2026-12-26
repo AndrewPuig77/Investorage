@@ -5,6 +5,8 @@ require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
 include 'includes/spots.php';
+include 'includes/codes.php';
+include 'includes/scene.php';
 
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
     header("Location: logIn.php");
@@ -13,7 +15,6 @@ if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
 const BAYS_AT_ONCE = 16;   // a longer rack is shown in parts
 
 $GroupID    = (int) $_SESSION["GroupID"];
-$isAdmin    = strtolower($_SESSION['Role'] ?? '') === 'admin';
 $text       = fn($key) => is_string($_GET[$key] ?? null) ? trim($_GET[$key]) : '';
 $q          = $text('q');
 $itemSku    = $text('item');
@@ -54,7 +55,7 @@ if ($itemSku !== '') {
 } elseif ($q !== '') {
     $spotHits = findSpots($conn, $GroupID, $q);
     if (!$spotHits) {
-        $matches = $fetch("$findItem SKU = ?", "is", $GroupID, $q);
+        $matches = $fetch("$findItem InventoryID IN (" . idsByCode($conn, $GroupID, $q) . ")", "i", $GroupID);
     }
     if (!$spotHits && !$matches) {
         $like     = '%' . addcslashes($q, '%_\\') . '%';
@@ -159,20 +160,7 @@ $scene = [
                    'lit' => array_map(fn($s) => [(int) $s['AreaID'], (int) $s['Bay'], (int) $s['Shelf']], $lit)],
 ];
 if ($buildings && $have !== ($building ? (string) $buildingID : 'site')) {
-    $scene['shelf']     = SHELF_HEIGHT;
-    $scene['buildings'] = array_map(fn($b) => ['id' => (int) $b['BuildingID'], 'name' => $b['Name'], 'code' => $b['ShortCode'], 'w' => (int) $b['Width'], 'd' => (int) $b['Depth'], 'x' => (int) $b['SiteX'], 'y' => (int) $b['SiteY'], 'lit' => $litBuildings[$b['BuildingID']] ?? 0], array_values($buildings));
-    $scene['areas']     = [];
-    foreach ($areas as $a) {
-        if ($building && (int) $a['BuildingID'] !== $buildingID) continue;
-        $scene['areas'][] = ['id' => (int) $a['AreaID'], 'b' => (int) $a['BuildingID'], 'name' => $a['Name'], 'code' => $a['ShortCode'], 'kind' => $a['Kind'], 'x' => (int) $a['PosX'], 'y' => (int) $a['PosY'],
-            'w' => (int) $a['Width'], 'd' => (int) $a['Depth'], 'bays' => (int) $a['Bays'], 'shelves' => (int) $a['Shelves'], 'facing' => $a['Facing'], 'sh' => $a['ShelfHeight'] === null ? null : (int) $a['ShelfHeight']];
-    }
-    $scene['loads'] = !$building ? [] : array_map(fn($r) => array_map('intval', array_values($r)), $fetch("
-        SELECT s.AreaID, s.Bay, s.Shelf, SUM(ss.Quantity), MAX(i.Stock <= i.LowStockWarning) FROM Spots s
-        INNER JOIN SpotStock ss ON ss.SpotID = s.SpotID
-        INNER JOIN Inventory i ON i.InventoryID = ss.InventoryID
-        WHERE s.BuildingID = ? GROUP BY s.SpotID, s.AreaID, s.Bay, s.Shelf
-    ", "i", $buildingID));
+    $scene += mapScene($conn, $buildings, $areas, $buildingID, $litBuildings);
 }
 $conn->close();
 
@@ -202,7 +190,7 @@ $placeName = function ($s) use ($areas, $buildings, $many, $zoneOf) {
     if ($many) $parts[] = $buildings[$a['BuildingID']]['Name'];
     return implode(', ', $parts);
 };
-$moveButton = fn($label, $sku, $name, $from, $fromName, $max) => '<button type="button" class="btn-row move-btn" data-sku="' . $e($sku) . '" data-name="' . $e($name) . '" data-from="' . $e($from) . '" data-from-name="' . $e($fromName) . '" data-max="' . (int) $max . '" aria-label="' . $e("$label $name") . '">' . $e($label) . '</button>';
+$moveButton = fn($label, $sku, $name, $from, $fromName, $max) => '<button type="button" class="btn-row move-btn" data-needs="stock" data-sku="' . $e($sku) . '" data-name="' . $e($name) . '" data-from="' . $e($from) . '" data-from-name="' . $e($fromName) . '" data-max="' . (int) $max . '" aria-label="' . $e("$label $name") . '">' . $e($label) . '</button>';
 
 // "12 racks, 40% full"
 $summary = function ($list) use ($used, $n) {
@@ -226,11 +214,11 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
     <?php if (!$areas && !$building || !$buildings): ?>
     <main class="page">
         <h1>Draw your warehouse once, then find anything in it</h1>
-        <?php if ($isAdmin): ?>
+        <?php if (can('map')): ?>
             <p class="map-intro">Draw your building, add your racks at their real size, and say how many bays and shelves each one has. Every spot gets a name. You can have as many buildings as you need.</p>
             <p><a class="btn btn-primary btn-lg" href="editMap.php">Draw the map</a></p>
         <?php else: ?>
-            <p class="map-intro">Your admin hasn't drawn the map yet. Once they have, you can search for an item here and see which shelf it's on.</p>
+            <p class="map-intro">Nobody has drawn the map yet. Once they have, you can search for an item here and see which shelf it's on.</p>
         <?php endif; ?>
     </main>
     <?php else: ?>
@@ -238,7 +226,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
         <div class="map-side" id="side">
             <div class="map-title">
                 <h1><?php echo $e($building ? $building['Name'] : 'Your site'); ?></h1>
-                <?php if ($isAdmin): ?><a class="edit-link" href="editMap.php<?php echo $building ? '?building=' . $buildingID : ''; ?>">Change the map</a><?php endif; ?>
+                <?php if (can('map')): ?><a class="edit-link" href="editMap.php<?php echo $building ? '?building=' . $buildingID : ''; ?>">Change the map</a><?php endif; ?>
             </div>
             <p class="muted"><?php echo $building ? $summary($here) : count($buildings) . ' buildings, ' . $summary($areas); ?></p>
             <?php if ($building && $many): ?><a class="up" href="<?php echo $url(['building' => 0]); ?>" data-go>All buildings</a><?php endif; ?>
@@ -246,7 +234,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
             <form class="map-search" role="search" method="get" action="warehouseMap.php">
                 <label for="q">Find an item or a spot</label>
                 <div>
-                    <input class="form-control" type="search" id="q" name="q" value="<?php echo $e($q !== '' ? $q : ($matches[0]['Name'] ?? '')); ?>" placeholder="Name, SKU or spot" autocomplete="off">
+                    <input class="form-control" type="search" id="q" name="q" value="<?php echo $e($q !== '' ? $q : ($matches[0]['Name'] ?? '')); ?>" placeholder="Name, SKU or spot" autocomplete="off" data-scan="an item or a shelf label">
                     <button type="submit" class="btn">Find</button>
                 </div>
             </form>
@@ -372,6 +360,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                         <?php for ($bay = $bayFrom; $bay <= $bayTo; $bay++): ?><div class="bay-no"><?php echo $bay; ?></div><?php endfor; ?>
                     </div>
                 </div>
+                <p><a href="labels.php?area=<?php echo $areaID; ?>">Print shelf labels</a></p>
                 <?php if (!$spot): ?><p class="muted">Shelves go up, bays go across. Choose a spot to see what's in it.</p><?php endif; ?>
             <?php endif; ?>
 
@@ -389,7 +378,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                 </ul>
                 <?php else: ?><p>Nothing here yet.</p><?php endif; ?>
 
-                <?php if ($waiting): ?>
+                <?php if ($waiting && can('stock')): ?>
                 <details>
                 <summary>Put something here</summary>
                 <form action="actions/moveStock.php" method="post" class="put-here">
@@ -405,7 +394,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                 </details>
                 <?php endif; ?>
 
-                <?php if ($isAdmin): ?>
+                <?php if (can('map')): ?>
                 <details>
                     <summary>Rename this spot</summary>
                     <form action="actions/renameSpot.php" method="post" class="rename">
@@ -432,7 +421,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
             <h2 id="moveTitle"></h2>
             <p class="muted" id="moveNote"></p>
             <label>Which spot? Type it or scan its label
-                <input class="form-control" type="text" name="toName" id="moveTo" list="spotList" autocomplete="off" autocapitalize="characters" maxlength="60" required></label>
+                <input class="form-control" type="text" name="toName" id="moveTo" list="spotList" autocomplete="off" autocapitalize="characters" maxlength="60" required data-scan="the shelf label" data-scan-fill></label>
             <datalist id="spotList"></datalist>
             <p class="muted" id="moveHint" role="status"></p>
             <label>How many <input class="form-control" type="number" inputmode="numeric" name="amount" id="moveAmount" min="1" step="1" required></label>

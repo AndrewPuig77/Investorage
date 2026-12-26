@@ -5,7 +5,7 @@
 // page instructions such as ['add' => '1'] or ['edit' => $sku].
 function inventoryListUrl($returnQuery, $flashKey = null, $flashText = null, array $extra = []) {
     parse_str((string) $returnQuery, $query);
-    $allowed = ['search', 'category', 'status', 'stock', 'sort', 'order', 'page'];
+    $allowed = ['search', 'category', 'status', 'stock', 'supplier', 'sort', 'order', 'page'];
     $query = array_filter(array_intersect_key($query, array_flip($allowed)), 'is_string');
     $query = array_merge($query, $extra);
     if ($flashKey !== null) {

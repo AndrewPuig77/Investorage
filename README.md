@@ -19,7 +19,8 @@ A comprehensive web-based inventory management platform designed for small-to-me
 ##  Key Features
 
 ###  **Advanced Authentication & Security**
-- **Role-Based Access Control (RBAC)** - Admin and Staff roles with granular permissions
+- **Role-Based Access Control (RBAC)** - Admin, Manager, Staff, Floor and Viewer
+- **Recovery codes and backups** - Reset a forgotten password without email, and download or restore the whole warehouse
 - **Warehouse Group Management** - Multi-tenant architecture for team collaboration
 - **Session Security** - Automatic timeouts and CSRF protection
 - **Demo Account System** - Try the platform with pre-loaded sample data
@@ -42,6 +43,11 @@ A comprehensive web-based inventory management platform designed for small-to-me
 - **Order Confirmation System** - Pending → Confirmed workflow with inventory sync
 - **Export Management** - Track shipments to different locations
 - **Duplicate Detection** - Prevent accidental duplicate entries
+- **Pick lists and stock counts** - A walking route on the 3D map, and counting spot by spot while work goes on
+- **Barcodes** - Scan with a phone or handheld scanner, and print labels
+- **Batches and expiry dates** - What expires first goes out first, and recalls can be traced
+- **Suppliers and customers** - Kept with their orders
+- **Shopify and QuickBooks files** - Orders in as pick lists, stock, invoices and bills out
 
 ###  **Comprehensive Reporting**
 - **Interactive Analytics Dashboard** - Real-time metrics and trends

@@ -6,7 +6,9 @@
 // returns null when the browser has no 3D. load(data) takes centimetres:
 //   { building: id or null, buildings: [{ id, name, code, w, d, x, y, lit }], shelf: usual shelf height,
 //     areas: [{ id, b: buildingID, name, code, kind, x, y, w, d, bays, shelves, facing, sh }], loads: [[areaID, bay, shelf, units, low]] }
-// show({ area, spot: [bay, shelf] or null, lit: [[areaID, bay, shelf]] }) says what is picked and what is lit up.
+// show({ area, spot: [bay, shelf] or null, lit: [[areaID, bay, shelf]], route }) says what is picked and what is lit up.
+// route is a walk through the building: { me: [x, y], next: [[x, y]...], rest: [[[x, y]...]...], stops: [[x, y, name]...],
+//   walked: the way just walked, or nothing, goal: [areaID, bay, shelf] }
 function createMap(canvas, labels, on) {
   const T = THREE, slow = matchMedia('(prefers-reduced-motion: reduce)').matches; let r;
   try { r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { return null; }
@@ -25,6 +27,7 @@ function createMap(canvas, labels, on) {
   const mats = {
     post: M('#4A5159', cuttable), beam: M('#F1F2F3', cuttable), deck: M('#D9DDE0', cuttable), block: M('#D2A874'), floor: M('#E9EBED'), wall: M('#F4F5F6', { clippingPlanes: [cut] }), paint: M('#F4F5F6'), line: M('#FF7A2F'),
     box: [card('#E2A65A', '#F6DDB4'), card('#D8934A', '#F0CF9F'), card('#EDBC78', '#FBE8C8')], low: card('#E8503A', '#FBC8B8'), lit: card('#FF7A2F', '#FFFFFF'),
+    later: M('#8D959C'), through: new T.MeshBasicMaterial({ color: '#FF7A2F', transparent: true, opacity: .3, depthTest: false, depthWrite: false }),
     glow: new T.MeshBasicMaterial({ color: '#FF7A2F', transparent: true, opacity: .4, depthWrite: false }),
     zones: ['#DCE7F3', '#E3EFE0', '#F6E9D2', '#EADFF0', '#D9ECEC'].map(c => M(c)),
   };
@@ -35,6 +38,21 @@ function createMap(canvas, labels, on) {
   let open = null, spot = null, lit = [], top = false, W = 1, H = 1;
   let view = { x: 0, y: 0, z: 0, hh: 10, az: Math.PI / 4, el: .62 }, goal = Object.assign({}, view), dirty = true, fresh = true, reach = 10, cutGoal = 1e6;
   scene.add(world, extra);
+
+  // A walk: a line on the floor to the next stop, a thinner one for the rest, and someone walking it
+  let route = null, stride = null;
+  const walker = new T.Group(); {
+    const vest = new T.Mesh(new T.CylinderGeometry(.2, .26, .72, 20), M('#FF7A2F')), legs = new T.Mesh(new T.CylinderGeometry(.19, .17, .8, 20), M('#17191C')), head = new T.Mesh(new T.SphereGeometry(.17, 20, 14), M('#D9A97F')), hat = new T.Mesh(new T.SphereGeometry(.19, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), M('#F4F5F6'));
+    legs.position.y = .4; vest.position.y = 1.14; head.position.y = 1.66; hat.position.y = 1.69; walker.add(legs, vest, head, hat); walker.children.forEach(m => { m.castShadow = true; }); walker.visible = false; scene.add(walker);
+  }
+  const inMetres = list => list.map(p => [p[0] / 100, p[1] / 100]), pixel = hh => 2 * hh / H;
+  function strips(list, wide, y) { const out = []; for (let i = 1; i < list.length; i++) { const [a, b] = [list[i - 1], list[i]], w = Math.abs(a[0] - b[0]), d = Math.abs(a[1] - b[1]); if (w + d < .01) continue; const straight = w < .01 || d < .01; out.push([(a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, straight ? w + wide : Math.hypot(w, d), .03, straight ? d + wide : wide, straight ? 0 : -Math.atan2(b[1] - a[1], b[0] - a[0])]); } return out; }
+  function drawRoute() {
+    const thin = Math.max(.1, 3 * pixel(goal.hh)), wide = Math.max(.2, 7 * pixel(goal.hh)); walker.scale.setScalar(Math.max(1, 46 * pixel(goal.hh) / 1.88));
+    for (const leg of route.rest) many4(mats.later, strips(inMetres(leg), thin, .04), extra, false);
+    const now = strips(inMetres(route.next), wide, .06); many4(mats.line, now, extra, false); many4(mats.through, now, extra, false);
+    if (!stride) walker.position.set(route.me[0] / 100, 0, route.me[1] / 100);
+  }
 
   // Lists of boxes, drawn in one go
   function many4(material, list, parent = world, shadow = true) {
@@ -69,7 +87,7 @@ function createMap(canvas, labels, on) {
   }
 
   function load(next) {
-    data = next; clear(world); clear(extra); racks = new Map(); things = []; loads = new Map(); open = spot = null; lit = []; cut.constant = behind.constant = cutGoal = 1e6;
+    data = next; clear(world); clear(extra); racks = new Map(); things = []; loads = new Map(); open = spot = null; lit = []; route = stride = null; walker.visible = false; cut.constant = behind.constant = cutGoal = 1e6;
     let x0 = 0, z0 = 0, x1, z1, y1 = 3;
     if (data.building === null) {
       const slabs = [], walls = [], blocks = [], B = data.buildings;
@@ -129,18 +147,26 @@ function createMap(canvas, labels, on) {
     const to = fit(near(R), az, top ? 1.5607 : .42, 1.3); to.hh = Math.max(to.hh, 2.6); Object.assign(goal, to);
   }
 
+  // The next stretch of a walk and the shelf at its end, seen from the shelf's front
+  function toRoute() {
+    const R = racks.get(route.goal && route.goal[0]), all = inMetres([route.me, ...route.next]), box = [1e9, 0, 1e9, -1e9, 1.9, -1e9]; if (R) { const n = near(R); all.push(at(R, -R.len / 2 + (route.goal[1] - .5) * R.len / R.a.bays, 0, 0).filter((_, i) => i !== 1)); box[4] = Math.max(1.9, Math.min(n[4], route.goal[2] * R.sh + .5)); }
+    for (const [x, z] of all) { box[0] = Math.min(box[0], x - 1); box[2] = Math.min(box[2], z - 1); box[3] = Math.max(box[3], x + 1); box[5] = Math.max(box[5], z + 1); }
+    let az = top ? 0 : R && R.a.kind === 'rack' ? R.turn + .5 : Math.PI / 4; az = goal.az + Math.atan2(Math.sin(az - goal.az), Math.cos(az - goal.az)); const to = fit(box, az, top ? 1.5607 : .82, 1.45); to.hh = Math.max(to.hh, 4.5); Object.assign(goal, to);
+  }
+
   function show(state) {
+    route = state.route || null; stride = null; walker.visible = !!route; if (route) { toRoute(); const path = route.walked && !slow ? inMetres(route.walked) : []; let far = 0; for (let i = 1; i < path.length; i++) far += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); if (far > .5) stride = { path, far, gone: 0, speed: far / Math.min(2, .6 + far / 14) }; }
     const before = open; open = state.area && racks.has(state.area) ? state.area : null; spot = open && state.spot || null; lit = state.lit || [];
     clear(extra); const list = [], glow = [], R = open && racks.get(open);
     const light1 = (id, bay, shelf, picked) => { const K = racks.get(id); if (!K || K.a.kind === 'zone') return; const units = loads.get(id + '/' + bay + '/' + shelf) || 0;
       if (units) for (const b of boxesFor(K, bay, shelf, units, many)) { b[3] *= 1.03; b[4] *= 1.03; b[5] *= 1.03; if (picked && K.a.kind === 'rack') { b[0] += Math.sin(K.turn) * K.deep * .3; b[2] += Math.cos(K.turn) * K.deep * .3; } list.push(b); }
       if (picked || !units) glow.push(K.a.kind === 'open' ? [K.x, .05, K.z, K.w, .05, K.d] : part(K, -K.len / 2 + (bay - .5) * K.len / K.a.bays, (shelf - .5) * K.sh + .06, 0, K.len / K.a.bays - .1, K.sh - .12, K.deep)); };
     const key = spot && open + '/' + spot[0] + '/' + spot[1];
-    lit.forEach(([id, bay, shelf]) => { if (id + '/' + bay + '/' + shelf !== key) light1(id, bay, shelf, false); }); if (spot) light1(open, spot[0], spot[1], true);
+    lit.forEach(([id, bay, shelf, picked]) => { if (id + '/' + bay + '/' + shelf !== key) light1(id, bay, shelf, picked); }); if (spot) light1(open, spot[0], spot[1], true);
     // An orange frame on the floor round the open one
     if (R) { const t = .14, o = .25, w = R.w + 2 * o, d = R.d + 2 * o; many4(mats.line, [[R.x, .03, R.z - d / 2, w, .05, t], [R.x, .03, R.z + d / 2, w, .05, t], [R.x - w / 2, .03, R.z, t, .05, d], [R.x + w / 2, .03, R.z, t, .05, d]], extra, false); }
     many4(mats.lit, list, extra, false); many4(mats.glow, glow, extra, false);
-    if (R && open !== before) toRack(R); else if (!R && before) home();
+    if (route) drawRoute(); else if (R && open !== before) toRack(R); else if (!R && before) home();
     behind.constant = 1e6; const full = [...racks.values()].filter(K => K.a.kind === 'rack').length > 12;
     if (R && R.a.kind === 'rack' && !top) { if (full) { behind.normal.set(Math.sin(R.turn), 0, Math.cos(R.turn)); behind.constant = R.deep * .6 - R.x * Math.sin(R.turn) - R.z * Math.cos(R.turn); } cut.normal.set(-Math.sin(R.turn), 0, -Math.cos(R.turn)); cutGoal = R.x * Math.sin(R.turn) + R.z * Math.cos(R.turn) + R.deep * .85; if (before !== open || cut.constant > 1e5) cut.constant = slow ? cutGoal : cutGoal + Math.min(20, reach * .3); } else { cutGoal = 1e6; cut.constant = 1e6; }
     fresh = true; r.shadowMap.needsUpdate = true; wake();
@@ -197,15 +223,16 @@ function createMap(canvas, labels, on) {
       ink.fillStyle = kind === 'zone' ? '#454B52' : kind === 'lit' ? '#17191C' : '#fff'; ink.fillText(text, px, py + 1);
     };
     if (data.building === null) { [...things].sort((a, b) => (b.building.lit || 0) - (a.building.lit || 0)).forEach(o => put(o.building.name, o.x, o.tall + view.hh * .06, o.z, o.building.lit ? 'lit' : 'name')); return; }
+    if (route) route.stops.forEach(([x, z, text], i) => put(text, x / 100, .2 + view.hh * .05, z / 100, i ? 'name' : 'lit'));
     const all = [...racks.values()], word = R => R.a.kind === 'rack' ? R.a.code : R.a.name;
     if (spot && open) { const R = racks.get(open), rack = R.a.kind === 'rack', p = rack ? at(R, -R.len / 2 + (spot[0] - .5) * R.len / R.a.bays, spot[1] * R.sh + .1, R.deep * .7) : [R.x, 1.2, R.z]; put(rack ? R.a.code + '-' + spot[0] + '-' + spot[1] : R.a.name, p[0], p[1] + view.hh * .05, p[2], 'name'); }
     if (open && !top && racks.get(open).a.kind === 'rack') return;
-    for (const R of all.filter(R => litIds.has(R.a.id))) put(word(R), R.x, R.tall + view.hh * .05, R.z, 'lit');
-    for (const R of all) if (R.a.kind !== 'zone' && !litIds.has(R.a.id)) put(word(R), R.x, R.tall + (top ? 0 : view.hh * .05), R.z, 'plain');
+    if (!route) for (const R of all.filter(R => litIds.has(R.a.id))) put(word(R), R.x, R.tall + view.hh * .05, R.z, 'lit');
+    for (const R of all) if (R.a.kind !== 'zone' && (route || !litIds.has(R.a.id))) put(word(R), R.x, R.tall + (top ? 0 : view.hh * .05), R.z, 'plain');
     for (const R of all) if (R.a.kind === 'zone') { ink.textAlign = 'center'; put(R.a.name, R.x, .05, R.z + R.d / 2 - Math.min(R.d / 2, view.hh * .06), 'zone'); }
   }
 
-  function resize() { W = canvas.clientWidth || 1; H = canvas.clientHeight || 1; r.setSize(W, H, false); const k = Math.min(devicePixelRatio, 2); labels.width = W * k; labels.height = H * k; if (data) { if (open) toRack(racks.get(open)); else home(); Object.assign(view, goal); } wake(); }
+  function resize() { W = canvas.clientWidth || 1; H = canvas.clientHeight || 1; r.setSize(W, H, false); const k = Math.min(devicePixelRatio, 2); labels.width = W * k; labels.height = H * k; if (data) { if (route) { toRoute(); } else if (open) toRack(racks.get(open)); else home(); Object.assign(view, goal); } wake(); }
   new ResizeObserver(resize).observe(canvas); let running = false;
   function wake() { dirty = true; if (!running) { running = true; requestAnimationFrame(frame); } }
   let last = 0;
@@ -213,6 +240,12 @@ function createMap(canvas, labels, on) {
     if (!data) { running = false; return; } const dt = Math.min(.1, (now - last) / 1000 || .016); last = now; const step = slow ? 1 : 1 - Math.exp(-dt * 6.5); let moving = false;
     for (const k in goal) { const gap = goal[k] - view[k], small = k === 'az' || k === 'el' ? .0008 : view.hh * .0006; if (Math.abs(gap) > small) { view[k] += gap * step; moving = true; } else view[k] = goal[k]; }
     if (cut.constant !== cutGoal && cutGoal < 1e5) { cut.constant = Math.abs(cut.constant - cutGoal) < .02 ? cutGoal : cut.constant + (cutGoal - cut.constant) * step; r.shadowMap.needsUpdate = cut.constant === cutGoal || !many; moving = true; }
+    if (stride) {   // walking to where the next stretch starts
+      stride.gone += stride.speed * dt; let left = Math.min(stride.gone, stride.far), i = 1; const P = stride.path;
+      while (i < P.length - 1 && left > Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])) { left -= Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); i++; }
+      const k = left / (Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) || 1); walker.position.set(P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k, Math.abs(Math.sin(stride.gone * 4)) * .06, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k);
+      if (stride.gone >= stride.far) { stride = null; walker.position.set(route.me[0] / 100, 0, route.me[1] / 100); } r.shadowMap.needsUpdate = !many || !stride; moving = true;
+    }
     if (moving || dirty) {
       dirty = false; const f = free(), dist = reach + view.hh * 2 + 10, hw = view.hh * W / H, off = (f.left - f.right) / W * hw, ce = Math.cos(view.el);
       cam.position.set(view.x + Math.sin(view.az) * ce * dist, view.y + Math.sin(view.el) * dist, view.z + Math.cos(view.az) * ce * dist); cam.lookAt(view.x, view.y, view.z);
@@ -222,5 +255,5 @@ function createMap(canvas, labels, on) {
     if (moving || dirty) requestAnimationFrame(frame); else running = false;
   }
   document.fonts && document.fonts.ready.then(wake); resize();
-  return { load, show, home, turn, zoom: by => zoom(by), from3d(flat) { top = flat; if (open) { const o = open; toRack(racks.get(o)); show({ area: o, spot, lit }); } else home(); }, resize, get busy() { return running; }, info: () => r.info.render, where(id) { const R = racks.get(id) || things.find(t => t.building && t.building.id === id); v.set(R.x, R.tall / 2, R.z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; } };
+  return { load, show, home: () => home(), next: () => { if (route) { toRoute(); wake(); } }, turn, zoom: by => zoom(by), from3d(flat) { top = flat; if (route) { toRoute(); wake(); } else if (open) { const o = open; toRack(racks.get(o)); show({ area: o, spot, lit }); } else home(); }, resize, get busy() { return running; }, info: () => r.info.render, where(id) { const R = racks.get(id) || things.find(t => t.building && t.building.id === id); v.set(R.x, R.tall / 2, R.z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; } };
 }

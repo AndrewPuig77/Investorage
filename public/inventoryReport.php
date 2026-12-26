@@ -10,12 +10,6 @@ if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
 
 $User_Id = $_SESSION["userID"];
 $GroupID = $_SESSION["GroupID"];
-$Role = $_SESSION["Role"] ?? '';
-
-if ($Role === 'Staff') {
-    header("Location: activeHome.php");
-    exit();
-}
 
 $filterOptions = [
     'today'   => ['label' => 'Today', 'days' => 0],
@@ -152,6 +146,9 @@ $changeStyles = [
     'adjust'          => ['Adjust', 'pill-info'],
     'stockImport'     => ['Stock import', 'pill-ok'],
     'undo'            => ['Undo', 'pill-info'],
+    'count'           => ['Count', 'pill-info'],
+    'batch'           => ['Batches', 'pill-info'],
+    'restore'         => ['Backup', 'pill-watch'],
 ];
 ?>
 <!DOCTYPE html>
