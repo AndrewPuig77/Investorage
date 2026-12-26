@@ -62,7 +62,7 @@ foreach ($items as $item) {
     <?php echo $navActive; ?>
 
     <main class="rd-page">
-        <a class="rd-back" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Incoming orders</a>
+        <a class="rd-back" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
         <h1>Check the delivery</h1>
         <p class="rd-facts">
             <span>Order <b><?php echo htmlspecialchars($orderID); ?></b></span>
@@ -95,7 +95,7 @@ foreach ($items as $item) {
                         <div class="sku"><?php echo htmlspecialchars($item['SKU']); ?></div>
                         <div class="cost">
                             <span class="cost-text">$<?php echo number_format((float) $price, 2); ?> each</span>
-                            <button type="button" class="rd-link cost-toggle" aria-expanded="false" aria-label="Change the cost of <?php echo $name; ?>">Change cost</button>
+                            <button type="button" class="rd-link cost-toggle" aria-expanded="false" aria-label="Change cost of <?php echo $name; ?>">Change cost</button>
                         </div>
                         <div class="cost-edit" hidden>
                             <span aria-hidden="true">$</span>
@@ -104,7 +104,7 @@ foreach ($items as $item) {
                         </div>
                     </div>
                     <div class="act">
-                        <button type="button" class="rd-btn all-here" aria-pressed="false" aria-label="All <?php echo $ordered; ?> of <?php echo $name; ?> arrived">All arrived</button>
+                        <button type="button" class="rd-btn all-here" aria-pressed="false" aria-label="All arrived: <?php echo $ordered; ?> of <?php echo $name; ?>">All arrived</button>
                         <div class="rd-step">
                             <button type="button" data-by="-1" aria-label="One fewer <?php echo $name; ?>">−</button>
                             <input type="number" inputmode="numeric" class="qty-input" name="received[<?php echo $id; ?>]" min="0" step="1" value="<?php echo $ordered; ?>" aria-label="How many <?php echo $name; ?> arrived">
@@ -179,6 +179,7 @@ foreach ($items as $item) {
                 line.querySelector('.verdict').textContent = r.verdict;
                 line.querySelector('.all-here').setAttribute('aria-pressed', r.state === 'ok');
                 line.querySelector('.all-here').textContent = r.state === 'ok' ? 'Undo' : 'All arrived';
+                line.querySelector('.all-here').setAttribute('aria-label', line.querySelector('.all-here').getAttribute('aria-label').replace(/^[^:]+/, r.state === 'ok' ? 'Undo' : 'All arrived'));
                 line.querySelector('.cost-text').textContent = r.valid ? money(r.price) + ' each' : 'Check the cost';
                 if (!r.valid) { bad++; note('bad', line.dataset.name + ': check the numbers'); return; }
                 if (!r.checked) return;
