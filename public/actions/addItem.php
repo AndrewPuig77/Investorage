@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/inventoryReturn.php';
+include '../includes/orderRules.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -42,6 +43,9 @@ if ($sku === '' || strlen($sku) > 50) {
 if ($name === '') {
     backToList($returnQuery, 'error', 'Enter a product name.', $retry);
 }
+if (mb_strlen($name) > 255 || mb_strlen($category) > 100) {
+    backToList($returnQuery, 'error', 'That name or category is too long.', $retry);
+}
 if ($category === '') {
     backToList($returnQuery, 'error', 'Enter a category.', $retry);
 }
@@ -56,6 +60,9 @@ if (!ctype_digit($stock)) {
 }
 if (!ctype_digit($lowStockWarning)) {
     backToList($returnQuery, 'error', 'Warning level must be a whole number, 0 or more.', $retry);
+}
+if (orderLineProblem($price, $stock, $lowStockWarning) !== null || ($cost !== '' && orderLineProblem($cost, 0, 0) !== null)) {
+    backToList($returnQuery, 'error', 'One of those numbers is too big.', $retry);
 }
 if (!in_array($status, $allowedStatuses, true)) {
     backToList($returnQuery, 'error', 'Pick a status from the list.', $retry);
