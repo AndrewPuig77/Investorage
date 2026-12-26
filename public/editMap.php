@@ -1,5 +1,5 @@
 <?php
-// editMap.php - admins draw the site: buildings, and the racks, open areas and zones in them, at their real size
+// editMap.php - admins and managers draw the site: buildings, and the racks, open areas and zones in them, at their real size
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
@@ -7,10 +7,6 @@ include 'includes/spots.php';
 
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
     header("Location: logIn.php");
-    exit();
-}
-if (strtolower($_SESSION['Role'] ?? '') !== 'admin') {
-    header("Location: warehouseMap.php?error=" . urlencode('Only admins can change the map.'));
     exit();
 }
 $fetch = function ($sql) use ($conn) {

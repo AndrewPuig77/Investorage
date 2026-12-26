@@ -1,6 +1,6 @@
 /* The next job gets the big dark panel; everything else stays quiet */
 .dash { gap: 40px; } .dash > .alert { margin-bottom: -16px; } .dash h2 { margin-bottom: 12px; }
-.dash-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: -16px; } .dash-top form { display: flex; flex: 0 1 380px; gap: 8px; }
+.dash-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: -16px; } .dash-top h1 { margin-right: auto; } .dash-top form { display: flex; flex: 0 1 380px; gap: 8px; }
 .next { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 30vw, 560px); border-radius: var(--r2); overflow: hidden; background: var(--ink); color: #fff; } .next > div:first-child { padding: 34px 36px 36px; } .next h2 { margin: 0; font-size: 2.25rem; overflow-wrap: anywhere; } .next p { margin: 8px 0 24px; font-size: 1.125rem; color: #C9CED3; } .next :focus-visible { outline-color: #fff; } .next-art { position: relative; min-height: 236px; background: var(--hot-soft); } .next-art canvas { position: absolute; inset: 0; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 36px 48px; } .after { margin-top: 12px; }
 .todo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 15px 18px; border-bottom: 1px solid var(--line); } .todo li:last-child { border: 0; } .todo h3, .todo p { overflow-wrap: anywhere; }

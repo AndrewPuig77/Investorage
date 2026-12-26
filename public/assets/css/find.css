@@ -1,0 +1,8 @@
+/* Find anything */
+.find-form { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 28px; } .find-form > :is(.form-control, .scan-wrap) { flex: 1 1 260px; width: auto; max-width: 720px; }
+.find-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 32px; align-items: start; } .find-groups section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.find-groups li { display: grid; gap: 2px; padding: 12px 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .find-groups li:last-child { border: 0; } .find-groups li a { font-weight: 600; text-decoration: none; } .find-groups li a:hover { text-decoration: underline; }
+/* Find by photo */
+.photo-find { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 28px; } .photo-find p { flex: 1 1 240px; display: grid; gap: 2px; margin: 0; } .photo-find.busy .add-photo { opacity: .5; } .photo-find .bad { color: var(--red); }
+.photo-shown, .photo-found img { object-fit: cover; border-radius: var(--r); box-shadow: 0 0 0 1px var(--line); }
+.photo-found { display: grid; gap: 10px; max-width: 860px; } .photo-found:not(:empty) { margin-bottom: 32px; } .photo-found li { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .photo-found li:last-child { border: 0; } .photo-found li div { flex: 1; min-width: 0; display: grid; gap: 2px; } .photo-found li a { font-weight: 600; } .photo-found h2:focus { outline: 0; }

@@ -22,3 +22,11 @@ if (!$conn) {
 	$dbError = "Connection Error: There was an error processing your request.";
 	$specError = "mqsqli Error: ".mysqli_connect_error();
 }
+
+if ($conn) {
+	mysqli_query($conn, "SET time_zone = '+00:00'");   // every time is kept in UTC; timeHere() shows it
+}
+
+require_once __DIR__ . "/activity.php";
+require_once __DIR__ . "/access.php";
+checkAccess($conn);

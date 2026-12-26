@@ -4,6 +4,8 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/orderAccess.php';
 include '../includes/orderRules.php';
+include '../includes/orderSave.php';
+include '../includes/contacts.php';
 
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -27,6 +29,11 @@ function backToEdit($orderID, $text) {
     exit();
 }
 
+$supplier = contactName($_POST['supplier'] ?? '');
+if ($supplier === null) {
+    backToEdit($orderID, "The supplier's name can have up to 190 characters. Nothing was saved.");
+}
+
 // Check every line before saving any of them
 if (!is_array($items)) {
     backToEdit($orderID, "Those changes could not be read. Nothing was saved.");
@@ -45,6 +52,20 @@ foreach ($items as $item) {
 
 try {
     $conn->begin_transaction();
+    // Part of it may have been received while the page was open; saving would order that part again
+    $lock = $conn->prepare("SELECT 1 FROM Orders WHERE OrderID = ? FOR UPDATE");
+    $lock->bind_param("s", $orderID);
+    $lock->execute();
+    $lock->close();
+    $lines = $conn->prepare("SELECT * FROM OrderItems WHERE OrderID = ?");
+    $lines->bind_param("s", $orderID);
+    $lines->execute();
+    $now = orderMark($lines->get_result()->fetch_all(MYSQLI_ASSOC));
+    $lines->close();
+    if (isset($_POST['seen']) && $_POST['seen'] !== $now) {
+        $conn->rollback();
+        backToEdit($orderID, "Someone else changed or received part of this order after you opened it. Nothing was saved.");
+    }
     $updateLine = $conn->prepare("
         UPDATE OrderItems
         SET SKU = ?, Name = ?, Category = ?, Description = ?, SalesPrice = ?, Stock = ?, Quantity = ?, LowStockWarning = ?, Status = ?
@@ -66,6 +87,14 @@ try {
     $updateOrder->bind_param("ss", $orderID, $orderID);
     $updateOrder->execute();
     $updateOrder->close();
+    if (isset($_POST['supplier'])) {
+        $contactID = contactNamed($conn, $_SESSION['GroupID'], 'supplier', $supplier);
+        $setContact = $conn->prepare("UPDATE Orders SET ContactID = ? WHERE OrderID = ?");
+        $setContact->bind_param("is", $contactID, $orderID);
+        $setContact->execute();
+        $setContact->close();
+    }
+    note($conn, 'orders', "Changed order $orderID");
     $conn->commit();
 } catch (mysqli_sql_exception $e) {
     $conn->rollback();

@@ -3,9 +3,12 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/spots.php';
+include '../includes/batches.php';
 include '../includes/undo.php';
 include '../includes/inventoryReturn.php';
 include '../includes/orderRules.php';
+include '../includes/codes.php';
+include '../includes/contacts.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -52,10 +55,15 @@ if (!in_array($status, $allowedStatuses, true)) {
     backToList($returnQuery, 'error', 'Pick a status from the list.');
 }
 
+$supplier = contactName($_POST['supplier'] ?? '');
+if ($supplier === null) {
+    backToList($returnQuery, 'error', "The supplier's name can have up to 190 characters.");
+}
+
 try {
     // Old values for the audit log; scoped to the warehouse so teammates' items can be edited too
     $conn->begin_transaction();
-    $oldStmt = $conn->prepare("SELECT InventoryID, Name, SalesPrice, CostPrice, Stock, Status, LowStockWarning FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
+    $oldStmt = $conn->prepare("SELECT InventoryID, Name, SalesPrice, CostPrice, Stock, Status, LowStockWarning, Barcode, SupplierID FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
     $oldStmt->bind_param("si", $sku, $GroupID);
     $oldStmt->execute();
     $old = $oldStmt->get_result()->fetch_assoc();
@@ -69,20 +77,29 @@ try {
         $conn->rollback();
         backToList($returnQuery, 'error', "Stock of {$old['Name']} changed to {$old['Stock']} while you were editing, so nothing was saved. Check it and save again.");
     }
+    // Pages from before barcodes don't send one
+    $barcode = is_string($_POST['barcode'] ?? null) ? trim($_POST['barcode']) : (string) $old['Barcode'];
+    if ($barcode !== (string) $old['Barcode'] && ($problem = barcodeProblem($conn, $GroupID, $barcode, (int) $old['InventoryID']))) {
+        $conn->rollback();
+        backToList($returnQuery, 'error', $problem . ' Nothing was saved.');
+    }
+    $barcode = $barcode === '' ? null : $barcode;
     $before = itemState($conn, $old['InventoryID'], $GroupID);
 
-    $stmt = $conn->prepare("UPDATE Inventory SET SalesPrice = ?, CostPrice = ?, Stock = ?, Status = ?, LowStockWarning = ? WHERE SKU = ? AND GroupID = ?");
+    $stmt = $conn->prepare("UPDATE Inventory SET SalesPrice = ?, CostPrice = ?, Stock = ?, Status = ?, LowStockWarning = ?, Barcode = ?, SupplierID = ? WHERE SKU = ? AND GroupID = ?");
+    $supplierID = isset($_POST['supplier']) ? contactNamed($conn, $GroupID, 'supplier', $supplier) : $old['SupplierID'];
     $priceValue = (float) $price;
     $costValue  = $cost === '' ? null : (float) $cost;
     $stockValue = (int) $stock;
     $lowValue   = (int) $lowStockWarning;
-    $stmt->bind_param("ddisisi", $priceValue, $costValue, $stockValue, $status, $lowValue, $sku, $GroupID);
+    $stmt->bind_param("ddisisisi", $priceValue, $costValue, $stockValue, $status, $lowValue, $barcode, $supplierID, $sku, $GroupID);
     $stmt->execute();
     $stmt->close();
     trimSpots($conn, $old['InventoryID'], $stockValue);
+    takeBatches($conn, $old['InventoryID'], (int) $old['Stock'], $stockValue);
 
     $oldValue   = "Price={$old['SalesPrice']}; Cost=" . ($old['CostPrice'] ?? 'none') . "; Stock={$old['Stock']}; Status={$old['Status']}; LowWarn={$old['LowStockWarning']}";
-    $newValue   = "Price=$priceValue; Cost=" . ($costValue ?? 'none') . "; Stock=$stockValue; Status=$status; LowWarn=$lowValue";
+    $newValue   = "Price=$priceValue; Cost=" . ($costValue ?? 'none') . "; Stock=$stockValue; Status=$status; LowWarn=$lowValue" . ($barcode === $old['Barcode'] ? '' : '; Barcode=' . ($barcode ?? 'none')) . ((int) $supplierID === (int) $old['SupplierID'] ? '' : '; Supplier=' . ($supplier === '' ? 'none' : $supplier));
     $changeType = "updateInventory";
     $logStmt = $conn->prepare("INSERT INTO inventory_log (SKU, ChangeType, OldValue, NewValue, CreatedAt, User_Id) VALUES (?, ?, ?, ?, NOW(), ?)");
     $logStmt->bind_param("ssssi", $sku, $changeType, $oldValue, $newValue, $User_Id);

@@ -3,7 +3,9 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/spots.php';
+include '../includes/batches.php';
 include '../includes/undo.php';
+include '../includes/counting.php';
 include '../includes/inventoryReturn.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
@@ -24,22 +26,28 @@ $direction = $_POST['direction'] ?? '';
 $amount    = $_POST['amount'] ?? '';
 $reason    = $_POST['reason'] ?? '';
 $spotID    = $_POST['spot'] ?? '';  // empty: not from a particular spot
-$reasons   = ['Used or sold', 'Damaged or lost', 'Returned', 'Count correction'];
+$batchID   = $_POST['batch'] ?? ''; // empty: whichever should be used first
+$reasons   = ['Used or sold', 'Damaged or lost', 'Expired', 'Returned', 'Count correction'];
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_string($sku) || $sku === '') {
     backToList($returnQuery, 'error', 'Choose an item to adjust.');
 }
-if (!in_array($direction, ['out', 'in'], true)) {
+// "set" says how many are there now; the difference is worked out below
+$counted = $direction === 'set';
+if (!in_array($direction, ['out', 'in', 'set'], true)) {
     backToList($returnQuery, 'error', 'Choose whether you took stock out or put it in.');
 }
-if (!is_string($amount) || !ctype_digit($amount) || (int) $amount < 1 || (int) $amount > 1000000) {
-    backToList($returnQuery, 'error', 'Enter how many units, from 1 to 1,000,000.');
+if (!is_string($amount) || !ctype_digit($amount) || (int) $amount < ($counted ? 0 : 1) || (int) $amount > 1000000) {
+    backToList($returnQuery, 'error', 'Enter how many units, from ' . ($counted ? 0 : 1) . ' to 1,000,000.');
 }
 if (!in_array($reason, $reasons, true)) {
     backToList($returnQuery, 'error', 'Pick a reason from the list.');
 }
 if (!is_string($spotID) || ($spotID !== '' && !ctype_digit($spotID))) {
     backToList($returnQuery, 'error', 'Pick a spot from the list.');
+}
+if (!is_string($batchID) || ($batchID !== '' && !ctype_digit($batchID))) {
+    backToList($returnQuery, 'error', 'Pick a batch from the list.');
 }
 $amount = (int) $amount;
 
@@ -58,6 +66,21 @@ try {
     }
     $before = itemState($conn, $item['InventoryID'], $GroupID);
     $oldStock = (int) $item['Stock'];
+    if ($counted) {
+        $there     = expectedThere($conn, $item['InventoryID'], (int) $spotID);
+        $change    = $amount - $there;
+        $direction = $change < 0 ? 'out' : 'in';
+        $amount    = abs($change);
+        // Counted all of it when it is all in one place
+        $onePlace  = $conn->query("SELECT COUNT(*) FROM SpotStock WHERE InventoryID = " . (int) $item['InventoryID'])->fetch_row()[0] + ($oldStock > placedQuantity($conn, $item['InventoryID']) ? 1 : 0) <= 1;
+        if ($onePlace) {
+            $conn->query("UPDATE Inventory SET CountedAt = NOW() WHERE InventoryID = " . (int) $item['InventoryID']);
+        }
+        if (!$change) {
+            $conn->commit();
+            backToList($returnQuery, 'message', "{$item['Name']}: $there, just as it should be.");
+        }
+    }
     $newStock = $direction === 'out' ? $oldStock - $amount : $oldStock + $amount;
     if ($newStock < 0) {
         $conn->rollback();
@@ -84,6 +107,18 @@ try {
         }
         changeSpot($conn, $spot['SpotID'], $item['InventoryID'], $direction === 'out' ? -$amount : $amount);
         $spotNote = ", {$spot['Code']}";
+    }
+
+    if ($batchID !== '') {
+        $batch = array_column(itemBatches($conn, $item['InventoryID']), null, 'BatchID')[(int) $batchID] ?? null;
+        if (!$batch || ($direction === 'out' && $amount > (int) $batch['Quantity'])) {
+            $conn->rollback();
+            backToList($returnQuery, 'error', $batch ? "Only {$batch['Quantity']} of {$item['Name']} in " . lcfirst(batchName($batch)) . ", so $amount can't be taken out." : 'That batch is no longer there. Please try again.');
+        }
+        setBatch($conn, $batch['BatchID'], $batch['Quantity'] + ($direction === 'out' ? -$amount : $amount));
+        $spotNote .= ', ' . lcfirst(batchName($batch));
+    } else {
+        takeBatches($conn, $item['InventoryID'], $oldStock, $newStock, $reason === 'Expired');
     }
 
     $update = $conn->prepare("UPDATE Inventory SET Stock = ? WHERE SKU = ? AND GroupID = ?");

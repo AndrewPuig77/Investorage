@@ -15,9 +15,6 @@ class MapProblem extends Exception {}
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
     answer('Your session ended. Log in again in another tab, then save.');
 }
-if (strtolower($_SESSION['Role'] ?? '') !== 'admin') {
-    answer('Only admins can change the map.');
-}
 $GroupID = (int) $_SESSION["GroupID"];
 $sent = json_decode(is_string($_POST['map'] ?? null) ? $_POST['map'] : '', true);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_array($sent) || !is_array($sent['buildings'] ?? null) || !in_array($sent['unit'] ?? '', ['ft', 'm'], true)) {
@@ -223,6 +220,7 @@ try {
         throw new MapProblem('That is more than ' . number_format(MAX_SPOTS) . ' spots or ' . number_format(MAX_AREAS) . ' racks in all. Use fewer bays or shelves.');
     }
     $run("UPDATE WarehouseGroups SET MapUnit = ? WHERE GroupID = ?", "si", $sent['unit'], $GroupID);
+    note($conn, 'map', "Changed the map: {$total['areas']} racks and areas, {$total['spots']} spots");
     $conn->commit();
 } catch (MapProblem $e) {
     $conn->rollback();

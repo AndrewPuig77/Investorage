@@ -4,7 +4,6 @@ if (!isset($conn, $_SESSION['GroupID'])) {
     exit();   // only for activeHome.php
 }
 $GroupID = (int) $_SESSION['GroupID'];
-$isAdmin = strtolower($_SESSION['Role'] ?? '') === 'admin';
 
 $fetch = function ($sql) use ($conn, $GroupID) {
     $stmt = $conn->prepare($sql);
@@ -60,6 +59,23 @@ if ($rackCount) {
 // Jobs, most pressing first: a delivery that is here or late, stock on the floor, reorders, then what is coming
 $jobs = [];
 $today = new DateTime(localToday());
+// Someone is waiting for these
+include_once __DIR__ . '/picking.php';
+foreach (can('stock') ? openPicks($conn, $GroupID, 3) : [] as $pick) {
+    $jobs[] = [
+        'title'  => 'Collect for ' . mb_strimwidth($pick['Destination'], 0, 60, '…'),
+        'text'   => $pick['Items'] . ((int) $pick['Items'] === 1 ? ' item, ' : ' items, ') . $units($pick['Units']) . ($pick['Taken'] > 0 ? ', ' . number_format($pick['Taken']) . ' collected so far' : ''),
+        'href'   => 'pickList.php?id=' . $pick['PickID'],
+        'button' => $pick['Taken'] > 0 ? 'Carry on' : 'Start collecting',
+        'object' => 'forklift',
+    ];
+}
+// Regular orders whose day has come
+include_once __DIR__ . '/repeat.php';
+foreach (regularDue($conn, $GroupID, 3) as $regular) {
+    $jobs[] = ['title' => ($regular['Direction'] === 'in' ? 'Order again' . ($regular['Name'] !== '' ? ' from ' : '') : 'Send again to ') . $regular['Name'] . '?', 'text' => 'You do this regularly. It was due ' . ($regular['NextOn'] === localToday() ? 'today' : date('M j', strtotime($regular['NextOn']))) . '.',
+        'href' => REGULAR_PAGE[$regular['Direction']] . '?regular=' . $regular['RegularID'], 'button' => 'Yes, go ahead', 'object' => 'box'];
+}
 $later = [];
 $orders = $fetch("
     SELECT o.OrderID, o.UserID, o.ExpectedDeliveryDate, o.TotalAmount, COUNT(oi.id) AS items, COALESCE(SUM(oi.Quantity), 0) AS units
@@ -75,15 +91,15 @@ foreach (array_slice($orders, 0, 3) as $order) {
     $days = $order['ExpectedDeliveryDate'] ? (int) $today->diff((new DateTime($order['ExpectedDeliveryDate']))->setTime(0, 0))->format('%r%a') : null;
     $due  = match (true) {
         $days === null => 'with no date yet',
-        $days < 0      => 'expected ' . date('M j', strtotime($order['ExpectedDeliveryDate'])),
+        $days < 0      => -$days . ($days === -1 ? ' day' : ' days') . ' late',
         $days === 0    => 'due today',
         $days === 1    => 'due tomorrow',
         default        => "due in $days days",
     };
-    $canOpen = $isAdmin || (int) $order['UserID'] === (int) $_SESSION['userID'];   // staff only open their own orders
+    $canOpen = can('stock');
     $job = [
-        'title'  => 'Check a delivery',
-        'text'   => $order['items'] . ((int) $order['items'] === 1 ? ' item, ' : ' items, ') . $units($order['units']) . ' ' . $due,
+        'title'  => $canOpen ? 'Check a delivery' : 'A delivery',
+        'text'   => $order['items'] . ((int) $order['items'] === 1 ? ' item, ' : ' items, ') . $units($order['units']) . ($due === '' ? '' : ", $due"),
         'href'   => $canOpen ? 'receiveOrder.php?orderID=' . urlencode($order['OrderID']) : 'orderManagement.php',
         'button' => $canOpen ? 'Check it in' : 'See orders',
         'object' => 'box',
@@ -95,15 +111,35 @@ foreach (array_slice($orders, 0, 3) as $order) {
     }
 }
 
+// Counts that are under way
+foreach (!can('stock') ? [] : $fetch("SELECT c.CountID, c.Name, COUNT(*) AS places, COUNT(l.Counted) AS counted FROM StockCounts c INNER JOIN CountLines l ON l.CountID = c.CountID WHERE c.GroupID = ? GROUP BY c.CountID, c.Name ORDER BY c.CountID LIMIT 3") as $count) {
+    $ready = $count['counted'] === $count['places'];
+    if ($ready && !can('approve')) continue;   // waiting for a manager
+    $jobs[] = ['title' => ($ready ? 'Check the count: ' : 'Count: ') . $count['Name'], 'text' => $ready ? 'Everything is counted. See what is different and update your stock.' : number_format($count['counted']) . ' of ' . number_format($count['places']) . ' counted',
+        'href' => 'stockCount.php?id=' . $count['CountID'], 'button' => $ready ? 'See the differences' : ($count['counted'] ? 'Carry on' : 'Start counting'), 'object' => 'shelf'];
+}
+
+// Expired stock first, and what has to go soon further down
+include_once __DIR__ . '/batches.php';
+$dated = function ($from, $to) use ($fetch) {   // both are dates from localToday(), or ''
+    $where = "FROM Batches b INNER JOIN Inventory i ON i.InventoryID = b.InventoryID WHERE b.GroupID = ? AND b.Expires < '$to'" . ($from ? " AND b.Expires >= '$from'" : '');
+    $rows  = $fetch("SELECT i.Name, SUM(b.Quantity) AS units $where GROUP BY i.InventoryID, i.Name ORDER BY MIN(b.Expires), i.Name LIMIT 4");
+    return [$rows, count($rows) > 3 ? (int) $fetch("SELECT COUNT(DISTINCT b.InventoryID) AS n $where")[0]['n'] : count($rows)];
+};
+[$expired, $expiredCount] = can('stock') ? $dated('', localToday()) : [[], 0];
+if ($expired) {
+    $jobs[] = ['title' => 'Take expired stock away', 'text' => $listed(array_map(fn($row) => number_format($row['units']) . ' ' . $row['Name'], $expired), $expiredCount), 'href' => 'batches.php?show=expired', 'button' => 'See what expired', 'object' => 'shelf'];
+}
+
 // Stock with no spot yet, the newest first like on the map. Without a map nothing has a spot, so there is nothing to put away.
-$waiting = !$hasMap ? [] : $fetch("
+$waiting = !$hasMap || !can('stock') ? [] : $fetch("
     SELECT i.Name, i.Stock - COALESCE((SELECT SUM(ss.Quantity) FROM SpotStock ss WHERE ss.InventoryID = i.InventoryID), 0) AS units
     FROM Inventory i FORCE INDEX (idx_group) WHERE i.GroupID = ?
     HAVING units > 0
     ORDER BY i.InventoryID DESC LIMIT 4
 ");
 if ($waiting) {
-    $jobs[] = ['title' => 'Put stock away', 'text' => $listed(array_map(fn($row) => number_format($row['units']) . ' ' . $row['Name'], $waiting), 3) . (count($waiting) > 3 ? ' and more' : ''), 'href' => 'warehouseMap.php', 'button' => 'Open the map', 'object' => 'forklift'];
+    $jobs[] = ['title' => 'Put stock away', 'text' => $listed(array_map(fn($row) => number_format($row['units']) . ' ' . $row['Name'], $waiting), 3) . (count($waiting) > 3 ? ' and more' : ''), 'href' => 'putAway.php', 'button' => 'See where', 'object' => 'forklift'];
 }
 
 // Low items, leaving out those already on an order that hasn't arrived
@@ -121,6 +157,10 @@ if (count($low) === 1) {
 } elseif ($low) {
     $jobs[] = ['title' => 'Reorder ' . number_format($lowCount) . ' items', 'text' => $listed(array_map(fn($row) => $row['Name'] . ' (' . $row['Stock'] . ' left)', $low), $lowCount), 'href' => 'searchInventory.php?stock=low', 'button' => 'See the items', 'object' => 'shelf'];
 }
+[$ending, $endingCount] = can('stock') ? $dated(localToday(), date('Y-m-d', strtotime(localToday() . ' +' . (EXPIRES_SOON + 1) . ' days'))) : [[], 0];
+if ($ending) {
+    $jobs[] = ['title' => 'Use these first', 'text' => 'Expiring within ' . EXPIRES_SOON . ' days: ' . $listed(array_map(fn($row) => number_format($row['units']) . ' ' . $row['Name'], $ending), $endingCount), 'href' => 'batches.php?show=soon', 'button' => 'See the dates', 'object' => 'shelf'];
+}
 $jobs = array_merge($jobs, $later);
 if (count($orders) > 3) {
     $jobs[] = ['title' => (count($orders) - 3) . ' more deliveries', 'text' => 'Coming after these', 'href' => 'orderManagement.php?status=pending', 'button' => 'See orders', 'object' => 'box'];
@@ -133,18 +173,42 @@ if ($near) {
     $jobs[] = ['title' => 'Keep an eye on ' . ($nearCount === 1 ? 'one item' : number_format($nearCount) . ' items'), 'text' => 'Getting low: ' . $listed(array_map(fn($row) => $row['Name'] . ' (' . $row['Stock'] . ' left)', $near), $nearCount), 'href' => 'searchInventory.php?stock=low', 'button' => count($near) === 1 ? 'See the item' : 'See the items', 'object' => 'shelf'];
 }
 
+// The regular count
+include_once __DIR__ . '/jobs.php';
+$regular = can('stock') ? regularCount($conn, $GroupID) : null;
+if ($regular && $regular['due']) {
+    $jobs[] = ['title' => $regular['name'], 'text' => $regular['items'] . ' items that weren\'t counted for the longest', 'href' => 'stockCounts.php', 'button' => 'Count them', 'object' => 'shelf'];
+}
+
+// People who can't do anything until an admin lets them in
+$joining = !can('team') ? [] : $fetch("SELECT userName FROM RoleAccess WHERE GroupID = ? AND Role = 'Waiting' ORDER BY UserID LIMIT 100");
+if ($joining) {
+    array_unshift($jobs, ['title' => count($joining) === 1 ? $joining[0]['userName'] . ' wants to join' : count($joining) . ' people want to join', 'text' => 'They can\'t see anything until you let them in.', 'href' => 'team.php', 'button' => 'See who', 'object' => 'box']);
+}
+
+// What keeps an admin from losing it all. The demo is thrown away anyway.
+if (can('team') && empty($_SESSION['isDemoAccount']) && $totals['products']) {
+    $safe = $fetch("SELECT DATEDIFF(NOW(), g.BackupAt) AS days, (SELECT COUNT(*) FROM RoleAccess r WHERE r.GroupID = g.GroupID AND r.Role = 'Admin') AS admins, (SELECT RecoveryHash IS NOT NULL FROM RoleAccess WHERE UserID = " . (int) $_SESSION['userID'] . ") AS code FROM WarehouseGroups g WHERE g.GroupID = ?")[0];
+    if ((int) $safe['admins'] === 1 && !$safe['code']) {
+        $jobs[] = ['title' => 'Make a recovery code', 'text' => 'You\'re the only admin, so nobody else can let you back in if you forget your password.', 'href' => 'account.php#recovery', 'button' => 'Make one', 'object' => 'box'];
+    }
+    if ($safe['days'] === null || $safe['days'] >= 30) {
+        $jobs[] = ['title' => 'Download a backup', 'text' => $safe['days'] === null ? 'You don\'t have one yet.' : 'The last one is ' . number_format($safe['days']) . ' days old.', 'href' => 'backup.php', 'button' => 'Back up', 'object' => 'box'];
+    }
+}
+
 // A new warehouse starts with its stock and its racks
-if (!$totals['products']) {
-    array_unshift($jobs, ['title' => 'Bring in your stock', 'text' => 'Save your spreadsheet as CSV and import it all at once.', 'href' => 'stockImport.php', 'button' => 'Import stock', 'object' => 'box'],
+if (!$totals['products'] && can('items')) {
+    array_unshift($jobs, ['title' => 'Bring in your stock', 'text' => 'Bring in the spreadsheet you already have, all at once.', 'href' => 'stockImport.php', 'button' => 'Import stock', 'object' => 'box'],
         ['title' => 'Or add items by hand', 'text' => 'Good for a few items, or to try it out.', 'href' => 'searchInventory.php?add=1', 'button' => 'Add an item', 'object' => 'box']);
 }
-if (!$hasMap && $isAdmin) {
+if (!$hasMap && can('map')) {
     $jobs[] = ['title' => 'Draw your racks', 'text' => 'Then every item can have its own spot.', 'href' => 'editMap.php', 'button' => 'Draw racks', 'object' => 'shelf'];
 }
 $next = array_shift($jobs) ?? ['title' => 'All done for now', 'text' => 'Everything is counted, put away and well stocked.', 'href' => 'searchInventory.php', 'button' => 'Look at your stock', 'object' => 'shelf'];
 
 $figures = [
-    ['Stock value', '$' . number_format($totals['value']), $isAdmin ? 'inventoryReport.php' : null],
+    ['Stock value', '$' . number_format($totals['value']), can('reports') ? 'inventoryReport.php' : null],
     ['Units', number_format($totals['units']), null],
     ['Products', number_format($totals['products']), 'searchInventory.php'],
     ['On the way', '$' . number_format($incoming, 2), 'orderManagement.php?status=pending'],
@@ -164,19 +228,18 @@ foreach ($categories as $n => $row) {
     $categories[$n]['share'] = $row['value'] / $sum * 100;
 }
 
-// Every kind of change in the log, in plain words
-$changeNames = ['add' => 'Added', 'updateInventory' => 'Edited', 'removeAll' => 'Removed', 'removeSelected' => 'Removed', 'import' => 'Received', 'confirmImport' => 'Received', 'export' => 'Sent out', 'move' => 'Moved', 'adjust' => 'Adjusted', 'stockImport' => 'Imported', 'undo' => 'Undone'];
-$changes = array_map(function ($row) use ($changeNames) {
-    $text = preg_replace('/^Added item: (.*), stock=(\d+)$/', '$2 $1', $row['NewValue'] ?? '');
+include_once __DIR__ . '/history.php';
+$changes = array_map(function ($row) {
+    $text = changeText($row['ChangeType'], $row['NewValue']);
     // The other kinds of change only say what is new, so put the item's name first
     if (!in_array($row['ChangeType'], ['add', 'stockImport'], true)) {
         $text = ($row['Name'] ?? $row['SKU']) . ': ' . $text;
     }
     return [
-        'label' => $changeNames[$row['ChangeType']] ?? $row['ChangeType'],
+        'label' => CHANGE_NAMES[$row['ChangeType']] ?? $row['ChangeType'],
         'text'  => mb_strlen($text) > 110 ? mb_substr($text, 0, 109) . '…' : $text,
         'by'    => $row['userName'],
-        'when'  => date('M j, H:i', strtotime($row['CreatedAt'])),
+        'when'  => timeHere($row['CreatedAt'], 'M j, H:i'),
     ];
 }, $fetch("SELECT l.ChangeType, l.SKU, l.NewValue, l.CreatedAt, r.userName, i.Name FROM inventory_log l INNER JOIN RoleAccess r ON l.User_Id = r.UserID LEFT JOIN Inventory i ON i.SKU = l.SKU AND i.GroupID = r.GroupID WHERE r.GroupID = ? ORDER BY l.CreatedAt DESC, l.LogID DESC LIMIT 5"));
 $conn->close();

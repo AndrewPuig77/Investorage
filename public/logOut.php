@@ -10,87 +10,9 @@ $groupId = $_SESSION['GroupID'] ?? null;
 // If it's a demo account, clean it up
 if ($isDemoAccount && $userId && $groupId) {
     include 'includes/connection.php';
-    
-    // Start transaction
-    $conn->begin_transaction();
-    
-    try {
-        // Delete all demo data in correct order to avoid foreign key constraints
-        
-        // 1. Delete inventory log entries
-        $stmt = $conn->prepare("DELETE FROM inventory_log WHERE User_Id = ?");
-        $stmt->bind_param("i", $userId);
-        $stmt->execute();
-        $stmt->close();
-        
-        // 2. Delete inventory items
-        $stmt = $conn->prepare("DELETE FROM Inventory WHERE GroupID = ?");
-        $stmt->bind_param("i", $groupId);
-        $stmt->execute();
-        $stmt->close();
-        
-        // 3. Delete order items
-        $stmt = $conn->prepare("DELETE FROM OrderItems WHERE User_Id = ?");
-        $stmt->bind_param("i", $userId);
-        $stmt->execute();
-        $stmt->close();
-        
-        // 4. Delete orders
-        $stmt = $conn->prepare("DELETE FROM Orders WHERE UserID = ?");
-        $stmt->bind_param("i", $userId);
-        $stmt->execute();
-        $stmt->close();
-        
-        // 5. Delete export order items
-        $stmt = $conn->prepare("
-            DELETE eoi FROM ExportOrderItems eoi
-            INNER JOIN ExportOrders eo ON eoi.ExportOrderID = eo.ExportOrderID
-            WHERE eo.UserID = ?
-        ");
-        $stmt->bind_param("i", $userId);
-        $stmt->execute();
-        $stmt->close();
-        
-        // 6. Delete export orders
-        $stmt = $conn->prepare("DELETE FROM ExportOrders WHERE UserID = ?");
-        $stmt->bind_param("i", $userId);
-        $stmt->execute();
-        $stmt->close();
-        
-        // The warehouse map
-        foreach ([
-            "DELETE ss FROM SpotStock ss INNER JOIN Spots s ON ss.SpotID = s.SpotID WHERE s.GroupID = ?",
-            "DELETE FROM Spots WHERE GroupID = ?",
-            "DELETE FROM Areas WHERE GroupID = ?",
-            "DELETE FROM Buildings WHERE GroupID = ?",
-        ] as $mapQuery) {
-            $stmt = $conn->prepare($mapQuery);
-            $stmt->bind_param("i", $groupId);
-            $stmt->execute();
-            $stmt->close();
-        }
-
-        // 7. Delete user from RoleAccess
-        $stmt = $conn->prepare("DELETE FROM RoleAccess WHERE UserID = ?");
-        $stmt->bind_param("i", $userId);
-        $stmt->execute();
-        $stmt->close();
-        
-        // 8. Delete warehouse group (since it's demo-specific)
-        $stmt = $conn->prepare("DELETE FROM WarehouseGroups WHERE GroupID = ?");
-        $stmt->bind_param("i", $groupId);
-        $stmt->execute();
-        $stmt->close();
-        
-        // Commit all deletions
-        $conn->commit();
-        $conn->close();
-        
-    } catch (Exception $e) {
-        // Rollback on error
-        $conn->rollback();
-        error_log("Failed to clean up demo account: " . $e->getMessage());
-    }
+    include 'includes/demo.php';
+    deleteDemo($conn, (int) $groupId);
+    $conn->close();
 }
 
 /// Destroy session, including the browser's session cookie
@@ -105,6 +27,11 @@ setcookie(session_name(), '', [
     'samesite' => $cookie['samesite'] ?: 'Lax',
 ]);
 
+// A new, empty session, so the forms on this page work
+session_start();
+session_regenerate_id(true);
+$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
 include 'includes/indexElements.php';
 echo $license;
 ?>
@@ -116,7 +43,7 @@ echo $license;
 <body class="new">
 <div class="auth">
   <div class="auth-side">
-    <header><?php echo $brand('index.php'); ?></header>
+    <header><?php echo $brand('index.php'), $otherLanguage; ?></header>
     <main class="auth-box">
       <h1>You're signed out</h1>
       <p><?php echo $isDemoAccount ? 'The demo warehouse and everything in it has been deleted. Start a fresh one any time.' : 'See you next time.'; ?></p>

@@ -24,6 +24,7 @@ if (!findAccessibleOrder($conn, $orderID)) {
 $stmt = $conn->prepare("DELETE FROM OrderItems WHERE id = ? AND OrderID = ?");
 $stmt->bind_param("is", $itemID, $orderID);
 $stmt->execute();
+if ($stmt->affected_rows) note($conn, 'orders', "Took an item off order $orderID");
 $stmt->close();
 
 mysqli_close($conn);

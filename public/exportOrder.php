@@ -2,6 +2,7 @@
 // exportOrder.php
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
+include_once __DIR__ . '/includes/csv.php';
 require 'lib/fpdf/fpdf.php';
 include 'includes/orderAccess.php';
 
@@ -32,6 +33,8 @@ $stmt->execute();
 $itemResult = $stmt->get_result();
 $items = $itemResult->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
+include 'includes/photos.php';
+$photos = photosOf($conn, (int) $_SESSION['GroupID'], 'delivery', [$orderID])[$orderID] ?? [];
 $conn->close();
 
 // --- Handle CSV export ---
@@ -39,9 +42,9 @@ if ($exportType === 'csv') {
     header('Content-Type: text/csv');
     header("Content-Disposition: attachment; filename=order_{$orderID}.csv");
     $out = fopen('php://output','w');
-    fputcsv($out, ['SKU','Name','Category','Description','SalesPrice','Stock','Status']);
+    putRow($out, ['SKU','Name','Category','Description','SalesPrice','Stock','Status']);
     foreach ($items as $item) {
-        fputcsv($out, [
+        putRow($out, [
             $item['SKU'],
             $item['Name'],
             $item['Category'],
@@ -66,9 +69,12 @@ if ($exportType === 'pdf') {
     $pdf->Cell(0,10,"Order Summary: {$orderID}",0,1,'C');
     $pdf->SetFont('Arial','',12);
     $pdf->Ln(5);
-    $pdf->Cell(0,10,"Order Date: {$order['OrderDate']}",0,1);
+    if ($order['Supplier'] !== null) {
+        $pdf->MultiCell(0, 7, 'Supplier: ' . iconv('UTF-8', 'windows-1252//TRANSLIT//IGNORE', $order['Supplier'] . ($order['SupplierAddress'] !== '' ? "\n" . $order['SupplierAddress'] : '')));
+    }
+    $pdf->Cell(0,10,"Order Date: " . timeHere($order['OrderDate'], 'Y-m-d H:i'),0,1);
     $pdf->Cell(0,10,"Status: {$order['OrderStatus']}",0,1);
-    $pdf->Cell(0,10,"Expected Delivery: {$order['ExpectedDeliveryDate']}",0,1);
+    $pdf->Cell(0,10,"Expected Delivery: " . substr((string) $order['ExpectedDeliveryDate'], 0, 10),0,1);
     $pdf->Cell(0,10,"Total Amount: $" . number_format($order['TotalAmount'],2),0,1);
     $pdf->Ln(5);
 
@@ -101,72 +107,83 @@ if ($exportType === 'pdf') {
 include 'includes/indexElements.php';
 $isPending = $order['OrderStatus'] === 'pending';
 $downloadQuery = fn($type) => htmlspecialchars(http_build_query(['orderID' => $orderID, 'type' => $type]));
+// A ready email to the supplier, opened in the person's own mail program. Very long links don't open everywhere.
+$mail = '';
+if ($isPending && ($order['SupplierEmail'] ?? '') !== '') {
+    $body = "Hello,\n\nWe would like to order:\n\n";
+    foreach ($items as $item) {
+        $body .= (int) $item['Quantity'] . " x {$item['Name']} ({$item['SKU']})\n";
+    }
+    if (strlen(rawurlencode($body)) > 1500) {
+        $body = "Hello,\n\nOur order is in the attached file.\n";
+    }
+    $body .= "\nOrder number: $orderID\n" . ($order['ExpectedDeliveryDate'] ? 'We need it by ' . date('F j, Y', strtotime($order['ExpectedDeliveryDate'])) . ".\n" : '') . "\nThank you,\n" . ($_SESSION['userName'] ?? '');
+    $mail = 'mailto:' . str_replace('%40', '@', rawurlencode($order['SupplierEmail'])) . '?subject=' . rawurlencode("Order $orderID") . '&body=' . rawurlencode(str_replace("\n", "\r\n", $body));
+}
 $formatDay = fn($value) => $value ? date('M j, Y', strtotime($value)) : '–';
-echo $license;
+$h     = fn($text) => htmlspecialchars((string) $text);
+$units = array_sum(array_map(fn($item) => (int) ($item['Quantity'] ?? $item['Stock']), $items));
+$late  = $isPending && $order['ExpectedDeliveryDate'] ? (int) floor((strtotime(localToday()) - strtotime(substr($order['ExpectedDeliveryDate'], 0, 10))) / 86400) : 0;
+$whom  = $order['Supplier'] ?? null;
 ?>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <?php echo $head; ?>
-  <title>Order <?php echo htmlspecialchars($orderID); ?> | Investorage</title>
+  <title>Order <?php echo $h($orderID); ?> | Investorage</title>
+  <link rel="stylesheet" href="<?php echo asset('css/order.css'); ?>">
 </head>
-<body>
-  <?php echo $navActive; ?>
+<body class="new">
+<?php echo $navActive; ?>
 
-  <main class="page">
-    <header class="page-header">
-      <div class="titles">
-        <a class="back-link" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
-        <h1>Order <span class="mono" style="font-size: inherit"><?php echo htmlspecialchars($orderID); ?></span></h1>
-      </div>
-      <a class="btn btn-secondary" href="exportOrder.php?<?php echo $downloadQuery('csv'); ?>"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
-      <a class="btn btn-secondary" href="exportOrder.php?<?php echo $downloadQuery('pdf'); ?>" target="_blank"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a>
-      <?php if ($isPending): ?>
-        <a class="btn btn-secondary" href="editOrder.php?orderID=<?php echo urlencode($orderID); ?>"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
-        <a class="btn btn-primary" href="receiveOrder.php?orderID=<?php echo urlencode($orderID); ?>"><i class="fas fa-check" aria-hidden="true"></i> Check it in</a>
-      <?php endif; ?>
-    </header>
+<main class="page">
+  <header class="page-header"><div class="titles">
+    <a class="back-link" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
+    <h1><?php echo $whom !== null ? 'Order from ' . $h($whom) : 'Order ' . $h($orderID); ?></h1></div>
+    <div class="head-actions">
+      <div class="dropdown"><button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">More</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <?php if ($mail): ?><li data-needs="orders"><a class="dropdown-item" href="<?php echo $h($mail); ?>">Email the supplier</a></li><?php endif; ?>
+          <li data-needs="orders"><a class="dropdown-item" href="regular.php?<?php echo $h(http_build_query(['order' => $orderID, 'way' => 'in'])); ?>">Repeat it regularly</a></li>
+          <li><a class="dropdown-item" href="exportOrder.php?<?php echo $downloadQuery('csv'); ?>">Download as spreadsheet</a></li>
+          <li><a class="dropdown-item" href="exportOrder.php?<?php echo $downloadQuery('pdf'); ?>" target="_blank">Open as PDF</a></li>
+        </ul></div>
+      <?php if ($isPending): ?><a data-needs="orders" class="btn btn-secondary" href="editOrder.php?orderID=<?php echo urlencode($orderID); ?>">Edit</a><?php endif; ?>
+      <a data-needs="orders" class="btn btn-secondary" href="newOrder.php?<?php echo $h(http_build_query(['again' => $orderID])); ?>">Order the same again</a>
+      <?php if ($isPending): ?><a data-needs="stock" class="btn btn-primary" href="receiveOrder.php?orderID=<?php echo urlencode($orderID); ?>">Check it in</a><?php endif; ?>
+    </div>
+  </header>
 
-    <section class="stat-tiles" aria-label="Order summary">
-      <div class="stat-tile">
-        <span>Status</span>
-        <div><?php echo $isPending ? '<span class="pill pill-watch">Awaiting delivery</span>' : '<span class="pill pill-ok">Received</span>'; ?></div>
-      </div>
-      <div class="stat-tile"><span>Placed</span><strong style="font-size: 1.125rem"><?php echo $formatDay($order['OrderDate']); ?></strong></div>
-      <div class="stat-tile">
-        <span><?php echo $isPending ? 'Expected' : 'Received'; ?></span>
-        <strong style="font-size: 1.125rem"><?php echo $formatDay($isPending ? $order['ExpectedDeliveryDate'] : $order['DateCompleted']); ?></strong>
-      </div>
-      <div class="stat-tile"><span>Total</span><strong>$<?php echo number_format((float) $order['TotalAmount'], 2); ?></strong></div>
-    </section>
+  <?php if ($late > 0 && can('orders')): ?>
+  <section class="late-note" aria-labelledby="lateTitle"><h2 id="lateTitle"><?php echo $late, $late === 1 ? ' day' : ' days'; ?> late</h2>
+    <p><?php echo $whom === null ? 'Add who it is from under Edit to have their phone number here.' : (($order['SupplierPhone'] ?? '') === '' && $mail === '' ? 'Add a phone number or email to ' . $h($whom) . ' to have it here.' : 'Ask ' . $h($whom) . ' where it is.'); ?></p>
+    <?php if (($order['SupplierPhone'] ?? '') !== ''): ?><a class="btn" href="tel:<?php echo $h(preg_replace('/[^0-9+*#,]/', '', $order['SupplierPhone'])); ?>">Call <?php echo $h($order['SupplierPhone']); ?></a><?php endif; ?>
+    <?php if ($mail): ?><a class="btn btn-secondary" href="mailto:<?php echo $h(str_replace('%40', '@', rawurlencode($order['SupplierEmail'])) . '?subject=' . rawurlencode("Where is order $orderID?") . '&body=' . rawurlencode("Hello,\r\n\r\nWe expected order $orderID on " . date('F j', strtotime($order['ExpectedDeliveryDate'])) . ", but it hasn't arrived. When can we expect it?\r\n\r\nThank you,\r\n" . ($_SESSION['userName'] ?? ''))); ?>">Email them</a><?php endif; ?>
+    <a class="btn btn-secondary" href="editOrder.php?orderID=<?php echo urlencode($orderID); ?>">Change the date</a></section>
+  <?php endif; ?>
 
-    <section class="panel" aria-label="Items in this order">
-      <div class="panel-bar"><h2 class="panel-title">Items</h2><span><?php echo count($items); ?> products</span></div>
-      <div class="table-wrap" tabindex="0">
-        <table class="data-table" style="min-width: 640px">
-          <thead>
-            <tr><th>Product</th><th>Category</th><th class="num">Price</th><th class="num">Quantity</th><th class="num">Line total</th></tr>
-          </thead>
-          <tbody>
-          <?php foreach ($items as $item):
-              $qty = (int) ($item['Quantity'] ?? $item['Stock']);
-          ?>
-            <tr>
-              <td>
-                <div style="font-weight: 600"><?php echo htmlspecialchars($item['Name']); ?></div>
-                <div class="cell-sub mono"><?php echo htmlspecialchars($item['SKU']); ?></div>
-              </td>
-              <td><?php echo htmlspecialchars($item['Category'] ?? ''); ?></td>
-              <td class="num">$<?php echo number_format((float) $item['SalesPrice'], 2); ?></td>
-              <td class="num"><?php echo number_format($qty); ?></td>
-              <td class="num">$<?php echo number_format((float) $item['SalesPrice'] * $qty, 2); ?></td>
-            </tr>
-          <?php endforeach; ?>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-
-  <?php echo $footer; ?>
+  <div class="one-order">
+    <div class="order-main">
+      <ul class="sheet order-lines" aria-label="Items in this order">
+        <?php foreach ($items as $item): $qty = (int) ($item['Quantity'] ?? $item['Stock']); ?>
+        <li><div><h2><?php echo own($item['Name']); ?></h2><p class="muted"><?php echo $h($item['SKU']); ?></p></div>
+          <span>$<?php echo number_format((float) $item['SalesPrice'], 2); ?></span><b><?php echo number_format($qty); ?></b></li>
+        <?php endforeach; ?>
+      </ul>
+      <?php if ($photos || can('stock')): ?><section aria-labelledby="photosTitle"><h2 id="photosTitle">Photos of the delivery</h2><p class="muted">Take some if a box is damaged, to show the supplier.</p><?php echo photoStrip('delivery', $orderID, $photos, 'the delivery', can('stock')); ?></section><?php endif; ?>
+    </div>
+    <dl class="panel panel-pad facts">
+      <div><dt>Status</dt><dd><?php echo !$isPending ? '<span class="pill pill-ok">Received</span>' : ($late > 0 ? '<span class="pill pill-low">' . $late . ($late === 1 ? ' day' : ' days') . ' late</span>' : '<span class="pill pill-watch">On its way</span>'); ?></dd></div>
+      <?php if ($whom !== null): ?><div><dt>Supplier</dt><dd><a href="contact.php?id=<?php echo (int) $order['ContactID']; ?>"><?php echo own($whom); ?></a></dd></div><?php endif; ?>
+      <div><dt>Ordered</dt><dd><?php echo timeHere($order['OrderDate']); ?></dd></div>
+      <div><dt><?php echo $isPending ? 'Expected' : 'Received'; ?></dt><dd><?php echo $isPending ? $formatDay($order['ExpectedDeliveryDate']) : ($order['DateCompleted'] ? timeHere($order['DateCompleted']) : '–'); ?></dd></div>
+      <div><dt>Units</dt><dd><?php echo number_format($units); ?></dd></div>
+      <div><dt>Total</dt><dd>$<?php echo number_format((float) $order['TotalAmount'], 2); ?></dd></div>
+      <div><dt>Order number</dt><dd><?php echo $h($orderID); ?></dd></div>
+    </dl>
+  </div>
+</main>
+<?php include 'includes/flash.php'; ?>
+<script src="<?php echo asset('js/photos.js'); ?>"></script>
 </body>
 </html>

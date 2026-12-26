@@ -15,9 +15,6 @@ function backToSpot($spotID, $key, $text) {
     header("Location: ../warehouseMap.php?" . http_build_query(['spot' => $spotID, $key => $text]));
     exit();
 }
-if (strtolower($_SESSION['Role'] ?? '') !== 'admin') {
-    backToSpot($spotID, 'error', 'Only admins can rename spots.');
-}
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $code === '' || mb_strlen($code) > 40) {
     backToSpot($spotID, 'error', 'Enter a name of up to 40 characters.');
 }
@@ -25,6 +22,7 @@ try {
     $stmt = $conn->prepare("UPDATE Spots SET Code = ? WHERE SpotID = ? AND GroupID = ?");
     $stmt->bind_param("sii", $code, $spotID, $GroupID);
     $stmt->execute();
+    if ($stmt->affected_rows) note($conn, 'map', "Renamed a spot to $code");
 } catch (mysqli_sql_exception $e) {
     if ($e->getCode() === 1062) {
         backToSpot($spotID, 'error', "Another spot is already called $code.");

@@ -4,6 +4,8 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/inventoryReturn.php';
 include '../includes/orderRules.php';
+include '../includes/orderSave.php';
+include '../includes/contacts.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -27,15 +29,17 @@ $prices     = (array) ($_POST['price'] ?? []);
 $skus       = (array) ($_POST['sku'] ?? []);
 $expected   = (string) ($_POST['expectedDate'] ?? '');
 
-// Expected delivery: a real date, today or later
-$date = DateTime::createFromFormat('!Y-m-d', $expected);
-if (!$date || $date->format('Y-m-d') !== $expected || $expected < localToday()) {
+if (!futureDate($expected)) {
     backToList($returnQuery, 'Choose an expected delivery date of today or later.');
 }
 
+$supplier = contactName($_POST['supplier'] ?? '');
+if ($supplier === null) {
+    backToList($returnQuery, "The supplier's name can have up to 190 characters.");
+}
+
 $lines = [];
-$total = 0.0;
-$lookup = $conn->prepare("SELECT Name, Category, Description, LowStockWarning FROM Inventory WHERE SKU = ? AND GroupID = ?");
+$lookup = $conn->prepare("SELECT Name, Category, Description, LowStockWarning, SupplierID FROM Inventory WHERE SKU = ? AND GroupID = ?");
 foreach ($quantities as $n => $qtyText) {
     $sku = (string) ($skus[$n] ?? $n);
     $qtyText = trim((string) $qtyText);
@@ -60,7 +64,6 @@ foreach ($quantities as $n => $qtyText) {
 
     $qty = (int) $qtyText;
     $price = round((float) $priceText, 2);
-    $total += $qty * $price;
     $lines[] = $item + ['SKU' => $sku, 'qty' => $qty, 'price' => $price];
 }
 $lookup->close();
@@ -69,32 +72,18 @@ if (empty($lines)) {
     backToList($returnQuery, 'Pick at least one item to reorder.');
 }
 
-$orderID = 'ORD' . strtoupper(randomCode());
-$total = round($total, 2);
-$expectedDateTime = $expected . ' 00:00:00';
-
 try {
-    $conn->begin_transaction();
-
-    $order = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, TotalAmount, UserID) VALUES (?, NOW(), 'pending', ?, ?, ?)");
-    $order->bind_param("ssdi", $orderID, $expectedDateTime, $total, $User_Id);
-    $order->execute();
-    $order->close();
-
-    $lineInsert = $conn->prepare("
-        INSERT INTO OrderItems (OrderID, SKU, Name, Category, Description, SalesPrice, Stock, LowStockWarning, Status, User_Id, Quantity)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Ordered', ?, ?)
-    ");
+    // One supplier for all of it, or an order for each item's usual one
+    $chosen = contactNamed($conn, $GroupID, 'supplier', $supplier);
+    $orders = [];
     foreach ($lines as $line) {
-        $low = (int) $line['LowStockWarning'];
-        $description = $line['Description'] ?? '';
-        $lineInsert->bind_param("sssssdiiii", $orderID, $line['SKU'], $line['Name'], $line['Category'], $description, $line['price'], $line['qty'], $low, $User_Id, $line['qty']);
-        $lineInsert->execute();
+        $from = $chosen ?? ($line['SupplierID'] ? (int) $line['SupplierID'] : null);
+        $orders[(int) $from] ??= ['ORD' . strtoupper(randomCode()), $from, []];
+        $orders[(int) $from][2][] = $line;
     }
-    $lineInsert->close();
-    $conn->commit();
+    saveNewOrders($conn, array_values($orders), $expected, $User_Id);
+    foreach ($orders as [$number, , $some]) note($conn, 'orders', "Placed order $number to restock " . count($some) . (count($some) === 1 ? ' item' : ' items'));
 } catch (mysqli_sql_exception $e) {
-    $conn->rollback();
     error_log("createRestockOrder.php: " . $e->getMessage());
     backToList($returnQuery, 'Something went wrong creating the order. Nothing was saved.');
 }
@@ -103,6 +92,8 @@ $conn->close();
 $count = count($lines);
 header("Location: ../orderManagement.php?" . http_build_query([
     'status'  => 'pending',
-    'message' => "Created restock order $orderID for $count " . ($count === 1 ? 'item' : 'items') . ". Mark it received when it arrives.",
+    'message' => count($orders) === 1
+        ? 'Created restock order ' . reset($orders)[0] . " for $count " . ($count === 1 ? 'item' : 'items') . '. Mark it received when it arrives.'
+        : 'Created ' . count($orders) . " orders for $count items, one for each supplier.",
 ]));
 exit();

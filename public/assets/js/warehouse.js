@@ -4,7 +4,9 @@
   const wide = () => innerWidth > 991, read = doc => JSON.parse(doc.getElementById('mapData').textContent);
   let data = read(document), flat = false, asked = 0;
   // The names of the places to go to come from the page, so a click on the map is the same as its link
-  const here = () => new URLSearchParams(location.search), link = changes => { const p = new URLSearchParams(); for (const k of ['q', 'item']) if (here().get(k)) p.set(k, here().get(k)); for (const k in changes) p.set(k, changes[k]); return 'warehouseMap.php?' + p; };
+  const here = () => new URLSearchParams(location.search), link = changes => { const p = new URLSearchParams(); for (const k of ['q', 'item', 'show']) if (here().get(k)) p.set(k, here().get(k)); for (const k in changes) p.set(k, changes[k]); return 'warehouseMap.php?' + p; };
+
+  const with_ = params => { if (here().get('show')) params.show = here().get('show'); return 'warehouseMap.php?' + new URLSearchParams(params); };   // without the search
 
   const model = createMap($('scene'), $('names'), {
     free: () => wide() ? [$('side').offsetWidth, $('panel').hidden ? 0 : $('panel').offsetWidth + 20] : [0, 0],
@@ -25,9 +27,9 @@
   async function go(url, back) {
     if (!model) { location.href = url; return; }
     const mine = ++asked, u = new URL(url, location.href), focus = document.activeElement, at = focus && focus.dataset ? focus.dataset.at : null, moved = !back && focus && focus.closest('#side, #panel');
-    let doc; try { const ask = new URL(u); ask.searchParams.set('have', data.building === null ? 'site' : data.building); const answer = await fetch(ask); if (!answer.ok || answer.redirected) throw 0; doc = new DOMParser().parseFromString(await answer.text(), 'text/html'); if (!doc.getElementById('mapData')) throw 0; } catch (e) { location.href = u; return; }
+    let doc; try { const ask = new URL(u); ask.searchParams.set('have', (data.building === null ? 'site' : data.building) + (data.show || '')); const answer = await fetch(ask); if (!answer.ok || answer.redirected) throw 0; doc = new DOMParser().parseFromString(await answer.text(), 'text/html'); if (!doc.getElementById('mapData')) throw 0; } catch (e) { location.href = u; return; }
     if (mine !== asked) return;   // something else was picked meanwhile
-    const next = read(doc), inside = $('panel').hidden; for (const id of ['side', 'panel']) $(id).replaceWith(document.adoptNode(doc.getElementById(id)));
+    const next = read(doc), inside = $('panel').hidden; for (const id of ['side', 'panel']) $(id).replaceWith(document.adoptNode(doc.getElementById(id))); addScanButtons();
     document.title = doc.title; if (!back) history.pushState(null, '', u);
     if (next.areas) { data = next; model.load(next); } model.show(next.pick); after();
     const title = document.querySelector('#spot h3') || document.querySelector('#panel h2') || document.querySelector('#side h1'); $('said').textContent = title.textContent;
@@ -36,8 +38,8 @@
   }
   addEventListener('popstate', () => go(location.href, true));
   map.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); if (a && model && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(a.href); } const b = e.target.closest('.move-btn'); if (b) move(b.dataset); });
-  map.addEventListener('change', e => { if (e.target.id === 'jump' && e.target.value) go('warehouseMap.php?area=' + e.target.value); });
-  map.addEventListener('submit', e => { if (!model || !e.target.matches('.map-search')) return; e.preventDefault(); const q = $('q').value.trim(); go(q ? 'warehouseMap.php?' + new URLSearchParams({ q }) : link({}).replace(/\?.*/, data.building === null ? '' : '?building=' + data.building)); });
+  map.addEventListener('change', e => { if (e.target.id === 'jump' && e.target.value) go(with_({ area: e.target.value })); });
+  map.addEventListener('submit', e => { if (!model || !e.target.matches('.map-search')) return; e.preventDefault(); const q = $('q').value.trim(); go(with_(q ? { q } : data.building === null ? {} : { building: data.building })); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('moveDialog').open) { const x = document.querySelector('[data-close]'); if (x && !/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) go(x.href); } });
   if (model) $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ({ in: () => model.zoom(.7), out: () => model.zoom(1.43), right: () => model.turn(Math.PI / 4), all: () => model.home(), flat: () => { flat = !flat; b.setAttribute('aria-pressed', flat); model.from3d(flat); $('tools').querySelector('[data-do=right]').disabled = flat; } })[b.dataset.do](); });
 

@@ -32,10 +32,24 @@ set_exception_handler(function (Throwable $e) {
     plainPage(500, 'Something went wrong', 'That didn\'t work. Please go back and try again. If it keeps happening, sign out and back in.');
 });
 
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' || ($_SERVER['SERVER_PORT'] ?? '') === '443';
+// On a real address, always the secure one. The cookie is there for a server that doesn't say it is on
+// HTTPS: that is tried once, instead of going round forever.
+if ($isHttps) {
+    header('Strict-Transport-Security: max-age=86400');
+    if (isset($_COOKIE['httpsTried'])) {
+        setcookie('httpsTried', '', ['expires' => 1, 'path' => '/']);
+    }
+} elseif (in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true) && !isset($_COOKIE['httpsTried'])
+    && preg_match('/^([a-z0-9-]+\.)+[a-z]{2,}(?=:80$|$)/iD', $_SERVER['HTTP_HOST'] ?? '', $host) && !preg_match('/\.(local|localhost|test|lan|home|internal)$/i', $host[0])) {
+    setcookie('httpsTried', '1', ['expires' => time() + 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
+    header('Location: https://' . $host[0] . ($_SERVER['REQUEST_URI'] ?? '/'), true, 302);
+    exit();
+}
+
 // Session cookie: not readable by scripts, not sent on cross-site requests, HTTPS-only when the site is on HTTPS
 if (session_status() === PHP_SESSION_NONE) {
-    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
     ini_set('session.use_strict_mode', '1');
     ini_set('session.gc_maxlifetime', '3600');
     session_set_cookie_params([
@@ -48,10 +62,12 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Security headers: no framing (clickjacking), no MIME sniffing, no full URLs leaked to other sites
+// Security headers: nothing loaded from or sent to other sites, no framing (clickjacking), no MIME sniffing,
+// no full URLs leaked. The barcode reader is WebAssembly.
 if (!headers_sent()) {
     header('X-Frame-Options: DENY');
-    header("Content-Security-Policy: frame-ancestors 'none'");
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+        . "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: strict-origin-when-cross-origin');
 }
@@ -118,9 +134,36 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 // The day it is where the user is, as Y-m-d. The server's own clock can already be on tomorrow.
 // assets/js/forms.js sends the browser's time zone; without it, the server's day has to do.
 function localToday() {
-    $zone = $_COOKIE['timeZone'] ?? '';
-    if (!is_string($zone) || !in_array($zone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
-        $zone = date_default_timezone_get();
+    return (new DateTime('now', new DateTimeZone(userZone())))->format('Y-m-d');
+}
+
+// The database keeps every time in UTC (includes/connection.php). These show one where the user is.
+function timeHere($stored, $format = 'M j, Y') {
+    return (new DateTime($stored, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(userZone()))->format($format);
+}
+
+// Short: the year only when it isn't this one
+function dayHere($stored) {
+    return timeHere($stored, timeHere($stored, 'Y') === substr(localToday(), 0, 4) ? 'M j' : 'M j, Y');
+}
+
+// When a day starts where the user is, as the database keeps it. $plus 1 is the start of the day after.
+function dayStart($day, $plus = 0) {
+    return (new DateTime($day, new DateTimeZone(userZone())))->modify("+$plus days")->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+}
+
+// How far the user's clock is from UTC, in seconds
+function zoneOffset() {
+    return (new DateTime('now', new DateTimeZone(userZone())))->getOffset();
+}
+
+function userZone() {
+    static $zone = null;
+    if ($zone === null) {
+        $zone = $_COOKIE['timeZone'] ?? '';
+        if (!is_string($zone) || !in_array($zone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
+            $zone = date_default_timezone_get();
+        }
     }
-    return (new DateTime('now', new DateTimeZone($zone)))->format('Y-m-d');
+    return $zone;
 }

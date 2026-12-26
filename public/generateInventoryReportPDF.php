@@ -9,7 +9,7 @@ if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
 }
 
 $User_Id = $_SESSION["userID"];
-$GroupID = $_SESSION["GroupID"]; // This was missing!
+$GroupID = $_SESSION["GroupID"]; 
 $userName = $_SESSION["userName"];
 $warehouseName = 'Main Warehouse'; // default fallback
 
@@ -30,14 +30,13 @@ if ($stmt) {
     $stmt->close();
 }
 
-// Date range for the summary: the period chosen on the reports page, or all time
-$parseDate = function ($value) {
-    $d = DateTime::createFromFormat('Y-m-d H:i:s', (string) $value);
-    return $d && $d->format('Y-m-d H:i:s') === $value ? $value : null;
-};
-$dateFrom = $parseDate($_POST['date_from'] ?? '') ?? '1970-01-01 00:00:00';
-$dateTo   = $parseDate($_POST['date_to'] ?? '') ?? date("Y-m-d H:i:s");
-$periodLabel = $dateFrom === '1970-01-01 00:00:00' ? 'All time' : substr($dateFrom, 0, 10) . ' to ' . substr($dateTo, 0, 10);
+include 'includes/picking.php';
+include 'includes/history.php';
+include 'includes/report.php';
+$period      = reportPeriod($_POST);
+$periodLabel = $period['label'];
+// The built-in PDF letters only know Windows' own set
+$plain = fn($text) => (string) iconv('UTF-8', 'windows-1252//TRANSLIT//IGNORE', (string) $text);
 
 class PDF extends FPDF
 {
@@ -53,9 +52,9 @@ class PDF extends FPDF
         $this->Ln(2);
         $this->SetFont('Arial', '', 11);
         $this->Cell(0, 8, 'Warehouse: ' . $this->warehouseName, 0, 1);
-        $this->Cell(0, 8, 'Exported By: ' . $this->exportedBy, 0, 1);
+        $this->Cell(0, 8, 'Made by: ' . $this->exportedBy, 0, 1);
         $this->Cell(0, 8, 'Period: ' . $this->periodLabel, 0, 1);
-        $this->Cell(0, 8, 'Generated: ' . date('Y-m-d H:i:s'), 0, 1);
+        $this->Cell(0, 8, 'Made on: ' . timeHere('now', 'M j, Y, H:i'), 0, 1);
         $this->Ln(5);
     }
 
@@ -116,27 +115,23 @@ class PDF extends FPDF
         }
     }
 
-    function SummaryTable($imports, $exports)
+    function SummaryTable(array $flow)
     {
         $this->SetFont('Arial', 'B', 10);
-        $this->Cell(40, 7, 'Type', 1, 0, 'C');
-        $this->Cell(40, 7, '# of Orders', 1, 0, 'C');
-        $this->Cell(40, 7, 'Total Items', 1, 0, 'C');
-        $this->Cell(60, 7, 'Total Value', 1, 0, 'C');
+        foreach (['', 'Orders', 'Units', 'Value'] as $title) $this->Cell(45, 7, $title, 1, 0, 'C');
         $this->Ln();
-
         $this->SetFont('Arial', '', 10);
-
-        $this->Cell(40, 7, 'Imports', 1);
-        $this->Cell(40, 7, $imports['count'] ?? 0, 1, 0, 'R');
-        $this->Cell(40, 7, $imports['totalItems'] ?? 0, 1, 0, 'R');
-        $this->Cell(60, 7, "$" . number_format($imports['totalValue'] ?? 0, 2), 1, 0, 'R');
-        $this->Ln();
-
-        $this->Cell(40, 7, 'Exports', 1);
-        $this->Cell(40, 7, $exports['count'] ?? 0, 1, 0, 'R');
-        $this->Cell(40, 7, $exports['totalItems'] ?? 0, 1, 0, 'R');
-        $this->Cell(60, 7, "$" . number_format($exports['totalValue'] ?? 0, 2), 1, 0, 'R');
+        foreach (['in' => 'Received', 'out' => 'Sent'] as $way => $name) {
+            $this->Cell(45, 7, $name, 1);
+            $this->Cell(45, 7, number_format($flow[$way]['n']), 1, 0, 'R');
+            $this->Cell(45, 7, number_format($flow[$way]['units']), 1, 0, 'R');
+            $this->Cell(45, 7, '$' . number_format($flow[$way]['value'], 2), 1, 0, 'R');
+            $this->Ln();
+        }
+        $this->Cell(45, 7, 'Came back', 1);
+        $this->Cell(45, 7, number_format($flow['back']['n']), 1, 0, 'R');
+        $this->Cell(45, 7, number_format($flow['back']['units']), 1, 0, 'R');
+        $this->Cell(45, 7, '', 1);
         $this->Ln();
     }
 }
@@ -159,73 +154,25 @@ try {
     $isCut = count($inventory) > 2000;   // about 60 pages; nobody prints more
     $inventory = array_slice($inventory, 0, 2000);
 
-    // --- Fetch Recent Inventory Changes ---
-    $stmt = $conn->prepare("
-        SELECT
-            il.SKU,
-            CASE
-                WHEN il.ChangeType IN ('removeAll','removeSelected') THEN 'Removed'
-                ELSE il.ChangeType
-            END AS ChangeType,
-            il.OldValue,
-            il.NewValue,
-            il.CreatedAt,
-            il.User_Id AS Actor
-        FROM inventory_log il
-        WHERE il.User_Id IN (SELECT UserID FROM RoleAccess WHERE GroupID = ?)
-        ORDER BY il.CreatedAt DESC
-        LIMIT 50
-    ");
-    if (!$stmt) {
-        throw new Exception("Prepare failed for inventory log: " . $conn->error);
-    }
-    $stmt->bind_param('i', $GroupID);
-    $stmt->execute();
-    $logRows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-    $stmt->close();
-
-    // --- Fetch Imports Summary ---
-    $queryImport = "SELECT COUNT(DISTINCT OrderID) as count, SUM(Quantity) as totalItems, SUM(SalesPrice*Quantity) as totalValue 
-                    FROM OrderItems 
-                    WHERE OrderID IN (
-                        SELECT OrderID FROM Orders
-                        WHERE UserID IN (SELECT UserID FROM RoleAccess WHERE GroupID = ?) AND OrderDate BETWEEN ? AND ?
-                    )";
-    $stmt = $conn->prepare($queryImport);
-    if (!$stmt) {
-        throw new Exception("Prepare failed for import summary: " . $conn->error);
-    }
-    $stmt->bind_param("iss", $GroupID, $dateFrom, $dateTo);
-    $stmt->execute();
-    $import = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-
-    // --- Fetch Exports Summary ---
-    $queryExport = "SELECT COUNT(ExportOrderID) as count, SUM(TotalItems) as totalItems, SUM(TotalValue) as totalValue 
-                    FROM ExportOrders 
-                    WHERE GroupID = ? AND ExportDate BETWEEN ? AND ?";
-    $stmt = $conn->prepare($queryExport);
-    if (!$stmt) {
-        throw new Exception("Prepare failed for export summary: " . $conn->error);
-    }
-    $stmt->bind_param("iss", $GroupID, $dateFrom, $dateTo);
-    $stmt->execute();
-    $export = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
+    // Letters the PDF can print
+    $inventory = array_map(fn($row) => array_map($plain, $row), $inventory);
+    $logRows   = array_map(fn($row) => array_map($plain, ['SKU' => $row['SKU'], 'ChangeType' => CHANGE_NAMES[$row['ChangeType']] ?? $row['ChangeType'], 'OldValue' => $row['OldValue'],
+        'NewValue' => changeText($row['ChangeType'], $row['NewValue']), 'CreatedAt' => timeHere($row['CreatedAt'], 'M j, Y, H:i'), 'Actor' => $row['userName']]), reportChanges($conn, $GroupID, $period, 50));
+    $flow = reportFlow($conn, $GroupID, $period);
 
     $conn->close();
 
     // --- Generate PDF Report ---
     $pdf = new PDF();
-    $pdf->warehouseName = $warehouseName;
-    $pdf->exportedBy = $userName;
+    $pdf->warehouseName = $plain($warehouseName);
+    $pdf->exportedBy = $plain($userName);
     $pdf->periodLabel = $periodLabel;
     $pdf->AddPage();
 
     // Current Inventory Section
-    $pdf->SectionTitle('Current Inventory (' . ($isCut ? 'first 2,000 items, download the CSV for all' : count($inventory) . ' items') . ')');
+    $pdf->SectionTitle('Inventory (' . ($isCut ? 'first 2,000 items, download the CSV for all' : count($inventory) . ' items') . ')');
     if (!empty($inventory)) {
-        $pdf->FancyTable(['SKU', 'Name', 'Category', 'Stock', 'Low Stock', 'Price'], $inventory);
+        $pdf->FancyTable(['SKU', 'Name', 'Category', 'Stock', 'Warn at', 'Price'], $inventory);
     } else {
         $pdf->SetFont('Arial', 'I', 10);
         $pdf->Cell(0, 10, 'No inventory items found.', 0, 1);
@@ -233,21 +180,21 @@ try {
 
     // Recent Changes Section
     $pdf->Ln(10);
-    $pdf->SectionTitle('Recent Inventory Changes (' . count($logRows) . ' entries)');
+    $pdf->SectionTitle('What changed (' . count($logRows) . ' lines)');
     if (!empty($logRows)) {
-        $pdf->LogTable(['SKU', 'Type', 'Old Value', 'New Value', 'Time', 'User ID'], $logRows);
+        $pdf->LogTable(['SKU', 'Type', 'Before', 'After', 'When', 'By'], $logRows);
     } else {
         $pdf->SetFont('Arial', 'I', 10);
-        $pdf->Cell(0, 10, 'No recent changes found.', 0, 1);
+        $pdf->Cell(0, 10, 'Nothing changed in this time.', 0, 1);
     }
 
     // Summary Section
     $pdf->Ln(10);
-    $pdf->SectionTitle('Imports & Exports Summary');
-    $pdf->SummaryTable($import, $export);
+    $pdf->SectionTitle('Received and sent');
+    $pdf->SummaryTable($flow);
 
     // Output PDF
-    $pdf->Output("I", "Inventory_Report_" . date('Y-m-d') . ".pdf");
+    $pdf->Output("I", "Inventory_Report_" . localToday() . ".pdf");
 
 } catch (Exception $e) {
     // Log the error and show user-friendly message
@@ -255,10 +202,6 @@ try {
     
     // Return proper HTTP response
     http_response_code(500);
-    echo json_encode([
-        'error' => true,
-        'message' => 'Failed to generate report: ' . $e->getMessage()
-    ]);
-    exit();
+    exit('The report could not be made. Go back and try again.');
 }
 ?>

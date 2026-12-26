@@ -31,7 +31,10 @@ while ($row = $result->fetch_assoc()) {
     $items[] = $row;
 }
 $stmt->close();
+include 'includes/contacts.php';
+$suppliers = contactOptions($conn, (int) $_SESSION['GroupID'], 'supplier', 'suppliers');
 mysqli_close($conn);
+include 'includes/orderSave.php';
 $statusOptions = ['In-Stock', 'Ordered', 'Backordered', 'Reserved', 'Dropped'];
 $isPending = $order['OrderStatus'] === 'pending';
 ?>
@@ -41,50 +44,9 @@ $isPending = $order['OrderStatus'] === 'pending';
 <head>
     <?php echo $head; ?>
     <title>Edit order <?php echo htmlspecialchars($orderID); ?> | Investorage</title>
-    <style>
-        .edit-table input.form-control,
-        .edit-table select.form-select {
-            min-height: 40px;
-            padding: 6px 10px;
-            font-size: 0.875rem;
-        }
-
-        .edit-table td {
-            padding: 10px 8px;
-        }
-
-        .edit-table .col-num {
-            width: 110px;
-        }
-
-        .save-bar {
-            position: sticky;
-            bottom: 0;
-            z-index: 5;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 14px 20px;
-            border-top: 1px solid var(--border-color);
-            border-radius: 0 0 14px 14px;
-            background: var(--card-bg);
-        }
-
-        .save-bar .total {
-            font-size: 0.875rem;
-            color: var(--text-secondary);
-        }
-
-        .save-bar .total strong {
-            font-size: 1.125rem;
-            color: var(--text-primary);
-            font-variant-numeric: tabular-nums;
-        }
-    </style>
+    <link rel="stylesheet" href="<?php echo asset('css/orders.css'); ?>">
 </head>
-<body>
+<body class="new">
     <?php echo $navActive; ?>
 
     <main class="page">
@@ -93,26 +55,32 @@ $isPending = $order['OrderStatus'] === 'pending';
                 <a class="back-link" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
                 <h1>Edit order <span class="mono" style="font-size: inherit"><?php echo htmlspecialchars($orderID); ?></span></h1>
             </div>
-            <?php echo $isPending ? '<span class="pill pill-watch">Awaiting delivery</span>' : '<span class="pill pill-ok">Received</span>'; ?>
+            <?php echo $isPending ? '<span class="pill pill-watch">On the way</span>' : '<span class="pill pill-ok">Received</span>'; ?>
         </header>
 
         <?php if (!$isPending): ?>
             <div class="alert alert-warning mb-0" role="note">
-                This order has already been received, so its items are in inventory. Changes here only correct the order record.
+                This order was received, so its items are in your stock. What you change here only corrects the order.
             </div>
         <?php endif; ?>
 
         <form action="actions/updateOrder.php" method="post" id="orderForm" class="panel">
             <?php echo csrfField(); ?>
             <input type="hidden" name="orderID" value="<?php echo htmlspecialchars($orderID); ?>">
+            <input type="hidden" name="seen" value="<?php echo orderMark($items); ?>">
+            <div class="panel-pad" style="max-width: 600px">
+                <label class="form-label" for="supplier">Who is it from?</label>
+                <input class="form-control" type="text" id="supplier" name="supplier" maxlength="190" autocomplete="off" list="suppliers" value="<?php echo own($order['Supplier'] ?? ''); ?>">
+                <?php echo $suppliers; ?>
+            </div>
             <div class="panel-bar">
                 <h2 class="panel-title">Items</h2>
-                <span>Quantity is what will be added to inventory when the order is marked received.</span>
+                <span>What you ordered. Checking it in adds what really came to your stock.</span>
             </div>
 
             <?php if (!empty($items)): ?>
             <div class="table-wrap" tabindex="0">
-                <table class="data-table edit-table" style="min-width: 980px">
+                <table class="data-table edit-table">
                     <thead>
                         <tr>
                             <th>SKU</th>
@@ -131,13 +99,13 @@ $isPending = $order['OrderStatus'] === 'pending';
                             $quantity = $item['Quantity'] ?? $item['Stock'];
                         ?>
                         <tr>
-                            <td><input type="text" name="<?php echo $field('SKU'); ?>" class="form-control mono" aria-label="SKU" value="<?php echo htmlspecialchars($item['SKU']); ?>" required></td>
-                            <td><input type="text" name="<?php echo $field('Name'); ?>" class="form-control" aria-label="Name" value="<?php echo htmlspecialchars($item['Name']); ?>" required></td>
-                            <td><input type="text" name="<?php echo $field('Category'); ?>" class="form-control" aria-label="Category" value="<?php echo htmlspecialchars($item['Category'] ?? ''); ?>"></td>
-                            <td><input type="number" step="0.01" min="0" name="<?php echo $field('SalesPrice'); ?>" class="form-control price-input" aria-label="Unit cost" value="<?php echo htmlspecialchars($item['SalesPrice']); ?>" required></td>
-                            <td><input type="number" step="1" min="0" name="<?php echo $field('Stock'); ?>" class="form-control qty-input" aria-label="Quantity" value="<?php echo htmlspecialchars($quantity); ?>" required></td>
-                            <td><input type="number" step="1" min="0" name="<?php echo $field('LowStockWarning'); ?>" class="form-control" aria-label="Low-stock warning level" value="<?php echo htmlspecialchars($item['LowStockWarning']); ?>" required></td>
-                            <td>
+                            <td data-label="SKU"><input type="text" name="<?php echo $field('SKU'); ?>" class="form-control mono" aria-label="SKU" value="<?php echo htmlspecialchars($item['SKU']); ?>" required></td>
+                            <td data-label="Name"><input type="text" name="<?php echo $field('Name'); ?>" class="form-control" aria-label="Name" value="<?php echo own($item['Name']); ?>" required></td>
+                            <td data-label="Category"><input type="text" name="<?php echo $field('Category'); ?>" class="form-control" aria-label="Category" value="<?php echo own($item['Category'] ?? ''); ?>"></td>
+                            <td data-label="Unit cost"><input type="number" step="0.01" min="0" name="<?php echo $field('SalesPrice'); ?>" class="form-control price-input" aria-label="Unit cost" value="<?php echo htmlspecialchars($item['SalesPrice']); ?>" required></td>
+                            <td data-label="Quantity"><input type="number" step="1" min="0" name="<?php echo $field('Stock'); ?>" class="form-control qty-input" aria-label="Quantity" value="<?php echo htmlspecialchars($quantity); ?>" required></td>
+                            <td data-label="Warn at"><input type="number" step="1" min="0" name="<?php echo $field('LowStockWarning'); ?>" class="form-control" aria-label="Low-stock warning level" value="<?php echo htmlspecialchars($item['LowStockWarning']); ?>" required></td>
+                            <td data-label="Status">
                                 <select name="<?php echo $field('Status'); ?>" class="form-select" aria-label="Status">
                                     <?php
                                     $options = in_array($item['Status'], $statusOptions, true) ? $statusOptions : array_merge([$item['Status']], $statusOptions);
@@ -145,14 +113,14 @@ $isPending = $order['OrderStatus'] === 'pending';
                                         <option value="<?php echo htmlspecialchars($option); ?>" <?php echo $option === $item['Status'] ? 'selected' : ''; ?>><?php echo htmlspecialchars($option); ?></option>
                                     <?php endforeach; ?>
                                 </select>
-                                <input type="hidden" name="<?php echo $field('Description'); ?>" value="<?php echo htmlspecialchars($item['Description'] ?? ''); ?>">
+                                <input type="hidden" name="<?php echo $field('Description'); ?>" value="<?php echo own($item['Description'] ?? ''); ?>">
                                 <input type="hidden" name="<?php echo $field('id'); ?>" value="<?php echo htmlspecialchars($item['id']); ?>">
                             </td>
                             <td>
                                 <button type="submit" formaction="actions/removeOrderItem.php" formnovalidate name="itemID"
                                         value="<?php echo htmlspecialchars($item['id']); ?>" class="btn-icon danger"
-                                        aria-label="Remove <?php echo htmlspecialchars($item['Name']); ?> from this order" title="Remove from order"
-                                        data-confirm="Remove <?php echo htmlspecialchars($item['Name']); ?> from this order?">
+                                        aria-label="Remove <?php echo own($item['Name']); ?> from this order" title="Remove from order"
+                                        data-confirm="Remove <?php echo own($item['Name']); ?> from this order?">
                                     <i class="fas fa-trash-alt" aria-hidden="true"></i>
                                 </button>
                             </td>
@@ -170,7 +138,7 @@ $isPending = $order['OrderStatus'] === 'pending';
 
             <div class="save-bar">
                 <span class="total">Order total <strong id="orderTotal">$<?php echo number_format((float) $order['TotalAmount'], 2); ?></strong></span>
-                <div class="d-flex gap-2">
+                <div class="d-flex flex-wrap gap-2">
                     <a href="orderManagement.php" class="btn btn-secondary">Cancel</a>
                     <button type="submit" class="btn btn-primary"<?php echo empty($items) ? ' disabled' : ''; ?>>Save changes</button>
                 </div>

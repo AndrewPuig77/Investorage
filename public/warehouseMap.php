@@ -5,6 +5,9 @@ require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
 include 'includes/spots.php';
+include 'includes/codes.php';
+include 'includes/scene.php';
+include 'includes/sales.php';
 
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
     header("Location: logIn.php");
@@ -13,13 +16,13 @@ if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
 const BAYS_AT_ONCE = 16;   // a longer rack is shown in parts
 
 $GroupID    = (int) $_SESSION["GroupID"];
-$isAdmin    = strtolower($_SESSION['Role'] ?? '') === 'admin';
 $text       = fn($key) => is_string($_GET[$key] ?? null) ? trim($_GET[$key]) : '';
 $q          = $text('q');
 $itemSku    = $text('item');
 $areaID     = (int) $text('area');
 $spotID     = (int) $text('spot');
 $buildingID = (int) $text('building');
+$show       = in_array($text('show'), ['empty', 'busy'], true) ? $text('show') : '';   // colours the shelves
 $have       = $text('have');   // the building the browser has already drawn
 
 $fetch = function ($sql, $types, ...$params) use ($conn) {
@@ -54,7 +57,7 @@ if ($itemSku !== '') {
 } elseif ($q !== '') {
     $spotHits = findSpots($conn, $GroupID, $q);
     if (!$spotHits) {
-        $matches = $fetch("$findItem SKU = ?", "is", $GroupID, $q);
+        $matches = $fetch("$findItem InventoryID IN (" . idsByCode($conn, $GroupID, $q) . ")", "i", $GroupID);
     }
     if (!$spotHits && !$matches) {
         $like     = '%' . addcslashes($q, '%_\\') . '%';
@@ -158,28 +161,26 @@ $scene = [
     'pick'     => ['area' => $areaID ?: null, 'spot' => $spot && (int) $spot['AreaID'] === $areaID ? [(int) $spot['Bay'], (int) $spot['Shelf']] : null,
                    'lit' => array_map(fn($s) => [(int) $s['AreaID'], (int) $s['Bay'], (int) $s['Shelf']], $lit)],
 ];
-if ($buildings && $have !== ($building ? (string) $buildingID : 'site')) {
-    $scene['shelf']     = SHELF_HEIGHT;
-    $scene['buildings'] = array_map(fn($b) => ['id' => (int) $b['BuildingID'], 'name' => $b['Name'], 'code' => $b['ShortCode'], 'w' => (int) $b['Width'], 'd' => (int) $b['Depth'], 'x' => (int) $b['SiteX'], 'y' => (int) $b['SiteY'], 'lit' => $litBuildings[$b['BuildingID']] ?? 0], array_values($buildings));
-    $scene['areas']     = [];
-    foreach ($areas as $a) {
-        if ($building && (int) $a['BuildingID'] !== $buildingID) continue;
-        $scene['areas'][] = ['id' => (int) $a['AreaID'], 'b' => (int) $a['BuildingID'], 'name' => $a['Name'], 'code' => $a['ShortCode'], 'kind' => $a['Kind'], 'x' => (int) $a['PosX'], 'y' => (int) $a['PosY'],
-            'w' => (int) $a['Width'], 'd' => (int) $a['Depth'], 'bays' => (int) $a['Bays'], 'shelves' => (int) $a['Shelves'], 'facing' => $a['Facing'], 'sh' => $a['ShelfHeight'] === null ? null : (int) $a['ShelfHeight']];
+$busy = $show === 'busy' ? busySpots($conn, $GroupID, $buildingID) : [];
+if ($buildings && $have !== ($building ? (string) $buildingID : 'site') . $show) {
+    $scene += mapScene($conn, $buildings, $areas, $buildingID, $litBuildings) + ['show' => $show, 'heat' => []];
+    if ($show && !$building) {   // all of the site: a colour for each rack
+        $racks = [];
+        foreach ($busy as $s) $racks[$s['AreaID']] = ($racks[$s['AreaID']] ?? 0) + $s['Times'];
+        arsort($racks);
+        $scene['heat'] = $show === 'busy' ? array_map(fn($r) => [$r['id'], $r['Level']], withLevels(array_map(fn($id, $times) => ['id' => $id, 'Times' => $times], array_keys($racks), $racks)))
+            : array_values(array_map(fn($a) => [(int) $a['AreaID'], (int) ceil(4 * (1 - min(1, ($used[$a['AreaID']]['Used'] ?? 0) / max(1, $a['Bays'] * $a['Shelves']))))], array_filter($areas, fn($a) => $a['Kind'] === 'rack')));
+    } elseif ($show === 'busy') {
+        $scene['heat'] = array_map(fn($s) => [(int) $s['AreaID'], (int) $s['Bay'], (int) $s['Shelf'], $s['Level']], $busy);
     }
-    $scene['loads'] = !$building ? [] : array_map(fn($r) => array_map('intval', array_values($r)), $fetch("
-        SELECT s.AreaID, s.Bay, s.Shelf, SUM(ss.Quantity), MAX(i.Stock <= i.LowStockWarning) FROM Spots s
-        INNER JOIN SpotStock ss ON ss.SpotID = s.SpotID
-        INNER JOIN Inventory i ON i.InventoryID = ss.InventoryID
-        WHERE s.BuildingID = ? GROUP BY s.SpotID, s.AreaID, s.Bay, s.Shelf
-    ", "i", $buildingID));
 }
+$busyAt = array_column($busy, null, 'SpotID');
 $conn->close();
 
 $e     = fn($value) => htmlspecialchars((string) $value);
 $n     = fn($value) => number_format((int) $value);
-$url   = fn(array $changes) => $e('warehouseMap.php?' . http_build_query(array_filter(array_merge(['q' => $q, 'item' => $itemSku], $changes))));
-$plain = fn(array $changes) => $e('warehouseMap.php?' . http_build_query($changes));   // without the search
+$url   = fn(array $changes) => $e('warehouseMap.php?' . http_build_query(array_filter(array_merge(['q' => $q, 'item' => $itemSku, 'show' => $show], $changes))));
+$plain = fn(array $changes) => $e('warehouseMap.php?' . http_build_query($changes + ($show ? ['show' => $show] : [])));   // without the search
 $many  = count($buildings) > 1;
 
 // The zone a rack stands in, by its middle
@@ -202,7 +203,7 @@ $placeName = function ($s) use ($areas, $buildings, $many, $zoneOf) {
     if ($many) $parts[] = $buildings[$a['BuildingID']]['Name'];
     return implode(', ', $parts);
 };
-$moveButton = fn($label, $sku, $name, $from, $fromName, $max) => '<button type="button" class="btn-row move-btn" data-sku="' . $e($sku) . '" data-name="' . $e($name) . '" data-from="' . $e($from) . '" data-from-name="' . $e($fromName) . '" data-max="' . (int) $max . '" aria-label="' . $e("$label $name") . '">' . $e($label) . '</button>';
+$moveButton = fn($label, $sku, $name, $from, $fromName, $max) => '<button type="button" class="btn-row move-btn" data-needs="stock" data-sku="' . $e($sku) . '" data-name="' . $e($name) . '" data-from="' . $e($from) . '" data-from-name="' . $e($fromName) . '" data-max="' . (int) $max . '" aria-label="' . $e("$label $name") . '">' . $e($label) . '</button>';
 
 // "12 racks, 40% full"
 $summary = function ($list) use ($used, $n) {
@@ -217,7 +218,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
 <html lang="en">
 <head>
     <?php echo $head; ?>
-    <title><?php echo $building && $many ? $e($building['Name']) . ' map' : 'Warehouse map'; ?> | Investorage</title>
+    <title><?php echo $building && $many ? 'Map: ' . own($building['Name']) : 'Warehouse map'; ?> | Investorage</title>
     <link rel="stylesheet" href="<?php echo asset('css/map.css'); ?>">
 </head>
 <body class="new">
@@ -226,19 +227,19 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
     <?php if (!$areas && !$building || !$buildings): ?>
     <main class="page">
         <h1>Draw your warehouse once, then find anything in it</h1>
-        <?php if ($isAdmin): ?>
+        <?php if (can('map')): ?>
             <p class="map-intro">Draw your building, add your racks at their real size, and say how many bays and shelves each one has. Every spot gets a name. You can have as many buildings as you need.</p>
             <p><a class="btn btn-primary btn-lg" href="editMap.php">Draw the map</a></p>
         <?php else: ?>
-            <p class="map-intro">Your admin hasn't drawn the map yet. Once they have, you can search for an item here and see which shelf it's on.</p>
+            <p class="map-intro">Nobody has drawn the map yet. Once they have, you can search for an item here and see which shelf it's on.</p>
         <?php endif; ?>
     </main>
     <?php else: ?>
     <main class="map" id="map">
         <div class="map-side" id="side">
             <div class="map-title">
-                <h1><?php echo $e($building ? $building['Name'] : 'Your site'); ?></h1>
-                <?php if ($isAdmin): ?><a class="edit-link" href="editMap.php<?php echo $building ? '?building=' . $buildingID : ''; ?>">Change the map</a><?php endif; ?>
+                <h1><?php echo $building ? own($building['Name']) : 'Your site'; ?></h1>
+                <?php if (can('map')): ?><a class="edit-link" href="editMap.php<?php echo $building ? '?building=' . $buildingID : ''; ?>">Change the map</a><?php endif; ?>
             </div>
             <p class="muted"><?php echo $building ? $summary($here) : count($buildings) . ' buildings, ' . $summary($areas); ?></p>
             <?php if ($building && $many): ?><a class="up" href="<?php echo $url(['building' => 0]); ?>" data-go>All buildings</a><?php endif; ?>
@@ -246,10 +247,16 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
             <form class="map-search" role="search" method="get" action="warehouseMap.php">
                 <label for="q">Find an item or a spot</label>
                 <div>
-                    <input class="form-control" type="search" id="q" name="q" value="<?php echo $e($q !== '' ? $q : ($matches[0]['Name'] ?? '')); ?>" placeholder="Name, SKU or spot" autocomplete="off">
-                    <button type="submit" class="btn">Find</button>
+                    <input class="form-control" type="search" id="q" name="q" value="<?php echo $e($q !== '' ? $q : ($matches[0]['Name'] ?? '')); ?>" placeholder="Name, SKU or spot" autocomplete="off" data-scan="an item or a shelf label">
+                    <button type="submit" class="btn">Find</button><?php if ($show): ?><input type="hidden" name="show" value="<?php echo $show; ?>"><?php endif; ?>
                 </div>
             </form>
+            <?php $stay = array_filter(['spot' => $spotID, 'area' => $areaID, 'building' => $buildingID]); ?>
+            <div class="map-show"><span id="showLabel">Color the shelves by</span>
+                <div class="picks" role="group" aria-labelledby="showLabel"><?php foreach (['' => 'Stock', 'empty' => 'Empty', 'busy' => 'Busy'] as $value => $label): ?><a href="<?php echo $url(['show' => $value] + $stay); ?>" data-go data-show="<?php echo $value; ?>"<?php echo $show === $value ? ' aria-current="true"' : ''; ?>><?php echo $label; ?></a><?php endforeach; ?></div>
+                <?php if ($show === 'busy'): ?><p class="scale"><span>Few trips</span><i class="heat-1"></i><i class="heat-2"></i><i class="heat-3"></i><i class="heat-4"></i><span>Many</span></p>
+                <?php elseif ($show): ?><p class="scale"><i class="free"></i><span>Room for something</span></p><?php endif; ?>
+            </div>
 
             <?php if (($q !== '' || $itemSku !== '') && !$matches && !$spotHits && !$areaHits && !$spot): ?>
                 <p class="map-none" role="status">Nothing in your warehouse matches “<?php echo $e($q !== '' ? $q : $itemSku); ?>”.</p>
@@ -260,7 +267,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                     $unplaced = (int) $m['Stock'] - array_sum(array_column($itemPlaces, 'Quantity'));
                 ?>
                 <li>
-                    <b><?php echo $e($m['Name']); ?></b> <span class="muted"><?php echo $e($m['SKU']); ?>, <?php echo $n($m['Stock']); ?> in stock</span>
+                    <b><?php echo own($m['Name']); ?></b> <span class="muted"><?php echo $e($m['SKU']); ?>, <?php echo $n($m['Stock']); ?> in stock</span>
                     <ul>
                         <?php foreach (array_slice($itemPlaces, 0, 12) as $p): ?>
                         <li><a class="spot" href="<?php echo $plain(['item' => $m['SKU'], 'spot' => $p['SpotID']]); ?>" data-go><?php echo $e($spotName($p)); ?></a>
@@ -281,15 +288,27 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                 <li><a class="spot" href="<?php echo $plain(['spot' => $s['SpotID']]); ?>" data-go><?php echo $e($spotName($s)); ?></a> <span class="muted"><?php echo $e($placeName($s)); ?></span></li>
                 <?php endforeach; ?>
                 <?php foreach ($areaHits as $a): ?>
-                <li><a href="<?php echo $plain(['area' => $a['AreaID']]); ?>" data-go><b><?php echo $e($a['Name']); ?></b></a><?php if ($many): ?> <span class="muted"><?php echo $e($buildings[$a['BuildingID']]['Name']); ?></span><?php endif; ?></li>
+                <li><a href="<?php echo $plain(['area' => $a['AreaID']]); ?>" data-go><b><?php echo own($a['Name']); ?></b></a><?php if ($many): ?> <span class="muted"><?php echo own($buildings[$a['BuildingID']]['Name']); ?></span><?php endif; ?></li>
                 <?php endforeach; ?>
             </ul>
-            <?php elseif ($waiting): ?>
+            <?php elseif ($show === 'busy'): ?>
+            <section class="waiting" aria-labelledby="busyTitle">
+                <h2 id="busyTitle"><?php echo $busy ? 'Most trips in ' . SPEED_DAYS . ' days' : 'Nothing was sent in ' . SPEED_DAYS . ' days'; ?></h2>
+                <?php if ($busy): ?><ol>
+                    <?php foreach (array_slice($busy, 0, 5) as $s): ?><li><a class="spot" href="<?php echo $plain(['spot' => $s['SpotID']]); ?>" data-go><?php echo $e($spotName($s)); ?></a><span><?php echo $n(ceil($s['Times'])), ceil($s['Times']) == 1 ? ' trip' : ' trips'; ?></span></li><?php endforeach; ?>
+                </ol><p class="muted">Keep these at arm's height and close to where you pack.</p><?php else: ?><p class="muted">Once you send orders, you'll see here which shelves people go to most.</p><?php endif; ?>
+            </section>
+            <?php elseif ($show === 'empty' && ($free = array_filter(array_map(fn($a) => $a['Kind'] === 'rack' ? $a['Bays'] * $a['Shelves'] - ($used[$a['AreaID']]['Used'] ?? 0) : 0, $here)))): arsort($free); ?>
+            <section class="waiting" aria-labelledby="freeTitle">
+                <h2 id="freeTitle">Most room</h2>
+                <ol><?php foreach (array_slice($free, 0, 5, true) as $id => $spots): ?><li><a href="<?php echo $plain(['area' => $id]); ?>" data-go><?php echo $e($areas[$id]['Name']), $many && !$building ? ', ' . $e($buildings[$areas[$id]['BuildingID']]['Name']) : ''; ?></a><span><?php echo $n($spots); ?> free</span></li><?php endforeach; ?></ol>
+            </section>
+            <?php elseif ($waiting && !$show): ?>
             <section class="waiting" aria-labelledby="waitingTitle">
                 <h2 id="waitingTitle">Waiting to be put away</h2>
                 <ul>
                     <?php foreach (array_slice($waiting, 0, 3) as $w): ?>
-                    <li><span><b><?php echo $n($w['Waiting']); ?></b> <?php echo $e($w['Name']); ?></span>
+                    <li><span><b><?php echo $n($w['Waiting']); ?></b> <?php echo own($w['Name']); ?></span>
                         <?php echo $moveButton('Put away', $w['SKU'], $w['Name'], '', 'not placed', $w['Waiting']); ?></li>
                     <?php endforeach; ?>
                 </ul>
@@ -300,7 +319,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
             <?php if (!$building): ?>
             <ul class="places" aria-label="Buildings">
                 <?php foreach ($buildings as $b): ?>
-                <li><a href="<?php echo $url(['building' => $b['BuildingID']]); ?>" data-go><b><?php echo $e($b['Name']); ?></b>
+                <li><a href="<?php echo $url(['building' => $b['BuildingID']]); ?>" data-go><b><?php echo own($b['Name']); ?></b>
                     <span class="muted"><?php echo $summary(array_filter($areas, fn($a) => $a['BuildingID'] === $b['BuildingID'])); ?></span></a></li>
                 <?php endforeach; ?>
             </ul>
@@ -309,7 +328,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                 <label for="jump">Go to a rack</label>
                 <select class="form-select" id="jump" name="area">
                     <option value="">Choose one</option>
-                    <?php foreach ($here as $a): ?><option value="<?php echo (int) $a['AreaID']; ?>"<?php echo (int) $a['AreaID'] === $areaID ? ' selected' : ''; ?>><?php echo $e($a['Name']); ?></option><?php endforeach; ?>
+                    <?php foreach ($here as $a): ?><option value="<?php echo (int) $a['AreaID']; ?>"<?php echo (int) $a['AreaID'] === $areaID ? ' selected' : ''; ?>><?php echo own($a['Name']); ?></option><?php endforeach; ?>
                 </select>
                 <noscript><button class="btn btn-secondary">Go</button></noscript>
             </form>
@@ -327,8 +346,8 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                 <div style="aspect-ratio: <?php echo $width; ?> / <?php echo $depth; ?>">
                     <?php foreach ($boxes as $id => $box):
                         [$x, $y] = $building ? [$box['PosX'], $box['PosY']] : [$box['SiteX'], $box['SiteY']]; ?>
-                    <a class="<?php echo $building ? $box['Kind'] : 'open'; ?>" href="<?php echo $url([$building ? 'area' : 'building' => $id]); ?>"<?php echo $building && $id === $areaID ? ' aria-current="true"' : ''; ?> title="<?php echo $e($box['Name']); ?>"
-                       style="left: <?php echo $x / $width * 100; ?>%; top: <?php echo $y / $depth * 100; ?>%; width: <?php echo $box['Width'] / $width * 100; ?>%; height: <?php echo $box['Depth'] / $depth * 100; ?>%"><?php echo $e($building && $box['Kind'] === 'rack' ? $box['ShortCode'] : $box['Name']); ?></a>
+                    <a class="<?php echo $building ? $box['Kind'] : 'open'; ?>" href="<?php echo $url([$building ? 'area' : 'building' => $id]); ?>"<?php echo $building && $id === $areaID ? ' aria-current="true"' : ''; ?> title="<?php echo own($box['Name']); ?>"
+                       style="left: <?php echo $x / $width * 100; ?>%; top: <?php echo $y / $depth * 100; ?>%; width: <?php echo $box['Width'] / $width * 100; ?>%; height: <?php echo $box['Depth'] / $depth * 100; ?>%"><?php echo own($building && $box['Kind'] === 'rack' ? $box['ShortCode'] : $box['Name']); ?></a>
                     <?php endforeach; ?>
                 </div>
             </div>
@@ -343,12 +362,12 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
 
         <section class="map-panel" id="panel" aria-label="What is in it"<?php echo $area ? '' : ' hidden'; ?>>
             <?php if ($area): ?>
-            <div class="panel-top"><h2><?php echo $e($area['Name']); ?></h2><a href="<?php echo $url(['building' => $buildingID]); ?>" data-go data-close>Close</a></div>
+            <div class="panel-top"><h2><?php echo own($area['Name']); ?></h2><a href="<?php echo $url(['building' => $buildingID]); ?>" data-go data-close>Close</a></div>
             <?php $zone = $area['Kind'] === 'zone' ? null : $zoneOf($area); ?>
             <?php if ($area['Kind'] === 'zone'):
                 $inside = array_filter($here, fn($a) => $a['Kind'] !== 'zone' && $zoneOf($a) === $area['Name']); ?>
                 <p class="muted"><?php echo $summary($inside); ?></p>
-                <ul class="in"><?php foreach ($inside as $a): ?><li><a href="<?php echo $url(['area' => $a['AreaID']]); ?>" data-go><?php echo $e($a['Name']); ?></a><span><?php echo $n($used[$a['AreaID']]['Used'] ?? 0), ' of ', $n($a['Bays'] * $a['Shelves']); ?></span></li><?php endforeach; ?></ul>
+                <ul class="in"><?php foreach ($inside as $a): ?><li><a href="<?php echo $url(['area' => $a['AreaID']]); ?>" data-go><?php echo own($a['Name']); ?></a><span><?php echo $n($used[$a['AreaID']]['Used'] ?? 0), ' of ', $n($a['Bays'] * $a['Shelves']); ?></span></li><?php endforeach; ?></ul>
             <?php elseif ($area['Kind'] === 'rack'): ?>
                 <p class="muted"><?php echo $n($used[$areaID]['Used'] ?? 0), ' of ', $n($area['Bays'] * $area['Shelves']), ' spots used', $zone ? ', ' . $e($zone) : ''; ?></p>
                 <?php if ($area['Bays'] > BAYS_AT_ONCE): ?>
@@ -358,7 +377,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                     <?php if ($bayTo < $area['Bays']): ?><a href="<?php echo $url(['area' => $areaID, 'bay' => $bayTo + 1]); ?>" data-go>After</a><?php else: ?><span></span><?php endif; ?>
                 </nav>
                 <?php endif; ?>
-                <div class="rack-scroll" tabindex="0" role="group" aria-label="Shelves of <?php echo $e($area['Name']); ?>, from the front">
+                <div class="rack-scroll" tabindex="0" role="group" aria-label="Shelves of <?php echo own($area['Name']); ?>, from the front">
                     <div class="rack" style="--bays: <?php echo $bayTo - $bayFrom + 1; ?>">
                         <?php for ($shelf = (int) $area['Shelves']; $shelf >= 1; $shelf--): ?>
                             <div class="shelf-no"><?php echo $shelf; ?></div>
@@ -366,12 +385,15 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                                 $s = $areaSpots[$bay][$shelf] ?? null;
                                 if (!$s) { echo '<div class="cell"></div>'; continue; }
                                 $what = $s['Items'] > 1 ? $s['Items'] . ' items' : $s['FirstName'];
-                            ?><a class="cell<?php echo isset($litSpots[$s['SpotID']]) ? ' lit' : '', $s['Items'] ? ' full' : '', $s['Low'] ? ' low' : ''; ?>" href="<?php echo $url(['spot' => $s['SpotID']]); ?>" data-go data-at="<?php echo "$bay/$shelf"; ?>"<?php echo $spot && $spot['SpotID'] === $s['SpotID'] ? ' aria-current="true"' : ''; ?>><b><?php echo $e($s['Code']); ?></b><span><?php echo $s['Items'] ? $e($what) . '<span class="visually-hidden">, ' . $n($s['Units']) . ($s['Low'] ? ', low on stock' : '') . '</span>' : '<span class="visually-hidden">Empty</span>'; ?></span></a><?php endfor; ?>
+                                $heat = $show === 'busy' ? ($busyAt[$s['SpotID']] ?? null) : null;
+                                if ($heat) $what = $n(ceil($heat['Times'])) . (ceil($heat['Times']) == 1 ? ' trip' : ' trips');
+                            ?><a class="cell<?php echo isset($litSpots[$s['SpotID']]) ? ' lit' : '', $s['Items'] ? ' full' : '', $s['Low'] && !$show ? ' low' : '', $show ? ' plain' : '', $heat ? ' heat-' . $heat['Level'] : '', $show === 'empty' && !$s['Items'] ? ' free' : ''; ?>" href="<?php echo $url(['spot' => $s['SpotID']]); ?>" data-go data-at="<?php echo "$bay/$shelf"; ?>"<?php echo $spot && $spot['SpotID'] === $s['SpotID'] ? ' aria-current="true"' : ''; ?>><b><?php echo own($s['Code']); ?></b><span><?php echo $s['Items'] ? ($what === $s['FirstName'] ? own($what) : $e($what)) . '<span class="visually-hidden">, ' . $n($s['Units']) . ($s['Low'] ? ', low on stock' : '') . '</span>' : ($show === 'empty' ? 'Empty' : '<span class="visually-hidden">Empty</span>'); ?></span></a><?php endfor; ?>
                         <?php endfor; ?>
                         <div class="corner"></div>
                         <?php for ($bay = $bayFrom; $bay <= $bayTo; $bay++): ?><div class="bay-no"><?php echo $bay; ?></div><?php endfor; ?>
                     </div>
                 </div>
+                <p><a href="labels.php?area=<?php echo $areaID; ?>">Print shelf labels</a></p>
                 <?php if (!$spot): ?><p class="muted">Shelves go up, bays go across. Choose a spot to see what's in it.</p><?php endif; ?>
             <?php endif; ?>
 
@@ -382,14 +404,14 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                 <?php if ($spotItems): ?>
                 <ul class="in">
                     <?php foreach ($spotItems as $i): ?>
-                    <li><span><b><?php echo $n($i['Quantity']); ?></b> <a href="<?php echo $plain(['item' => $i['SKU'], 'spot' => $spot['SpotID']]); ?>" data-go><?php echo $e($i['Name']); ?></a>
+                    <li><span><b><?php echo $n($i['Quantity']); ?></b> <a href="<?php echo $plain(['item' => $i['SKU'], 'spot' => $spot['SpotID']]); ?>" data-go><?php echo own($i['Name']); ?></a>
                         <?php if ($i['Stock'] <= $i['LowStockWarning']): ?><span class="pill pill-low"><?php echo $n($i['Stock']); ?> left in total</span><?php endif; ?></span>
                         <?php echo $moveButton('Move', $i['SKU'], $i['Name'], $spot['SpotID'], $spotName($spot), $i['Quantity']); ?></li>
                     <?php endforeach; ?>
                 </ul>
                 <?php else: ?><p>Nothing here yet.</p><?php endif; ?>
 
-                <?php if ($waiting): ?>
+                <?php if ($waiting && can('stock')): ?>
                 <details>
                 <summary>Put something here</summary>
                 <form action="actions/moveStock.php" method="post" class="put-here">
@@ -397,7 +419,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                     <input type="hidden" name="to" value="<?php echo (int) $spot['SpotID']; ?>">
                     <label>Item
                         <select class="form-select" name="sku" id="putSku">
-                            <?php foreach ($waiting as $w): ?><option value="<?php echo $e($w['SKU']); ?>" data-max="<?php echo (int) $w['Waiting']; ?>"><?php echo $e($w['Name']); ?> (<?php echo $n($w['Waiting']); ?> waiting)</option><?php endforeach; ?>
+                            <?php foreach ($waiting as $w): ?><option value="<?php echo $e($w['SKU']); ?>" data-max="<?php echo (int) $w['Waiting']; ?>"><?php echo own($w['Name']); ?> (<?php echo $n($w['Waiting']); ?> waiting)</option><?php endforeach; ?>
                         </select></label>
                     <label>How many <input class="form-control" type="number" inputmode="numeric" name="amount" id="putAmount" min="1" step="1" value="<?php echo (int) $waiting[0]['Waiting']; ?>" required></label>
                     <button type="submit" class="btn">Put here</button>
@@ -405,13 +427,13 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
                 </details>
                 <?php endif; ?>
 
-                <?php if ($isAdmin): ?>
+                <?php if (can('map')): ?>
                 <details>
                     <summary>Rename this spot</summary>
                     <form action="actions/renameSpot.php" method="post" class="rename">
                         <?php echo csrfField(); ?>
                         <input type="hidden" name="spot" value="<?php echo (int) $spot['SpotID']; ?>">
-                        <label>Name on the shelf label <input class="form-control" type="text" name="code" maxlength="40" value="<?php echo $e($spot['Code']); ?>" required></label>
+                        <label>Name on the shelf label <input class="form-control" type="text" name="code" maxlength="40" value="<?php echo own($spot['Code']); ?>" required></label>
                         <button type="submit" class="btn btn-secondary">Rename</button>
                     </form>
                 </details>
@@ -432,7 +454,7 @@ $here = $building ? array_filter($areas, fn($a) => (int) $a['BuildingID'] === $b
             <h2 id="moveTitle"></h2>
             <p class="muted" id="moveNote"></p>
             <label>Which spot? Type it or scan its label
-                <input class="form-control" type="text" name="toName" id="moveTo" list="spotList" autocomplete="off" autocapitalize="characters" maxlength="60" required></label>
+                <input class="form-control" type="text" name="toName" id="moveTo" list="spotList" autocomplete="off" autocapitalize="characters" maxlength="60" required data-scan="the shelf label" data-scan-fill></label>
             <datalist id="spotList"></datalist>
             <p class="muted" id="moveHint" role="status"></p>
             <label>How many <input class="form-control" type="number" inputmode="numeric" name="amount" id="moveAmount" min="1" step="1" required></label>

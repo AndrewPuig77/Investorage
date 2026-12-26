@@ -32,9 +32,11 @@ echo $license;
 
   <header class="dash-top">
     <h1><?php echo $totals['products'] ? 'What needs doing' : 'Set up your warehouse'; ?></h1>
+    <?php if ($totals['products'] && can('reports')): ?><a class="btn btn-secondary" href="week.php">Your week</a><?php endif; ?>
+    <?php if ($totals['products'] && can('stock')): ?><a class="btn btn-secondary" href="work.php">Start a shift</a><?php endif; ?>
     <?php if ($totals['products']): ?>
-    <form action="searchInventory.php" method="get" role="search">
-      <input class="form-control" type="search" name="search" aria-label="Find an item" placeholder="Find an item">
+    <form action="find.php" method="get" role="search">
+      <input class="form-control" type="search" name="q" aria-label="Find anything" placeholder="Find anything">
       <button class="btn btn-secondary">Find</button>
     </form>
     <?php endif; ?>
@@ -66,7 +68,7 @@ echo $license;
           <?php foreach ($racks as $rack): ?>
             <li style="--bays: <?php echo $rack['bays']; ?>; --cell: <?php echo max(8, min(24, intdiv(120, $rack['shelves']))); ?>px">
               <a href="<?php echo $link('warehouseMap.php', ['area' => $rack['id']]); ?>">
-                <span><b><?php echo $h($rack['name']); ?></b><span class="muted"><?php echo $rack['used'], ' of ', $rack['bays'] * $rack['shelves']; ?> used</span></span>
+                <span><b><?php echo own($rack['name']); ?></b><span class="muted"><?php echo $rack['used'], ' of ', $rack['bays'] * $rack['shelves']; ?> used</span></span>
                 <?php if ($rack['big']): ?><span class="rackbar" aria-hidden="true"><i style="width: <?php echo $rack['used'] / ($rack['bays'] * $rack['shelves']) * 100; ?>%"></i></span><?php else: ?>
                 <span class="minirack" aria-hidden="true"><?php foreach ($rack['cells'] as [$fill, $isLow]): ?><i<?php echo $isLow ? ' class="low"' : ''; ?> style="--full: <?php echo $fill; ?>%"></i><?php endforeach; ?></span><?php endif; ?>
               </a>
@@ -74,10 +76,10 @@ echo $license;
           <?php endforeach; ?>
         </ul>
         <?php if ($rackCount > count($racks)): ?><p class="after"><a href="warehouseMap.php">See all <?php echo $rackCount; ?> racks</a></p><?php endif; ?>
-      <?php elseif ($isAdmin): ?>
+      <?php elseif (can('map')): ?>
         <p class="muted">Draw your racks and you'll see here how full they are.</p><p class="after"><a href="editMap.php">Draw your racks</a></p>
       <?php else: ?>
-        <p class="muted">Your admin hasn't drawn the racks yet.</p>
+        <p class="muted">Nobody has drawn the racks yet.</p>
       <?php endif; ?>
     </section>
   </div>
@@ -96,17 +98,17 @@ echo $license;
         <div class="value-bar" aria-hidden="true"><?php foreach ($categories as $n => $category): ?><i style="flex: <?php echo $category['share']; ?> 1 0; background: <?php echo $tones[$n]; ?>"></i><?php endforeach; ?></div>
         <ul class="shares">
           <?php foreach ($categories as $n => $category): ?>
-            <li><i style="background: <?php echo $tones[$n]; ?>"></i><span><?php echo $h($category['name']); ?></span><span class="muted">$<?php echo number_format($category['value']); ?></span><b><?php echo $category['share'] > 0 && $category['share'] < 1 ? '&lt;1' : round($category['share']); ?>%</b></li>
+            <li><i style="background: <?php echo $tones[$n]; ?>"></i><span><?php echo own($category['name']); ?></span><span class="muted">$<?php echo number_format($category['value']); ?></span><b><?php echo $category['share'] > 0 && $category['share'] < 1 ? '&lt;1' : round($category['share']); ?>%</b></li>
           <?php endforeach; ?>
         </ul>
       <?php else: ?><p class="muted">Give your items a price and you'll see it here.</p><?php endif; ?>
     </section>
     <section>
-      <div class="heading"><h2>Latest changes</h2><?php if ($isAdmin && $changes): ?><a href="inventoryReport.php">See them all</a><?php endif; ?></div>
+      <div class="heading"><h2>Latest changes</h2><?php if (can('reports') && $changes): ?><a href="inventoryReport.php">See them all</a><?php endif; ?></div>
       <?php if ($changes): ?>
         <ul class="changes">
           <?php foreach ($changes as $change): ?>
-            <li><b><?php echo $h($change['label']); ?></b><div><?php echo $h($change['text']); ?><span class="muted"><?php echo $h($change['by']), ', ', $change['when']; ?></span></div></li>
+            <li><b><?php echo $h($change['label']); ?></b><div><?php echo $h($change['text']); ?><span class="muted"><?php echo own($change['by']), ', ', $change['when']; ?></span></div></li>
           <?php endforeach; ?>
         </ul>
       <?php else: ?><p class="muted">Changes to your stock will show here.</p><?php endif; ?>
@@ -114,6 +116,6 @@ echo $license;
   </div>
   <?php endif; ?>
 </main>
-<?php echo $scripts3d; ?>
+<?php include 'includes/flash.php'; echo $scripts3d; ?>
 </body>
 </html>

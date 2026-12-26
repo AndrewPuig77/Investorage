@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/spots.php';
+include '../includes/batches.php';
 include '../includes/undo.php';
 include '../includes/inventoryReturn.php';
 
@@ -53,6 +54,7 @@ try {
         $delItem->bind_param("si", $sku, $GroupID);
         $delItem->execute();
         trimSpots($conn, $item['InventoryID'], 0);
+        replaceBatches($conn, $GroupID, $item['InventoryID'], []);
         if ($delItem->affected_rows > 0) {
             $oldValue = "Removed item: {$item['Name']}, stock={$item['Stock']}";
             $logItem->bind_param("ssi", $sku, $oldValue, $User_Id);

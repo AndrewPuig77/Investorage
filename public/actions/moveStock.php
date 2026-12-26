@@ -17,6 +17,14 @@ $toName  = is_string($_POST['toName'] ?? null) ? trim($_POST['toName']) : '';  /
 $amount  = $_POST['amount'] ?? '';
 
 function backToMap($key, $text, $sku = '') {
+    if (($_POST['back'] ?? '') === 'away') {
+        header("Location: ../putAway.php?" . http_build_query([$key => $text]));
+        exit();
+    }
+    if (($_POST['back'] ?? '') === 'item' && $sku !== '') {
+        header("Location: ../item.php?" . http_build_query(['sku' => $sku, $key => $text] + ($key === 'error' ? ['do' => 'move'] : [])));
+        exit();
+    }
     header("Location: ../warehouseMap.php?" . http_build_query(array_filter(['item' => $sku]) + [$key => $text]));
     exit();
 }

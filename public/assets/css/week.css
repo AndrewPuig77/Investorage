@@ -1,0 +1,8 @@
+/* The week on one page */
+.week { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; } .week section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+.week-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 20px 32px; } .week-figures dt { color: var(--muted); font-weight: 400; } .week-figures dd { font-size: 1.75rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; font-variant-numeric: tabular-nums; } .week-figures dd.muted { font-size: 1rem; font-weight: 400; letter-spacing: 0; }
+.run-out .who { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); } .run-out h3 { overflow-wrap: anywhere; } .run-out li { display: grid; grid-template-columns: minmax(0, 1fr) 220px 140px; gap: 2px 24px; padding: 12px 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .run-out li:last-child { border: 0; } .run-out .more { padding: 0 20px 14px; }
+.week-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 32px; } .week-three li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 10px 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .week-three li:last-child { border: 0; } .week-three li b { flex: none; font-variant-numeric: tabular-nums; }
+.week li a { text-decoration: none; } .week li a:hover { text-decoration: underline; }
+@media (max-width: 760px) { .run-out li { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; } }
+@media print { .week { gap: 20px; } .week .btn, .week .back-link { display: none; } }
