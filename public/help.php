@@ -166,8 +166,8 @@ echo $license;
             <a href="#inventory">Inventory</a>
             <a href="#map">Warehouse map</a>
             <a href="#lowstock">Low stock &amp; restocking</a>
-            <a href="#incoming">Incoming orders</a>
-            <a href="#outgoing">Outgoing orders</a>
+            <a href="#incoming">Orders coming in</a>
+            <a href="#outgoing">Orders going out</a>
             <a href="#reports">Reports</a>
             <a href="#roles">Roles</a>
             <a href="#problems">Problems</a>
@@ -238,33 +238,33 @@ echo $license;
             <ol>
                 <li>Click <strong>Reorder these</strong> on the Running low view, or tick items on any view and choose <strong>Reorder</strong>.</li>
                 <li>Each item is suggested enough to bring it up to three times its warning level. Change the amounts, costs and arrival date as needed.</li>
-                <li><strong>Create order</strong> adds it to <a href="orderManagement.php">Incoming orders</a>, waiting for delivery.</li>
+                <li><strong>Create order</strong> adds it to <a href="orderManagement.php">Orders coming in</a>, waiting for delivery.</li>
             </ol>
         </section>
 
         <section class="panel panel-pad help-section" id="incoming">
-            <h2>Incoming orders</h2>
-            <p>Stock arriving from suppliers. Find them under <a href="orderManagement.php">Orders › Incoming</a>.</p>
+            <h2>Orders coming in</h2>
+            <p>Stock arriving from suppliers. Find them under <a href="orderManagement.php">Orders › Coming in</a>.</p>
             <h3>Import an order file</h3>
-            <p>On <a href="orderImport.php">Import order</a>, download the CSV or JSON template, fill one row per product, and upload it. The preview marks any row with a problem and says what's wrong; only the ready rows are imported.</p>
+            <p>Choose <a href="orderImport.php">Add an order</a> and download the CSV or JSON template, fill one row per product, and upload it. The preview marks any row with a problem and says what's wrong; only the ready rows are imported.</p>
             <p>Columns: <code>SKU</code>, <code>Name</code>, <code>Category</code>, <code>Description</code>, <code>SalesPrice</code> (what you pay per unit on this order), <code>Stock</code> (quantity ordered), <code>LowStockWarning</code>, <code>Status</code>. Optional: <code>OrderID</code>, to use your own order number. Status must be one of In-Stock, Ordered, Backordered, Reserved or Dropped.</p>
-            <pre>SKU,Name,Category,Description,SalesPrice,Stock,LowStockWarning,Status
+            <pre tabindex="0">SKU,Name,Category,Description,SalesPrice,Stock,LowStockWarning,Status
 SKU101,Desk Fan,Furniture,Quiet 3-speed fan,24.99,40,8,Ordered
 SKU102,USB Cable,Electronics,1m braided cable,6.49,200,30,Ordered</pre>
             <h3>Receive a delivery</h3>
             <ol>
-                <li>When the delivery arrives, click <strong>Mark received</strong>.</li>
+                <li>When the delivery arrives, choose <strong>Check it in</strong>.</li>
                 <li>Go down the list. Tap <strong>All arrived</strong> when a line is complete, or enter how many came. Use <strong>Change cost</strong> if you were charged a different price. Each ticket turns green, or says what is short, extra or missing.</li>
                 <li>Once every line is checked, <strong>Add to stock</strong> puts what arrived in inventory, saves the corrected order and total, and logs every difference.</li>
             </ol>
-            <p>Before it arrives you can <strong>Edit</strong> a pending order, or delete it from the ⋯ menu. View, CSV and PDF are in the ⋯ menu too.</p>
+            <p>Orders still on the way are at the top, the most urgent first. Before one arrives you can change or delete it under <strong>More</strong>, where you can also see what's in it, download it as a spreadsheet, or open a PDF.</p>
         </section>
 
         <section class="panel panel-pad help-section" id="outgoing">
-            <h2>Outgoing orders</h2>
-            <p>Stock sent to another location, under <a href="exportWarehouseView.php">Orders › Outgoing</a>.</p>
+            <h2>Orders going out</h2>
+            <p>Stock sent to another location, under <a href="exportWarehouseView.php">Orders › Going out</a>.</p>
             <ul>
-                <li>Admins create one with <strong>New export</strong>: enter where it's going, then a quantity for each item to send. You can't send more than you have.</li>
+                <li>Admins create one with <strong>Send stock</strong>: enter where it's going, then a quantity for each item to send. You can't send more than you have.</li>
                 <li>Creating an export takes those quantities out of inventory straight away.</li>
                 <li>Anyone can view an export and download it as CSV. PDFs and deleting are for admins.</li>
                 <li>Deleting an export only removes the record. Stock that was sent is not added back.</li>
@@ -286,7 +286,7 @@ SKU102,USB Cable,Electronics,1m braided cable,6.49,200,30,Ordered</pre>
 
         <section class="panel help-section" id="roles">
             <div class="panel-pad" style="padding-bottom: 8px"><h2>Roles</h2></div>
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0">
                 <table class="data-table perm-table" style="min-width: 480px">
                     <thead><tr><th>What you can do</th><th>Admin</th><th>Staff</th></tr></thead>
                     <tbody>
@@ -308,7 +308,7 @@ SKU102,USB Cable,Electronics,1m braided cable,6.49,200,30,Ordered</pre>
                 <li><strong>"This form expired":</strong> the page was open too long or in another session. Refresh the page and try again. This protects your account from other websites submitting forms for you.</li>
                 <li><strong>An import row says something is missing:</strong> check the column names match the template exactly, including capitals. Commas inside a value split it into two columns, so leave them out of names and descriptions, or use the JSON template.</li>
                 <li><strong>Can't log in:</strong> check the email you signed up with. Each email can have one account.</li>
-                <li><strong>Staff can't see Reports or New export:</strong> those are for admins.</li>
+                <li><strong>Staff can't see Reports or Send stock:</strong> those are for admins.</li>
                 <li><strong>The demo is empty after signing out:</strong> demo data is deleted when you sign out. <a href="actions/createDemoAccount.php">Start a new demo</a>.</li>
             </ul>
         </section>
