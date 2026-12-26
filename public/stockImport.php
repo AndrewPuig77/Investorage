@@ -26,7 +26,9 @@ $shown = array_slice($problems, 0, 20);
     <?php echo $head; ?>
     <title>Import stock | Investorage</title>
     <style>
-        .import-form { display: flex; flex-direction: column; gap: 24px; max-width: 640px; padding: 24px; }
+        .import-form { display: flex; flex-direction: column; gap: 24px; padding: 24px; }
+        .import-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 20px; align-items: start; }
+        .file-guide td:last-child { overflow-wrap: anywhere; }
         .import-form fieldset { margin: 0; padding: 0; border: 0; }
         .import-form legend, .import-form .form-label { margin-bottom: 8px; font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
         .choice { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
@@ -57,12 +59,13 @@ $shown = array_slice($problems, 0, 20);
         </div>
         <?php endif; ?>
 
+        <div class="import-layout">
         <form class="panel import-form" action="actions/importStock.php" method="post" enctype="multipart/form-data">
             <?php echo csrfField(); ?>
             <div>
                 <label class="form-label" for="stockFile">Your spreadsheet, saved as CSV</label>
                 <input type="file" class="form-control" id="stockFile" name="stockFile" accept=".csv,text/csv" required aria-describedby="fileHint">
-                <div class="field-hint" id="fileHint">It needs columns for SKU, Name and Stock. Category, Description, Price, Cost and Warning level are optional. A file from Download CSV works too.</div>
+                <div class="field-hint" id="fileHint">A file from Download CSV on the inventory page works too.</div>
             </div>
             <fieldset>
                 <legend>If an item is already in your inventory</legend>
@@ -73,8 +76,20 @@ $shown = array_slice($problems, 0, 20);
                 <button type="submit" class="btn btn-primary">Import stock</button>
                 <a href="searchInventory.php" class="btn btn-secondary">Cancel</a>
             </div>
-            <p class="field-hint mb-0">Items go straight into your inventory. For goods still on their way from a supplier, use <a href="orderImport.php">Import order</a> instead.</p>
+            <p class="field-hint mb-0">Items go straight into your inventory. For goods still on their way from a supplier, use <a href="orderImport.php">Add an order</a> instead.</p>
         </form>
+        <section class="panel" aria-labelledby="guide">
+            <div class="panel-bar"><h2 class="panel-title" id="guide">What your file should look like</h2></div>
+            <table class="data-table file-guide">
+                <thead><tr><th scope="col">Column</th><th scope="col">Needed?</th><th scope="col">Example</th></tr></thead>
+                <tbody>
+                    <?php foreach ([['SKU', true, 'FAN-01'], ['Name', true, 'Desk fan'], ['Stock', true, '40'], ['Category', false, 'Furniture'], ['Description', false, 'Quiet, 3 speeds'], ['Price', false, '24.99'], ['Cost', false, '14.50'], ['Warning level', false, '8']] as [$column, $needed, $example]): ?>
+                    <tr><td><strong><?php echo $column; ?></strong></td><td><?php echo $needed ? 'Yes' : 'Optional'; ?></td><td><?php echo $example; ?></td></tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </section>
+        </div>
     </main>
     <?php echo $footer; ?>
 </body>

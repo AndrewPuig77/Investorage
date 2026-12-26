@@ -12,12 +12,55 @@ echo $license;
     <title>Help | Investorage</title>
     <style>
         .help {
-            max-width: 900px;
+            max-width: 1320px;
         }
 
         .public-help {
             padding-top: 24px;
-            margin: 0 auto;
+        }
+
+        .help-topics {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 20px;
+            min-width: 0;
+        }
+
+        /* Room for the topics at the side: they stay in view while the text scrolls */
+        @media (min-width: 1200px) {
+            .help {
+                display: grid;
+                grid-template-columns: 220px minmax(0, 1fr);
+                align-items: start;
+                gap: 20px 40px;
+            }
+
+            .help .page-header,
+            .help .help-search {
+                grid-column: 1 / -1;
+            }
+
+            .help .help-search {
+                width: 480px;
+            }
+
+            .help .toc {
+                position: sticky;
+                top: 24px;
+                display: grid;
+                gap: 2px;
+            }
+
+            .help .toc a {
+                min-height: 40px;
+                border: 0;
+                border-radius: 8px;
+                font-size: 1rem;
+            }
+
+            .help .toc a:hover {
+                background: var(--raise);
+            }
         }
 
         .help-search {
@@ -173,6 +216,7 @@ echo $license;
             <a href="#problems">Problems</a>
         </nav>
 
+        <div class="help-topics">
         <section class="panel panel-pad help-section" id="start">
             <h2>Getting started</h2>
             <p>Everyone in a warehouse shares the same stock, orders and history.</p>
@@ -316,6 +360,7 @@ SKU102,USB Cable,Electronics,1m braided cable,6.49,200,30,Ordered</pre>
         <div class="empty-state panel" id="noResults" hidden>
             <h2>Nothing matches that search</h2>
             <p>Try another word, or pick a topic above.</p>
+        </div>
         </div>
     </main>
 
