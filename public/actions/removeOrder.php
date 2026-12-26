@@ -19,16 +19,23 @@ if (!findAccessibleOrder($conn, $orderID)) {
     exit();
 }
 
-$stmt = $conn->prepare("DELETE FROM OrderItems WHERE OrderID = ?");
-$stmt->bind_param("s", $orderID);
-$stmt->execute();
-$stmt->close();
-
-$stmt = $conn->prepare("DELETE FROM Orders WHERE OrderID = ?");
-$stmt->bind_param("s", $orderID);
-$stmt->execute();
-$stmt->close();
+// Both or neither; the order first, so someone checking it in right now finishes or finds it gone
+try {
+    $conn->begin_transaction();
+    foreach (['Orders', 'OrderItems'] as $table) {
+        $stmt = $conn->prepare("DELETE FROM $table WHERE OrderID = ?");
+        $stmt->bind_param("s", $orderID);
+        $stmt->execute();
+        $stmt->close();
+    }
+    $conn->commit();
+} catch (mysqli_sql_exception $e) {
+    $conn->rollback();
+    error_log("removeOrder.php: " . $e->getMessage());
+    header("Location: ../orderManagement.php?error=" . urlencode("Something went wrong. The order was not deleted."));
+    exit();
+}
 
 mysqli_close($conn);
-header("Location: ../orderManagement.php?message=" . urlencode("Order removed successfully."));
+header("Location: ../orderManagement.php?message=" . urlencode("Deleted order $orderID."));
 exit();
