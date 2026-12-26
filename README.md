@@ -154,7 +154,7 @@ investorage/
 │   │   ├──  spots.php          #   Buildings, racks and the stock in each spot
 │   │   └──  addInventoryLogic.php
 │   ├──  assets/images/         # Logos and pictures
-│   └──  lib/fpdf/              # Third-party PDF library
+│   └──  lib/                   # Third-party code: FPDF, Bootstrap, Font Awesome, the font and the barcode reader
 ├──  legacy/                    # Older files no page uses; kept for reference, not deployed
 ├──  schema.sql                 # Creates all database tables
 └──  Investorage Software Documentation Package.pdf

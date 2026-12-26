@@ -11,8 +11,16 @@ ALTER TABLE Inventory
   ADD KEY idx_group_supplier (GroupID, SupplierID);
 ALTER TABLE WarehouseGroups
   ADD COLUMN JoinRole VARCHAR(20) NOT NULL DEFAULT 'Staff',
-  ADD COLUMN BackupAt DATETIME NULL;
-ALTER TABLE RoleAccess ADD COLUMN RecoveryHash CHAR(64) NULL;
+  ADD COLUMN BackupAt DATETIME NULL,
+  ADD COLUMN DemoSeenAt DATETIME NULL,
+  ADD KEY idx_demo (DemoSeenAt);
+-- Demos that were left behind are deleted a day from now.
+UPDATE WarehouseGroups g SET DemoSeenAt = NOW()
+  WHERE g.GroupName LIKE 'Demo Warehouse %' AND EXISTS (SELECT 1 FROM RoleAccess r WHERE r.GroupID = g.GroupID AND r.email LIKE 'demo\\_%@investorage.com');
+ALTER TABLE RoleAccess
+  ADD COLUMN RecoveryHash CHAR(64) NULL,
+  ADD COLUMN TotpSecret VARCHAR(64) NULL,
+  ADD COLUMN TotpStep INT NOT NULL DEFAULT 0;
 ALTER TABLE Orders
   ADD COLUMN ContactID INT NULL,
   ADD KEY idx_contact (ContactID, OrderDate);
@@ -119,4 +127,26 @@ CREATE TABLE IF NOT EXISTS ExportBatches (
   Quantity      INT NOT NULL,
   KEY idx_export (ExportOrderID),
   KEY idx_group_sku (GroupID, SKU)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Passwords tried and demos started, to slow down guessing. Mark is a fingerprint; rows go after a day.
+CREATE TABLE IF NOT EXISTS Tries (
+  TryID   BIGINT AUTO_INCREMENT PRIMARY KEY,
+  Mark    CHAR(64) NOT NULL,
+  TriedAt DATETIME NOT NULL,
+  KEY idx_mark (Mark, TriedAt),
+  KEY idx_tried (TriedAt)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Who did what, other than changes to stock (those are in inventory_log). The name is kept, also when the person is gone.
+CREATE TABLE IF NOT EXISTS Activity (
+  ActivityID BIGINT AUTO_INCREMENT PRIMARY KEY,
+  GroupID    INT NOT NULL,
+  UserID     INT NOT NULL,
+  UserName   VARCHAR(100) NOT NULL,
+  Kind       VARCHAR(20) NOT NULL,
+  What       VARCHAR(500) NOT NULL,
+  CreatedAt  DATETIME NOT NULL,
+  KEY idx_group (GroupID, ActivityID),
+  KEY idx_group_kind (GroupID, Kind, ActivityID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

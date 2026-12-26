@@ -3,6 +3,8 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
+include 'includes/tries.php';
+include 'includes/signin.php';
 
 // Already signed in: go straight to the dashboard
 if (isset($_SESSION["userID"], $_SESSION["GroupID"])) {
@@ -16,17 +18,23 @@ $emailError = "";
 $passwordError = "";
 $notice = $_SESSION["signedOut"] ?? "";   // why access.php signed them out
 unset($_SESSION["signedOut"]);
+if (is_string($_GET["busy"] ?? null) && (int) $_GET["busy"] > 0) {
+    $notice = "A lot of demos were started just now. Try again in " . min(60, (int) $_GET["busy"]) . " minutes, or create an account.";
+}
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    if (empty($_POST["email"])) {
+    if (empty($_POST["email"]) || !is_string($_POST["email"])) {
         $emailError = "Email is required.";
     } else {
         $email = trim($_POST["email"]);
     }
-    if (empty($_POST["password"])) {
+    if (empty($_POST["password"]) || !is_string($_POST["password"])) {
         $passwordError = "Password is required.";
     } else {
         $password = $_POST["password"];
+    }
+    if (empty($emailError) && empty($passwordError) && ($wait = waitForPassword($conn, 'login', $email))) {
+        $passwordError = waitText($wait);
     }
     if (empty($emailError) && empty($passwordError)) {
         $sql = "SELECT * FROM RoleAccess WHERE email = ?";
@@ -35,18 +43,20 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $stmt->execute();
         $results = $stmt->get_result();
         $detail = ($results && $results->num_rows == 1) ? $results->fetch_assoc() : null;
-        // Passwords are stored as password_hash() hashes
-        if ($detail && $detail["Role"] === "Removed" && password_verify($password, $detail["password"])) {
+        // Passwords are stored as password_hash() hashes. Without an account it takes just as long, so nobody can tell.
+        $right = password_verify($password, $detail["password"] ?? '$2y$10$m.j.MnNIFNe4pr/cd1LADuozbofMiwiH8vMI9zFJk0dUesP9spW1a') && $detail;
+        if ($right) {
+            forgetTry($conn);
+        }
+        if ($right && $detail["Role"] === "Removed") {
             $passwordError = "You are no longer on this team. Ask an admin if that is a mistake.";
-        } elseif ($detail && password_verify($password, $detail["password"])) {
-            // New session ID on sign-in, so an ID planted before login is useless
-            session_regenerate_id(true);
-            unset($_SESSION["mark"], $_SESSION["isDemoAccount"]);
-            $_SESSION["email"]    = $detail["email"];
-            $_SESSION["userName"] = $detail["userName"];
-            $_SESSION["userID"]   = $detail["UserID"];
-            $_SESSION["Role"]     = $detail["Role"];
-            $_SESSION["GroupID"]  = $detail["GroupID"]; // Set warehouse group ID from RoleAccess
+        } elseif ($right) {
+            if ($detail["TotpSecret"] !== null) {
+                $_SESSION["halfway"] = ["id" => $detail["UserID"], "mark" => passwordMark($detail["password"]), "until" => time() + 300];
+                header("Location: twoStep.php");
+                exit();
+            }
+            signIn($detail);
             header("Location: activeHome.php");
             exit();
         } else {

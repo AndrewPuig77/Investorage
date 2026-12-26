@@ -111,4 +111,5 @@ try {
     error_log("createOrder.php: " . $e->getMessage());
     answer(['error' => 'Something went wrong saving the order. Nothing was saved, so you can try again.']);
 }
+note($conn, 'orders', "Placed order $orderID" . ($supplier === '' ? '' : " with $supplier") . ' for ' . count($lines) . (count($lines) === 1 ? ' item' : ' items'));
 answer(['go' => $saved]);

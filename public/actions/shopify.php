@@ -199,5 +199,6 @@ foreach (array_reverse($orders, true) as $name => $order) {   // Shopify puts th
         $leave($name, 'something went wrong. Upload the file again.');
     }
 }
+note($conn, 'data', "Read a Shopify orders file: {$result['made']} pick lists made");
 $_SESSION['shopify'] = $result;
 back();

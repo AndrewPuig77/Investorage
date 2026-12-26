@@ -32,10 +32,24 @@ set_exception_handler(function (Throwable $e) {
     plainPage(500, 'Something went wrong', 'That didn\'t work. Please go back and try again. If it keeps happening, sign out and back in.');
 });
 
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' || ($_SERVER['SERVER_PORT'] ?? '') === '443';
+// On a real address, always the secure one. The cookie is there for a server that doesn't say it is on
+// HTTPS: that is tried once, instead of going round forever.
+if ($isHttps) {
+    header('Strict-Transport-Security: max-age=86400');
+    if (isset($_COOKIE['httpsTried'])) {
+        setcookie('httpsTried', '', ['expires' => 1, 'path' => '/']);
+    }
+} elseif (in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true) && !isset($_COOKIE['httpsTried'])
+    && preg_match('/^([a-z0-9-]+\.)+[a-z]{2,}(?=:80$|$)/iD', $_SERVER['HTTP_HOST'] ?? '', $host) && !preg_match('/\.(local|localhost|test|lan|home|internal)$/i', $host[0])) {
+    setcookie('httpsTried', '1', ['expires' => time() + 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
+    header('Location: https://' . $host[0] . ($_SERVER['REQUEST_URI'] ?? '/'), true, 302);
+    exit();
+}
+
 // Session cookie: not readable by scripts, not sent on cross-site requests, HTTPS-only when the site is on HTTPS
 if (session_status() === PHP_SESSION_NONE) {
-    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
     ini_set('session.use_strict_mode', '1');
     ini_set('session.gc_maxlifetime', '3600');
     session_set_cookie_params([
@@ -48,10 +62,12 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Security headers: no framing (clickjacking), no MIME sniffing, no full URLs leaked to other sites
+// Security headers: nothing loaded from or sent to other sites, no framing (clickjacking), no MIME sniffing,
+// no full URLs leaked. The barcode reader is WebAssembly.
 if (!headers_sent()) {
     header('X-Frame-Options: DENY');
-    header("Content-Security-Policy: frame-ancestors 'none'");
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+        . "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: strict-origin-when-cross-origin');
 }

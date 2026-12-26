@@ -1,5 +1,21 @@
 <?php
-// Reading CSV files from other programs
+// Reading CSV files from other programs, and writing our own
+
+// A spreadsheet runs a cell that starts with one of these as a formula, so someone could hide one in a name.
+// An apostrophe in front makes it plain text. Numbers are left alone, and readCell() takes it off again.
+function safeCell($value) {
+    $value = (string) $value;
+    return $value !== '' && strpbrk($value[0], "=+-@\t\r") !== false && !is_numeric($value) ? "'" . $value : $value;
+}
+
+function putRow($file, array $row) {
+    fputcsv($file, array_map('safeCell', $row), ',', '"', '');
+}
+
+function readCell($value) {
+    $value = trim((string) $value);
+    return preg_match("/^'[=+\-@]/", $value) ? substr($value, 1) : $value;
+}
 
 // Hands over the heading row, then each row, every cell trimmed. Knows commas and semicolons, and Excel's hidden mark.
 function csvRows($path) {
@@ -11,7 +27,7 @@ function csvRows($path) {
         rewind($file);
     }
     while (($row = fgetcsv($file, 0, $separator, '"', '')) !== false) {
-        yield array_map(fn($cell) => trim((string) $cell), $row);
+        yield array_map('readCell', $row);
     }
     fclose($file);
 }

@@ -69,6 +69,7 @@ if ($do === 'remove' || $do === 'join') {
         error_log("saveContact.php: " . $e->getMessage());
         go($page, 'error', 'Something went wrong. Nothing was changed.');
     }
+    note($conn, 'contacts', $keep ? "Joined the $kind {$old['Name']} with {$other['Name']}" : "Removed the $kind {$old['Name']}");
     if ($keep) {
         go("contact.php?id=$keep", 'message', "Joined {$old['Name']} with {$other['Name']}.");
     }
@@ -102,4 +103,5 @@ try {
     error_log("saveContact.php: " . $e->getMessage());
     go($page, 'error', $e->getCode() === 1062 ? "There is already a $kind called $name." : 'Something went wrong. Nothing was saved.');
 }
+note($conn, 'contacts', !$old ? "Added the $kind $name" : ($old['Name'] === $name ? "Changed the details of the $kind $name" : "Renamed the $kind {$old['Name']} to $name"));
 go("contact.php?id=$id", 'message', $old ? "Saved $name." : "Added $name.");

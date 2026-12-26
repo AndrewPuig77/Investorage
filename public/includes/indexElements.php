@@ -10,16 +10,19 @@ function asset($path) {
     return 'assets/' . $path . '?v=' . @filemtime(__DIR__ . '/../assets/' . $path);
 }
 
+// The same for the libraries in lib/
+function lib($path) {
+    return 'lib/' . $path . '?v=' . @filemtime(__DIR__ . '/../lib/' . $path);
+}
+
 // Each page adds its own <title>
 $head = '
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="' . asset('images/logo.svg') . '" type="image/svg+xml">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="' . lib('bootstrap/bootstrap.min.css') . '">
+  <script src="' . lib('bootstrap/bootstrap.bundle.min.js') . '"></script>
+  <link rel="stylesheet" href="' . lib('fonts.css') . '">
   <link rel="stylesheet" href="' . asset('css/app.css') . '">
   <script src="' . asset('js/forms.js') . '" defer></script>
   <script src="' . asset('js/scan.js') . '" defer></script>';

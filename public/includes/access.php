@@ -23,6 +23,7 @@ const ABILITIES = [
 ];
 // What a page or action needs, and where to send someone who may not. An empty page means it answers in JSON.
 const NEEDS = [
+    'activity.php' => ['team', 'account.php'],
     'backup.php' => ['team', 'account.php'], 'saveBackup.php' => ['team', 'account.php'],
     'team.php' => ['team', 'account.php'], 'saveTeam.php' => ['team', 'account.php'],
     'connections.php' => ['send', 'exportWarehouseView.php'], 'shopify.php' => ['send', 'exportWarehouseView.php'],
@@ -42,6 +43,9 @@ const NEEDS = [
     'saveBatches.php' => ['stock', 'batches.php'],
     'countLine.php' => ['stock', ''], 'finishCount.php' => ['stock', 'searchInventory.php'],
 ];
+
+// Someone who joined and hasn't been let in by an admin yet opens only these
+const WHILE_WAITING = ['waiting.php', 'logOut.php', 'index.php', 'help.php', 'forgot.php'];
 
 function can($what) {
     return in_array(ucfirst(strtolower($_SESSION['Role'] ?? '')), ABILITIES[$what], true);
@@ -66,7 +70,7 @@ function checkAccess($conn) {
     }
     $file = basename($_SERVER['SCRIPT_NAME'] ?? '');
     [$needs, $page] = NEEDS[$file] ?? [null, 'activeHome.php'];
-    $stmt = $conn->prepare("SELECT Role, userName, GroupID, password FROM RoleAccess WHERE UserID = ?");
+    $stmt = $conn->prepare("SELECT r.Role, r.userName, r.GroupID, r.password, g.DemoSeenAt < NOW() - INTERVAL 10 MINUTE AS away FROM RoleAccess r INNER JOIN WarehouseGroups g ON g.GroupID = r.GroupID WHERE r.UserID = ?");
     $stmt->bind_param("i", $_SESSION['userID']);
     $stmt->execute();
     $person = $stmt->get_result()->fetch_assoc();
@@ -74,6 +78,7 @@ function checkAccess($conn) {
 
     $mark = $person ? passwordMark($person['password']) : '';
     $why  = match (true) {
+        !$person && !empty($_SESSION['isDemoAccount']) => 'That demo was deleted, because nobody used it for a day. Start a fresh one any time.',
         !$person                                      => 'That account no longer exists.',
         $person['Role'] === 'Removed'                 => 'You are no longer on this team. Ask an admin if that is a mistake.',
         ($_SESSION['mark'] ?? $mark) !== $mark        => 'Your password was changed. Log in with the new one.',
@@ -88,10 +93,24 @@ function checkAccess($conn) {
         }
         return;
     }
+    if ($person['away']) {   // a demo that is still being used is not thrown away
+        $stmt = $conn->prepare("UPDATE WarehouseGroups SET DemoSeenAt = NOW() WHERE GroupID = ?");
+        $stmt->bind_param("i", $person['GroupID']);
+        $stmt->execute();
+        $stmt->close();
+    }
     $_SESSION['mark']     = $mark;
     $_SESSION['Role']     = $person['Role'];
     $_SESSION['userName'] = $person['userName'];
 
+    if ($person['Role'] === 'Waiting' && !in_array($file, WHILE_WAITING, true)) {
+        if ($page === '' || in_array($file, ['findItems.php', 'findSpot.php'], true)) {
+            header('Content-Type: application/json; charset=utf-8');
+            exit(json_encode(['success' => false, 'error' => 'An admin has to let you in first.']));
+        }
+        header("Location: {$appRoot}waiting.php");
+        exit();
+    }
     if ($needs !== null && !can($needs)) {
         $who  = ABILITIES[$needs];
         $text = 'Only ' . (count($who) === 1 ? 'admins' : 'admins and ' . strtolower($who[1]) . 's') . ' can do that. Your role is ' . $person['Role'] . ', and an admin can change it.';

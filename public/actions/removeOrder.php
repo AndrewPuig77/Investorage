@@ -28,6 +28,7 @@ try {
         $stmt->execute();
         $stmt->close();
     }
+    note($conn, 'orders', "Deleted order $orderID");
     $conn->commit();
 } catch (mysqli_sql_exception $e) {
     $conn->rollback();

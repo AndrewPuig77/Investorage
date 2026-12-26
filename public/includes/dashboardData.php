@@ -167,6 +167,12 @@ if ($near) {
     $jobs[] = ['title' => 'Keep an eye on ' . ($nearCount === 1 ? 'one item' : number_format($nearCount) . ' items'), 'text' => 'Getting low: ' . $listed(array_map(fn($row) => $row['Name'] . ' (' . $row['Stock'] . ' left)', $near), $nearCount), 'href' => 'searchInventory.php?stock=low', 'button' => count($near) === 1 ? 'See the item' : 'See the items', 'object' => 'shelf'];
 }
 
+// People who can't do anything until an admin lets them in
+$joining = !can('team') ? [] : $fetch("SELECT userName FROM RoleAccess WHERE GroupID = ? AND Role = 'Waiting' ORDER BY UserID LIMIT 100");
+if ($joining) {
+    array_unshift($jobs, ['title' => count($joining) === 1 ? $joining[0]['userName'] . ' wants to join' : count($joining) . ' people want to join', 'text' => 'They can\'t see anything until you let them in.', 'href' => 'team.php', 'button' => 'See who', 'object' => 'box']);
+}
+
 // What keeps an admin from losing it all. The demo is thrown away anyway.
 if (can('team') && empty($_SESSION['isDemoAccount']) && $totals['products']) {
     $safe = $fetch("SELECT DATEDIFF(NOW(), g.BackupAt) AS days, (SELECT COUNT(*) FROM RoleAccess r WHERE r.GroupID = g.GroupID AND r.Role = 'Admin') AS admins, (SELECT RecoveryHash IS NOT NULL FROM RoleAccess WHERE UserID = " . (int) $_SESSION['userID'] . ") AS code FROM WarehouseGroups g WHERE g.GroupID = ?")[0];

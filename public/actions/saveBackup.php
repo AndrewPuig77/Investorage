@@ -28,6 +28,7 @@ if ($do === 'download') {
     $stmt = $conn->prepare("UPDATE WarehouseGroups SET BackupAt = NOW() WHERE GroupID = ?");
     $stmt->bind_param("i", $GroupID);
     $stmt->execute();
+    note($conn, 'data', 'Downloaded a backup');
     exit();
 }
 if ($do !== 'restore') {
@@ -45,6 +46,10 @@ if (($_POST['agree'] ?? '') !== '1') {
     back('error', 'Tick the box to say everything may be replaced. Nothing was changed.');
 }
 if (empty($_SESSION['isDemoAccount'])) {
+    include '../includes/tries.php';
+    if ($wait = waitForPassword($conn, 'mine', $userID)) {
+        back('error', waitText($wait));
+    }
     $stmt = $conn->prepare("SELECT password FROM RoleAccess WHERE UserID = ?");
     $stmt->bind_param("i", $userID);
     $stmt->execute();
@@ -52,6 +57,7 @@ if (empty($_SESSION['isDemoAccount'])) {
         back('error', 'That is not your password. Nothing was changed.');
     }
     $stmt->close();
+    forgetTry($conn);
 }
 
 // Another warehouse doing the same at this moment can get in the way: have another go
@@ -65,6 +71,7 @@ for ($try = 1; ; $try++) {
         $text = "Put back the backup of $day, with $items items";
         $log->bind_param("si", $text, $userID);
         $log->execute();
+        note($conn, 'data', $text);
         $conn->commit();
         break;
     } catch (BackupProblem $e) {

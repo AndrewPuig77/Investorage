@@ -2,6 +2,18 @@
 // createDemoAccount.php
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
+include '../includes/demo.php';
+include '../includes/tries.php';
+
+// Each demo is a whole warehouse, so nobody gets to start hundreds. A second go after a clash is the same demo.
+if (!isset($_GET['try']) || !isset($_SESSION['demoTry'])) {
+    if ($wait = waitToTry($conn, 'demo', ['from|' . visitorPlace() => 15, 'all' => 150], 60)) {
+        header("Location: ../logIn.php?busy=" . $wait);
+        exit();
+    }
+    $_SESSION['demoTry'] = true;
+}
+deleteOldDemos($conn);
 
 // Generate unique demo account credentials
 $demoEmail = 'demo_' . randomCode() . '@investorage.com';
@@ -21,7 +33,7 @@ $conn->begin_transaction();
 
 try {
     // 1. Create warehouse group
-    $stmt = $conn->prepare("INSERT INTO WarehouseGroups (GroupName, GroupPassword) VALUES (?, ?)");
+    $stmt = $conn->prepare("INSERT INTO WarehouseGroups (GroupName, GroupPassword, DemoSeenAt) VALUES (?, ?, NOW())");
     $hashedGroupPassword = password_hash($demoGroupPassword, PASSWORD_DEFAULT);
     $stmt->bind_param("ss", $demoGroupName, $hashedGroupPassword);
     $stmt->execute();
@@ -238,7 +250,7 @@ try {
     // Auto-login the demo user
     // New session ID on sign-in, so an ID planted before login is useless
     session_regenerate_id(true);
-    unset($_SESSION["mark"]);
+    unset($_SESSION["mark"], $_SESSION["demoTry"]);
     $_SESSION["email"] = $demoEmail;
     $_SESSION["userName"] = $demoUserName;
     $_SESSION["userID"] = $User_Id;

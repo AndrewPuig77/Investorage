@@ -2,6 +2,8 @@
 // Files QuickBooks Online can import: what was sent as invoices, and what was received as bills.
 // It takes at most 100 of them and 1,000 rows in one file, so a busy period comes in parts.
 
+require_once __DIR__ . '/csv.php';
+
 const QB_ORDERS = 100;
 const QB_ROWS   = 1000;
 
@@ -46,19 +48,19 @@ function qbDownload($conn, $GroupID, $kind, array $ids, array $options) {
     $day   = fn($date, $plus = 0) => date($options['date'], strtotime("$date +$plus days"));
     $out   = fopen('php://output', 'w');
     if ($kind === 'invoices') {
-        fputcsv($out, ['Invoice number', 'Customer', 'Invoice date', 'Due date', 'Item', 'Item description', 'Item quantity', 'Item rate', 'Item amount']);
+        putRow($out, ['Invoice number', 'Customer', 'Invoice date', 'Due date', 'Item', 'Item description', 'Item quantity', 'Item rate', 'Item amount']);
         // Before the price was kept with what was sent, today's price is the best there is
         foreach (qbRows($conn, "SELECT e.ExportOrderID, e.Destination, e.ExportDate, x.SKU, i.Name, x.QuantityExported, COALESCE(x.Price, i.SalesPrice, 0) AS Price
             FROM ExportOrders e INNER JOIN ExportOrderItems x ON x.ExportOrderID = e.ExportOrderID LEFT JOIN Inventory i ON i.SKU = x.SKU AND i.GroupID = e.GroupID
             WHERE e.GroupID = ? AND e.ExportOrderID IN ($marks) ORDER BY e.ExportDate, e.ExportOrderID, x.id", $types, [$GroupID, ...$ids]) as $row) {
-            fputcsv($out, [$row['ExportOrderID'], $row['Destination'], $day($row['ExportDate']), $day($row['ExportDate'], $options['days']), $row['SKU'], $row['Name'] ?? $row['SKU'],
+            putRow($out, [$row['ExportOrderID'], $row['Destination'], $day($row['ExportDate']), $day($row['ExportDate'], $options['days']), $row['SKU'], $row['Name'] ?? $row['SKU'],
                 $row['QuantityExported'], $row['Price'], number_format($row['QuantityExported'] * $row['Price'], 2, '.', '')]);
         }
         return;
     }
-    fputcsv($out, ['Bill no', 'Supplier', 'Bill date', 'Due date', 'Account', 'Line description', 'Line amount']);
+    putRow($out, ['Bill no', 'Supplier', 'Bill date', 'Due date', 'Account', 'Line description', 'Line amount']);
     foreach (qbRows($conn, "SELECT o.OrderID, o.DateCompleted, o.TotalAmount, c.Name FROM Orders o INNER JOIN RoleAccess r ON r.UserID = o.UserID LEFT JOIN Contacts c ON c.ContactID = o.ContactID
         WHERE r.GroupID = ? AND o.OrderID IN ($marks) ORDER BY o.DateCompleted, o.OrderID", $types, [$GroupID, ...$ids]) as $row) {
-        fputcsv($out, [$row['OrderID'], $row['Name'] ?? 'Unknown supplier', $day($row['DateCompleted']), $day($row['DateCompleted'], $options['days']), $options['account'], "Order {$row['OrderID']}", $row['TotalAmount']]);
+        putRow($out, [$row['OrderID'], $row['Name'] ?? 'Unknown supplier', $day($row['DateCompleted']), $day($row['DateCompleted'], $options['days']), $options['account'], "Order {$row['OrderID']}", $row['TotalAmount']]);
     }
 }

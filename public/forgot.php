@@ -3,6 +3,7 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
+include 'includes/tries.php';
 
 if (isset($_SESSION["userID"], $_SESSION["GroupID"])) {
     header("Location: account.php");
@@ -16,17 +17,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $code = recoveryHash($text('code'));
     if ($email === '' || $code === '') {
         $error = 'Enter your email and your recovery code.';
-    } elseif (mb_strlen($new) < 8 || strlen($new) > 72) {
-        $error = 'The new password needs 8 to 72 characters.';
+    } elseif ($problem = passwordProblem($new)) {
+        $error = "The new password $problem";
     } elseif ($new !== $text('again')) {
         $error = 'The new passwords are not the same.';
+    } elseif ($wait = waitForPassword($conn, 'recovery', $email)) {
+        $error = waitText($wait);
     } else {
         // In one step, so a code can't be used twice
         $hash = password_hash($new, PASSWORD_DEFAULT);
-        $stmt = $conn->prepare("UPDATE RoleAccess SET password = ?, RecoveryHash = NULL WHERE email = ? AND RecoveryHash = ?");
+        $stmt = $conn->prepare("UPDATE RoleAccess SET password = ?, RecoveryHash = NULL, TotpSecret = NULL WHERE email = ? AND RecoveryHash = ?");
         $stmt->bind_param("sss", $hash, $email, $code);
         $stmt->execute();
         if ($stmt->affected_rows === 1) {
+            forgetTry($conn);
+            $stmt = $conn->prepare("SELECT UserID, userName, GroupID FROM RoleAccess WHERE email = ? AND password = ?");
+            $stmt->bind_param("ss", $email, $hash);
+            $stmt->execute();
+            note($conn, 'people', 'Chose a new password with their recovery code', $stmt->get_result()->fetch_assoc());
             session_regenerate_id(true);
             $_SESSION['signedOut'] = 'Your password is changed. Log in with the new one, then make a new recovery code under Account.';
             header("Location: logIn.php");

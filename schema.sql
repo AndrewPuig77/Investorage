@@ -20,10 +20,14 @@ CREATE TABLE IF NOT EXISTS WarehouseGroups (
   JoinRole      VARCHAR(20) NOT NULL DEFAULT 'Staff',
   -- When an admin last downloaded a backup.
   BackupAt      DATETIME NULL,
+  -- Only for a demo: when it was last used. It is deleted a day later.
+  DemoSeenAt    DATETIME NULL,
+  KEY idx_demo (DemoSeenAt),
   UNIQUE KEY uq_groupname (GroupName)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- User accounts. Role is Admin, Manager, Staff, Floor or Viewer (see includes/access.php), or Removed.
+-- User accounts. Role is Admin, Manager, Staff, Floor or Viewer (see includes/access.php), Waiting until an admin
+-- lets someone in, or Removed.
 CREATE TABLE IF NOT EXISTS RoleAccess (
   UserID    INT AUTO_INCREMENT PRIMARY KEY,
   email     VARCHAR(255) NOT NULL,
@@ -36,6 +40,9 @@ CREATE TABLE IF NOT EXISTS RoleAccess (
   GroupID   INT NOT NULL,
   -- Of the code that resets a forgotten password, SHA-256.
   RecoveryHash CHAR(64) NULL,
+  -- For two-step login: the key the phone app has too, and the half minute of the last code used.
+  TotpSecret VARCHAR(64) NULL,
+  TotpStep   INT NOT NULL DEFAULT 0,
   KEY idx_email (email),
   KEY idx_group (GroupID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -312,4 +319,26 @@ CREATE TABLE IF NOT EXISTS ExportBatches (
   Quantity      INT NOT NULL,
   KEY idx_export (ExportOrderID),
   KEY idx_group_sku (GroupID, SKU)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Passwords tried and demos started, to slow down guessing. Mark is a fingerprint; rows go after a day.
+CREATE TABLE IF NOT EXISTS Tries (
+  TryID   BIGINT AUTO_INCREMENT PRIMARY KEY,
+  Mark    CHAR(64) NOT NULL,
+  TriedAt DATETIME NOT NULL,
+  KEY idx_mark (Mark, TriedAt),
+  KEY idx_tried (TriedAt)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Who did what, other than changes to stock (those are in inventory_log). The name is kept, also when the person is gone.
+CREATE TABLE IF NOT EXISTS Activity (
+  ActivityID BIGINT AUTO_INCREMENT PRIMARY KEY,
+  GroupID    INT NOT NULL,
+  UserID     INT NOT NULL,
+  UserName   VARCHAR(100) NOT NULL,
+  Kind       VARCHAR(20) NOT NULL,
+  What       VARCHAR(500) NOT NULL,
+  CreatedAt  DATETIME NOT NULL,
+  KEY idx_group (GroupID, ActivityID),
+  KEY idx_group_kind (GroupID, Kind, ActivityID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

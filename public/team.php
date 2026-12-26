@@ -19,7 +19,8 @@ $group  = $rows("SELECT GroupName, JoinRole FROM WarehouseGroups WHERE GroupID =
 $people = $rows("SELECT UserID, userName, email, Role, entryDate FROM RoleAccess WHERE GroupID = ? ORDER BY userName, UserID");
 $conn->close();
 $gone   = array_filter($people, fn($p) => $p['Role'] === 'Removed');
-$people = array_filter($people, fn($p) => $p['Role'] !== 'Removed');
+$asking = array_filter($people, fn($p) => $p['Role'] === 'Waiting');
+$people = array_filter($people, fn($p) => !in_array($p['Role'], ['Removed', 'Waiting'], true));
 $new    = $_SESSION['newPassword'] ?? null;   // shown once
 unset($_SESSION['newPassword']);
 $h      = fn($text) => htmlspecialchars((string) $text);
@@ -39,7 +40,7 @@ $link   = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || ($_SERVER
   <header class="page-header"><div class="titles">
     <a class="back-link" href="account.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Account</a>
     <h1>Team</h1>
-  </div></header>
+  </div><a class="btn btn-secondary" href="activity.php">Who did what</a></header>
 
   <?php if ($new): ?>
   <div class="alert alert-success" role="status">The new password for <?php echo $h($new['name']); ?> is <b class="secret"><?php echo $h($new['password']); ?></b>. Pass it on now, because it won't be shown again. They can change it under Account.</div>
@@ -47,6 +48,15 @@ $link   = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || ($_SERVER
 
   <div class="team-page">
     <div class="team-main">
+      <?php if ($asking): ?>
+      <section class="joining" aria-labelledby="askingTitle"><h2 id="askingTitle"><?php echo count($asking) === 1 ? 'Someone wants to join' : count($asking) . ' people want to join'; ?></h2>
+        <ul class="sheet people"><?php foreach ($asking as $p): ?>
+          <li><div><h3><?php echo $h($p['userName']); ?></h3><p class="muted"><?php echo $h($p['email']); ?></p></div>
+            <form action="actions/saveTeam.php" method="post"><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo (int) $p['UserID']; ?>">
+              <select class="form-select" name="role" aria-label="Role of <?php echo $h($p['userName']); ?>"><?php echo $roles($group['JoinRole']); ?></select><button class="btn-row primary" name="do" value="letIn">Let in<span class="visually-hidden"> <?php echo $h($p['userName']); ?></span></button></form>
+            <form action="actions/saveTeam.php" method="post" data-confirm="Turn <?php echo $h($p['userName']); ?> away? Their account is deleted."><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo (int) $p['UserID']; ?>"><button class="btn-row" name="do" value="turnAway">Turn away<span class="visually-hidden"> <?php echo $h($p['userName']); ?></span></button></form></li>
+        <?php endforeach; ?></ul></section>
+      <?php endif; ?>
       <ul class="sheet people">
         <?php foreach ($people as $p): $id = (int) $p['UserID']; $me = $id === (int) $_SESSION['userID']; ?>
         <li>
@@ -77,7 +87,7 @@ $link   = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || ($_SERVER
 
     <aside class="panel panel-pad team-side" aria-labelledby="addTitle">
       <h2 id="addTitle">Add someone</h2>
-      <p>Send them this link and the warehouse password. They make their own account.</p>
+      <p>Send them this link and the warehouse password. They make their own account, and you let them in here.</p>
       <div class="copy"><input class="form-control" id="link" readonly aria-label="Link to join" value="<?php echo $h($link); ?>"><button type="button" class="btn btn-secondary" id="copy">Copy</button></div>
       <form action="actions/saveTeam.php" method="post"><?php echo csrfField(); ?>
         <label class="form-label" for="joinRole">Someone new starts as</label>

@@ -42,6 +42,7 @@ try {
     $stmtDel->execute();
     $deleted = $stmtDel->affected_rows;
     $stmtDel->close();
+    if ($deleted) note($conn, 'orders', "Deleted the record of export $exportOrderID");
     $conn->commit();
 } catch (mysqli_sql_exception $e) {
     $conn->rollback();

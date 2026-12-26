@@ -7,6 +7,7 @@ include '../includes/spots.php';
 include '../includes/batches.php';
 include '../includes/orderRules.php';
 include '../includes/codes.php';
+include '../includes/csv.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -75,7 +76,7 @@ while (($data = fgetcsv($handle, 0, $separator, '"', '')) !== false) {
     }
     $row = ['SKU' => '', 'Name' => '', 'Category' => '', 'Description' => '', 'SalesPrice' => '', 'CostPrice' => '', 'Stock' => '', 'Low' => '', 'Status' => '', 'Barcode' => '', 'Batch' => '', 'Expires' => ''];
     foreach ($columns as $position => $column) {
-        $row[$column] = trim((string) ($data[$position] ?? ''));
+        $row[$column] = readCell($data[$position] ?? '');
     }
     // Prices may come from a spreadsheet as $1,299.99
     foreach (['SalesPrice', 'CostPrice'] as $column) {

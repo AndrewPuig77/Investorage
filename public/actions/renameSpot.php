@@ -22,6 +22,7 @@ try {
     $stmt = $conn->prepare("UPDATE Spots SET Code = ? WHERE SpotID = ? AND GroupID = ?");
     $stmt->bind_param("sii", $code, $spotID, $GroupID);
     $stmt->execute();
+    if ($stmt->affected_rows) note($conn, 'map', "Renamed a spot to $code");
 } catch (mysqli_sql_exception $e) {
     if ($e->getCode() === 1062) {
         backToSpot($spotID, 'error', "Another spot is already called $code.");

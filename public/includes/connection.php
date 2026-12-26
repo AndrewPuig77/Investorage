@@ -23,5 +23,6 @@ if (!$conn) {
 	$specError = "mqsqli Error: ".mysqli_connect_error();
 }
 
+require_once __DIR__ . "/activity.php";
 require_once __DIR__ . "/access.php";
 checkAccess($conn);

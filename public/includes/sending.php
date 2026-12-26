@@ -85,5 +85,6 @@ function sendStock($conn, $GroupID, $userID, $by, $destination, array $items, ar
         $addLog->bind_param("sssi", $item['SKU'], $old, $now, $userID);
         $addLog->execute();
     }
+    note($conn, 'orders', "Sent $totalItems " . ($totalItems === 1 ? 'unit' : 'units') . " to $destination ($exportID)");
     return $exportID;
 }

@@ -94,6 +94,7 @@ try {
         $setContact->execute();
         $setContact->close();
     }
+    note($conn, 'orders', "Changed order $orderID");
     $conn->commit();
 } catch (mysqli_sql_exception $e) {
     $conn->rollback();

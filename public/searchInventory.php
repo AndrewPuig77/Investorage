@@ -2,6 +2,7 @@
 // searchInventory.php - the inventory list: find, edit and remove items in one place
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
+include_once __DIR__ . '/includes/csv.php';
 include 'includes/indexElements.php';
 include 'includes/spots.php';
 include 'includes/codes.php';
@@ -164,10 +165,10 @@ if (($_GET['format'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="inventory-' . ($stockFilter === 'low' ? 'low-stock-' : '') . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['SKU', 'Name', 'Category', 'Description', 'Price', 'Cost', 'Stock', 'Warning level', 'Health', 'Status', 'Barcode']);
+    putRow($out, ['SKU', 'Name', 'Category', 'Description', 'Price', 'Cost', 'Stock', 'Warning level', 'Health', 'Status', 'Barcode']);
     while ($csvStmt->fetch()) {
         $health = $row['Stock'] <= $row['LowStockWarning'] ? 'Low' : ($row['Stock'] <= $row['LowStockWarning'] + 10 ? 'Getting low' : 'Healthy');
-        fputcsv($out, [$row['SKU'], $row['Name'], $row['Category'], $row['Description'], $row['SalesPrice'], $row['CostPrice'], $row['Stock'], $row['LowStockWarning'], $health, $row['Status'], $row['Barcode']]);
+        putRow($out, [$row['SKU'], $row['Name'], $row['Category'], $row['Description'], $row['SalesPrice'], $row['CostPrice'], $row['Stock'], $row['LowStockWarning'], $health, $row['Status'], $row['Barcode']]);
     }
     fclose($out);
     $csvStmt->close();

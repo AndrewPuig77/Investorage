@@ -3,6 +3,7 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 ob_start(); // Prevent any output before PDF headers
 include 'includes/connection.php';
+include_once __DIR__ . '/includes/csv.php';
 require('lib/fpdf/fpdf.php');
 include 'includes/indexElements.php';
 include 'includes/batches.php';
@@ -68,9 +69,9 @@ switch ($exportType) {
         header('Content-Type: text/csv');
         header('Content-Disposition: attachment; filename="export_' . preg_replace('/[^A-Za-z0-9_-]/', '', $exportOrderID) . '.csv"');
         $output = fopen('php://output', 'w');
-        fputcsv($output, ['SKU', 'Name', 'Category', 'Sales Price', 'Quantity Exported', 'Batches']);
+        putRow($output, ['SKU', 'Name', 'Category', 'Sales Price', 'Quantity Exported', 'Batches']);
         foreach ($items as $item) {
-            fputcsv($output, [
+            putRow($output, [
                 $item['SKU'],
                 $item['Name'] ?? '(removed item)',
                 $item['Category'],

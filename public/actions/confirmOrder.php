@@ -223,6 +223,7 @@ try {
     foreach ([$updateLine, $findStock, $addStock, $newItem, $logLine, $updateOrder] as $stmt) {
         $stmt->close();
     }
+    note($conn, 'orders', ($isPart ? 'Received part of' : 'Received') . " order $orderID");
     $conn->commit();
 } catch (mysqli_sql_exception $e) {
     $conn->rollback();

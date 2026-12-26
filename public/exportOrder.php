@@ -2,6 +2,7 @@
 // exportOrder.php
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
+include_once __DIR__ . '/includes/csv.php';
 require 'lib/fpdf/fpdf.php';
 include 'includes/orderAccess.php';
 
@@ -39,9 +40,9 @@ if ($exportType === 'csv') {
     header('Content-Type: text/csv');
     header("Content-Disposition: attachment; filename=order_{$orderID}.csv");
     $out = fopen('php://output','w');
-    fputcsv($out, ['SKU','Name','Category','Description','SalesPrice','Stock','Status']);
+    putRow($out, ['SKU','Name','Category','Description','SalesPrice','Stock','Status']);
     foreach ($items as $item) {
-        fputcsv($out, [
+        putRow($out, [
             $item['SKU'],
             $item['Name'],
             $item['Category'],

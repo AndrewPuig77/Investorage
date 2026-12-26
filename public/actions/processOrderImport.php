@@ -341,6 +341,7 @@ function processEnhancedImport($conn, $items, $User_Id, $GroupID, $skipDuplicate
             $orderStmt->close();
             
             $response['totalValue'] = $totalAmount;
+            note($conn, 'orders', "Placed order $orderID from a file, {$response['imported']} items");
             $conn->commit();
         } else {
             throw new Exception("No valid items to import");

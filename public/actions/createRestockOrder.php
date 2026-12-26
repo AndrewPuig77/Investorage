@@ -82,6 +82,7 @@ try {
         $orders[(int) $from][2][] = $line;
     }
     saveNewOrders($conn, array_values($orders), $expected, $User_Id);
+    foreach ($orders as [$number, , $some]) note($conn, 'orders', "Placed order $number to restock " . count($some) . (count($some) === 1 ? ' item' : ' items'));
 } catch (mysqli_sql_exception $e) {
     error_log("createRestockOrder.php: " . $e->getMessage());
     backToList($returnQuery, 'Something went wrong creating the order. Nothing was saved.');

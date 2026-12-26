@@ -3,6 +3,8 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
+include 'includes/tries.php';
+include 'includes/signin.php';
 
 // form state & errors
 $email = $password = $confirmPassword = $role =
@@ -20,13 +22,14 @@ if (is_string($_GET["join"] ?? null)) {
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
   // 1) read & sanitize
   $email           = cleanInput($_POST["email"]         ?? "");
-  $password        = $_POST["password"]                 ?? "";
-  $confirmPassword = $_POST["confirmPassword"]          ?? "";
+  $typed           = fn($key) => is_string($_POST[$key] ?? null) ? $_POST[$key] : "";
+  $password        = $typed("password");
+  $confirmPassword = $typed("confirmPassword");
   $role            = $_POST["Role"]                     ?? "";
   $firstName       = cleanInput($_POST["FirstName"]     ?? "");
   $lastName        = cleanInput($_POST["LastName"]      ?? "");
   $groupName       = cleanInput($_POST["GroupName"]     ?? "");
-  $groupPassword   = $_POST["GroupPassword"]            ?? "";
+  $groupPassword   = $typed("GroupPassword");
   $userName        = trim("$firstName $lastName");
 
   // 2) validate core fields — clear only the ones that fail
@@ -53,12 +56,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   if (empty($password)) {
     $passwordError = "Password is required.";
     $password = "";
+  } elseif ($problem = passwordProblem($password)) {
+    $passwordError = "Your password $problem";
+    $password = $confirmPassword = "";
   } else {
     $validCount++;
   }
 
   // Confirm Password
-  if (empty($confirmPassword)) {
+  if ($passwordError) {
+    $confirmPassword = "";
+  } elseif (empty($confirmPassword)) {
     $confirmPasswordError = "Please confirm your password.";
     $confirmPassword = "";
   } elseif ($password !== $confirmPassword) {
@@ -104,6 +112,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (empty($groupPassword)) {
       $groupError .= ($groupError ? " " : "") . "Warehouse password is required.";
       $groupPassword = "";
+    } elseif ($role === "Admin" && ($problem = passwordProblem($groupPassword))) {
+      $groupError .= ($groupError ? " " : "") . "The warehouse password $problem";
+      $groupPassword = "";
+    } elseif ($role !== "Admin" && $groupName !== "" && ($wait = waitForPassword($conn, 'join', $groupName))) {
+      $groupError = waitText($wait);
     }
 
     // only proceed to DB if no group‑field errors
@@ -138,7 +151,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       } else {
         // Staff must join existing
         $stmt = $conn->prepare(
-          "SELECT GroupID, GroupPassword, JoinRole FROM WarehouseGroups WHERE GroupName IN (?, ?)"
+          "SELECT GroupID, GroupPassword FROM WarehouseGroups WHERE GroupName IN (?, ?)"
         );
         $escaped = htmlspecialchars($groupName);   // how names used to be saved
         $stmt->bind_param("ss", $groupName, $escaped);
@@ -149,8 +162,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $groupError    = "That warehouse password is wrong.";
             $groupPassword = "";
           } else {
+            forgetTry($conn);
             $GroupID = $row['GroupID'];
-            $role    = isset(ROLES[$row['JoinRole']]) ? $row['JoinRole'] : 'Staff';
+            $role    = 'Waiting';   // an admin lets them in on the team page
           }
         } else {
           $groupError = "There's no warehouse with that name.";
@@ -184,16 +198,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
           $newUserId = $stmt->insert_id;
           $stmt->close();
 
-          // Auto-login the user by setting session variables
-          // New session ID on sign-in, so an ID planted before login is useless
-          session_regenerate_id(true);
-          unset($_SESSION["mark"], $_SESSION["isDemoAccount"]);
-          $_SESSION["email"]    = $email;
-          $_SESSION["userName"] = $userName;
-          $_SESSION["userID"]   = $newUserId;
-          $_SESSION["Role"]     = $role;
-          $_SESSION["GroupID"]  = $GroupID;
-          $_SESSION["ID"]       = session_id();
+          // Straight on to the dashboard, or for someone joining to the page that waits for an admin
+          $person = ["email" => $email, "userName" => $userName, "UserID" => $newUserId, "Role" => $role, "GroupID" => $GroupID];
+          signIn($person);
+          note($conn, 'people', $role === 'Waiting' ? 'Asked to join the team' : 'Started this warehouse', $person);
 
           // Redirect to active home page
           header("Location: activeHome.php?welcome=1");
@@ -238,7 +246,7 @@ function cleanInput($data) {
           <legend>Your warehouse</legend>
           <div class="auth-pair">
             <label class="choice"><input type="radio" name="Role" value="Admin" <?php echo $role === '' || $role === 'Admin' ? 'checked' : ''; ?>><span><strong>Start a new one</strong><small>You'll be its admin</small></span></label>
-            <label class="choice"><input type="radio" name="Role" value="Staff" <?php echo $role !== '' && $role !== 'Admin' ? 'checked' : ''; ?>><span><strong>Join my team's</strong><small>Your admin gives you its name and password</small></span></label>
+            <label class="choice"><input type="radio" name="Role" value="Staff" <?php echo $role !== '' && $role !== 'Admin' ? 'checked' : ''; ?>><span><strong>Join my team's</strong><small>Ask your admin for the link and the warehouse password</small></span></label>
           </div>
           <?php echo fieldError($roleError, 'Role'); ?>
         </fieldset>
@@ -253,7 +261,7 @@ function cleanInput($data) {
             <input class="form-control" type="password" id="GroupPassword" name="GroupPassword" autocomplete="off" aria-describedby="groupHint">
           </div>
         </div>
-        <p class="field-hint" id="groupHint">Pick a name for your new warehouse and a password your team will use to join.</p>
+        <p class="field-hint" id="groupHint">Pick a name for your new warehouse and a password your team will use to join, at least 8 characters.</p>
         <div class="auth-pair">
           <div>
             <label class="form-label" for="FirstName">First name</label>
@@ -274,8 +282,8 @@ function cleanInput($data) {
         <div class="auth-pair">
           <div>
             <label class="form-label" for="password">Your password</label>
-            <input class="form-control" type="password" id="password" name="password" autocomplete="new-password"<?php echo fieldState($passwordError, 'password'); ?>>
-            <?php echo fieldError($passwordError, 'password'); ?>
+            <input class="form-control" type="password" id="password" name="password" minlength="8" maxlength="72" autocomplete="new-password"<?php echo $passwordError ? fieldState($passwordError, 'password') : ' aria-describedby="passwordHint"'; ?>>
+            <?php echo $passwordError ? fieldError($passwordError, 'password') : '<p class="field-hint" id="passwordHint">At least 8 characters.</p>'; ?>
           </div>
           <div>
             <label class="form-label" for="confirmPassword">Your password again</label>
@@ -294,7 +302,7 @@ function cleanInput($data) {
 <script>
   // Match the warehouse hint to the choice above it
   document.querySelectorAll('input[name="Role"]').forEach(function (radio, i, all) {
-    const show = () => { document.getElementById('groupHint').textContent = all[1].checked ? 'Enter the warehouse name and password your admin gave you.' : 'Pick a name for your new warehouse and a password your team will use to join.'; };
+    const show = () => { document.getElementById('groupHint').textContent = all[1].checked ? 'Enter the warehouse name and password your admin gave you. They let you in once your account is made.' : 'Pick a name for your new warehouse and a password your team will use to join, at least 8 characters.'; };
     radio.addEventListener('change', show); show();
   });
   const wrong = document.querySelector('[aria-invalid="true"]'); if (wrong) wrong.focus();

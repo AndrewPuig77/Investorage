@@ -220,6 +220,7 @@ try {
         throw new MapProblem('That is more than ' . number_format(MAX_SPOTS) . ' spots or ' . number_format(MAX_AREAS) . ' racks in all. Use fewer bays or shelves.');
     }
     $run("UPDATE WarehouseGroups SET MapUnit = ? WHERE GroupID = ?", "si", $sent['unit'], $GroupID);
+    note($conn, 'map', "Changed the map: {$total['areas']} racks and areas, {$total['spots']} spots");
     $conn->commit();
 } catch (MapProblem $e) {
     $conn->rollback();
