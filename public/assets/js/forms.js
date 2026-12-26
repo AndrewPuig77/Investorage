@@ -1,3 +1,8 @@
+// The user's time zone, so "due today" means their today (localToday() in includes/bootstrap.php)
+try {
+  document.cookie = 'timeZone=' + encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone) + ';path=/;max-age=31536000;SameSite=Lax';
+} catch (e) { /* the server's day will do */ }
+
 // PHP reads only the first 1,000 or so fields of a form and drops the rest without a word.
 // A longer form is sent as one field instead, which includes/bootstrap.php unpacks.
 (function () {
