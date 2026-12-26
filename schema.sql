@@ -52,6 +52,11 @@ CREATE TABLE IF NOT EXISTS Inventory (
   User_Id         INT,
   KEY idx_sku_group (SKU, GroupID),
   KEY idx_group (GroupID),
+  KEY idx_group_name (GroupID, Name),
+  KEY idx_group_category (GroupID, Category, Name),
+  KEY idx_group_status (GroupID, Status, Name),
+  KEY idx_group_stock (GroupID, Stock, LowStockWarning, SalesPrice),
+  KEY idx_group_price (GroupID, SalesPrice),
   KEY idx_user (User_Id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -98,6 +103,7 @@ CREATE TABLE IF NOT EXISTS OrderItems (
   User_Id         INT,
   Quantity        INT NOT NULL DEFAULT 0,
   KEY idx_order (OrderID),
+  KEY idx_sku (SKU),
   KEY idx_user (User_Id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
