@@ -128,7 +128,7 @@ $jobs = array_merge($jobs, $later);
 if (count($orders) > 3) {
     $jobs[] = ['title' => (count($orders) - 3) . ' more deliveries', 'text' => 'Coming after these', 'href' => 'orderManagement.php?status=pending', 'button' => 'See orders', 'object' => 'box'];
 }
-// Same window as "Watch" in the inventory list
+// Same window as "Getting low" in the inventory list
 $near = $fetch("SELECT Name, Stock FROM Inventory WHERE GroupID = ? AND Stock > LowStockWarning AND Stock <= LowStockWarning + 10 ORDER BY Stock - LowStockWarning, Name");
 if ($near) {
     $jobs[] = ['title' => 'Keep an eye on ' . (count($near) === 1 ? 'one item' : count($near) . ' items'), 'text' => 'Getting low: ' . $listed(array_map(fn($row) => $row['Name'] . ' (' . $row['Stock'] . ' left)', $near)), 'href' => 'searchInventory.php?stock=low', 'button' => count($near) === 1 ? 'See the item' : 'See the items', 'object' => 'shelf'];
@@ -166,7 +166,7 @@ foreach ($categories as $n => $row) {
 }
 
 // Every kind of change in the log, in plain words
-$changeNames = ['add' => 'Added', 'updateInventory' => 'Edited', 'removeAll' => 'Removed', 'removeSelected' => 'Removed', 'import' => 'Received', 'confirmImport' => 'Received', 'export' => 'Sent out', 'move' => 'Moved', 'adjust' => 'Adjusted', 'stockImport' => 'Imported'];
+$changeNames = ['add' => 'Added', 'updateInventory' => 'Edited', 'removeAll' => 'Removed', 'removeSelected' => 'Removed', 'import' => 'Received', 'confirmImport' => 'Received', 'export' => 'Sent out', 'move' => 'Moved', 'adjust' => 'Adjusted', 'stockImport' => 'Imported', 'undo' => 'Undone'];
 $changes = array_map(function ($row) use ($changeNames) {
     $text = preg_replace('/^Added item: (.*), stock=(\d+)$/', '$2 $1', $row['NewValue'] ?? '');
     // The other kinds of change only say what is new, so put the item's name first

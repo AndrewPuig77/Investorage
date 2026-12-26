@@ -151,6 +151,7 @@ $changeStyles = [
     'move'            => ['Move', 'pill-info'],
     'adjust'          => ['Adjust', 'pill-info'],
     'stockImport'     => ['Stock import', 'pill-ok'],
+    'undo'            => ['Undo', 'pill-info'],
 ];
 ?>
 <!DOCTYPE html>
@@ -371,7 +372,7 @@ $changeStyles = [
                     <?php foreach ($inventoryRows as $row):
                         $stock = (int) $row['Stock'];
                         $low   = (int) $row['LowStockWarning'];
-                        [$healthLabel, $healthPill] = $stock <= $low ? ['Low', 'pill-low'] : ($stock <= $low + 10 ? ['Watch', 'pill-watch'] : ['Healthy', 'pill-ok']);
+                        [$healthLabel, $healthPill] = $stock <= $low ? ['Low', 'pill-low'] : ($stock <= $low + 10 ? ['Getting low', 'pill-watch'] : ['Healthy', 'pill-ok']);
                     ?>
                         <tr>
                             <td>
