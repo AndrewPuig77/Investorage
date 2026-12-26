@@ -20,7 +20,10 @@ $stockFilter = ($_GET['stock'] ?? '') === 'low' ? 'low' : '';
 $sortBy      = $_GET['sort']     ?? 'Name';
 $sortOrder   = $_GET['order']    ?? 'ASC';
 $page        = max(1, (int)($_GET['page'] ?? 1));
-$perPage     = 25;
+if (in_array($_GET['show'] ?? '', ['25', '50', '100'], true)) {
+    $_SESSION['perPage'] = (int) $_GET['show'];   // remembered until signing out
+}
+$perPage     = $_SESSION['perPage'] ?? 25;
 
 $editSku     = $_GET['edit'] ?? '';
 
@@ -89,27 +92,40 @@ if ($stockFilter === 'low') {
     $baseQuery .= " AND Stock <= LowStockWarning + 10";
 }
 
-$countStmt = $conn->prepare("SELECT COUNT(*) as total " . $baseQuery);
-$countStmt->bind_param($types, ...$params);
-$countStmt->execute();
-$totalItems = (int) $countStmt->get_result()->fetch_assoc()['total'];
-$countStmt->close();
+$allowedSorts = ['SKU', 'Name', 'Category', 'SalesPrice', 'Status', 'Stock'];
+$sortBy = in_array($sortBy, $allowedSorts, true) ? $sortBy : 'Name';
+$sortOrder = $sortOrder === 'DESC' ? 'DESC' : 'ASC';
+
+// The ID settles ties, so an item can't show up on two pages or on none
+$byName = in_array($sortBy, ['Category', 'Status'], true) ? "Name $sortOrder, " : '';
+$orderClause = "ORDER BY $sortBy $sortOrder, {$byName}InventoryID $sortOrder";
+
+// A search has to read every item, so it does that once and stops at SEARCH_MOST matches.
+// Nobody pages through more than that; they type another word.
+const SEARCH_MOST = 1000;
+$matchIDs = null;
+$isCut    = false;
+if ($searchTerm !== '') {
+    $matchStmt = $conn->prepare("SELECT InventoryID " . $baseQuery . " " . $orderClause . " LIMIT " . (SEARCH_MOST + 1));
+    $matchStmt->bind_param($types, ...$params);
+    $matchStmt->execute();
+    $matchIDs = array_column($matchStmt->get_result()->fetch_all(MYSQLI_ASSOC), 'InventoryID');
+    $matchStmt->close();
+    $isCut      = count($matchIDs) > SEARCH_MOST;
+    $matchIDs   = array_slice($matchIDs, 0, SEARCH_MOST);
+    $totalItems = count($matchIDs);
+} else {
+    $countStmt = $conn->prepare("SELECT COUNT(*) as total " . $baseQuery);
+    $countStmt->bind_param($types, ...$params);
+    $countStmt->execute();
+    $totalItems = (int) $countStmt->get_result()->fetch_assoc()['total'];
+    $countStmt->close();
+}
 
 // Removing the last items of the last page leaves you on the page before it
 $totalPages = (int) ceil($totalItems / $perPage);
 $page       = min($page, max(1, $totalPages));
 $offset     = ($page - 1) * $perPage;
-
-$allowedSorts = ['SKU', 'Name', 'Category', 'SalesPrice', 'Status', 'Stock'];
-$sortBy = in_array($sortBy, $allowedSorts, true) ? $sortBy : 'Name';
-$sortOrder = $sortOrder === 'DESC' ? 'DESC' : 'ASC';
-
-// Numeric columns sort as numbers
-if ($sortBy === 'Stock' || $sortBy === 'SalesPrice') {
-    $orderClause = "ORDER BY CAST($sortBy AS DECIMAL(10,2)) $sortOrder";
-} else {
-    $orderClause = "ORDER BY $sortBy $sortOrder";
-}
 
 // Summary for the low stock view: how many are Low vs Getting low, and the stock value involved
 $lowSummary = null;
@@ -130,13 +146,15 @@ if (($_GET['format'] ?? '') === 'csv') {
     $csvStmt = $conn->prepare("SELECT SKU, Name, Category, Description, SalesPrice, CostPrice, Stock, LowStockWarning, Status " . $baseQuery . " " . $orderClause);
     $csvStmt->bind_param($types, ...$params);
     $csvStmt->execute();
-    $csvRows = $csvStmt->get_result();
+    // Row by row, because a big warehouse doesn't fit in memory
+    $row = array_fill_keys(['SKU', 'Name', 'Category', 'Description', 'SalesPrice', 'CostPrice', 'Stock', 'LowStockWarning', 'Status'], null);
+    $csvStmt->bind_result($row['SKU'], $row['Name'], $row['Category'], $row['Description'], $row['SalesPrice'], $row['CostPrice'], $row['Stock'], $row['LowStockWarning'], $row['Status']);
 
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="inventory-' . ($stockFilter === 'low' ? 'low-stock-' : '') . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
     fputcsv($out, ['SKU', 'Name', 'Category', 'Description', 'Price', 'Cost', 'Stock', 'Warning level', 'Health', 'Status']);
-    while ($row = $csvRows->fetch_assoc()) {
+    while ($csvStmt->fetch()) {
         $health = $row['Stock'] <= $row['LowStockWarning'] ? 'Low' : ($row['Stock'] <= $row['LowStockWarning'] + 10 ? 'Getting low' : 'Healthy');
         fputcsv($out, [$row['SKU'], $row['Name'], $row['Category'], $row['Description'], $row['SalesPrice'], $row['CostPrice'], $row['Stock'], $row['LowStockWarning'], $health, $row['Status']]);
     }
@@ -146,19 +164,28 @@ if (($_GET['format'] ?? '') === 'csv') {
     exit();
 }
 
-$query = "SELECT * " . $baseQuery . " " . $orderClause . " LIMIT ? OFFSET ?";
-$types .= "ii";
-$params[] = $perPage;
-$params[] = $offset;
-
-$stmt = $conn->prepare($query);
-$stmt->bind_param($types, ...$params);
-$stmt->execute();
-$result = $stmt->get_result();
-while ($row = $result->fetch_assoc()) {
-    $results[] = $row;
+// Only the IDs are sorted and skipped over; the rest is read for the items shown
+if ($matchIDs === null) {
+    $pageStmt = $conn->prepare("SELECT InventoryID " . $baseQuery . " " . $orderClause . " LIMIT ? OFFSET ?");
+    $pageStmt->bind_param($types . "ii", ...[...$params, $perPage, $offset]);
+    $pageStmt->execute();
+    $shownIDs = array_column($pageStmt->get_result()->fetch_all(MYSQLI_ASSOC), 'InventoryID');
+    $pageStmt->close();
+} else {
+    $shownIDs = array_slice($matchIDs, $offset, $perPage);
 }
-$stmt->close();
+if ($shownIDs) {
+    $stmt = $conn->prepare("SELECT * FROM Inventory WHERE InventoryID IN (" . implode(',', array_fill(0, count($shownIDs), '?')) . ")");
+    $stmt->bind_param(str_repeat('i', count($shownIDs)), ...$shownIDs);
+    $stmt->execute();
+    $byID = array_column($stmt->get_result()->fetch_all(MYSQLI_ASSOC), null, 'InventoryID');
+    $stmt->close();
+    foreach ($shownIDs as $id) {
+        if (isset($byID[$id])) {
+            $results[] = $byID[$id];
+        }
+    }
+}
 
 // Where each item on this page is kept
 $itemSpots = [];
@@ -176,6 +203,24 @@ if ($results) {
         $itemSpots[$row['InventoryID']][] = ['id' => (int) $row['SpotID'], 'code' => ($prefixes[$row['BuildingID']] ?? '') . $row['Code'], 'qty' => (int) $row['Quantity']];
     }
     $spotStmt->close();
+}
+
+// Ordered and not here yet, so nobody orders the same thing twice
+$coming = [];
+if ($results) {
+    $skus = array_column($results, 'SKU');
+    $comingStmt = $conn->prepare("
+        SELECT oi.SKU, SUM(oi.Quantity) AS units FROM OrderItems oi
+        INNER JOIN Orders o ON o.OrderID = oi.OrderID AND o.OrderStatus = 'pending'
+        INNER JOIN RoleAccess r ON r.UserID = o.UserID AND r.GroupID = ?
+        WHERE oi.SKU IN (" . implode(',', array_fill(0, count($skus), '?')) . ") GROUP BY oi.SKU
+    ");
+    $comingStmt->bind_param('i' . str_repeat('s', count($skus)), $GroupID, ...$skus);
+    $comingStmt->execute();
+    foreach ($comingStmt->get_result()->fetch_all(MYSQLI_ASSOC) as $row) {
+        $coming[mb_strtolower($row['SKU'])] = (int) $row['units'];
+    }
+    $comingStmt->close();
 }
 
 // Is the warehouse empty, or do the filters just hide everything?
@@ -262,7 +307,7 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
             <?php foreach ($dbStatuses as $dbStatus): ?><option<?php echo $status === $dbStatus ? ' selected' : ''; ?>><?php echo $h($dbStatus); ?></option><?php endforeach; ?>
         </select>
         <?php endif; ?>
-        <a class="chip" href="<?php echo $h(listUrl($currentQuery, ['stock' => $stockFilter === 'low' ? '' : 'low', 'page' => ''])); ?>"<?php echo $stockFilter === 'low' ? ' aria-current="true"' : ''; ?>>Running low <b><?php echo $lowCount; ?></b></a>
+        <a class="chip" href="<?php echo $h(listUrl($currentQuery, ['stock' => $stockFilter === 'low' ? '' : 'low', 'page' => ''])); ?>"<?php echo $stockFilter === 'low' ? ' aria-current="true"' : ''; ?>>Running low <b><?php echo number_format($lowCount); ?></b></a>
         <?php if ($stockFilter): ?><input type="hidden" name="stock" value="low"><?php endif; ?>
         <?php if (isset($currentQuery['sort'])): ?>
         <input type="hidden" name="sort" value="<?php echo $h($sortBy); ?>">
@@ -274,7 +319,7 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
 
     <?php if ($lowSummary && $totalItems > 0): ?>
     <section class="low-summary" aria-label="Running low">
-        <p><b><?php echo (int) $lowSummary['lowItems']; ?></b> low, <b><?php echo (int) $lowSummary['watchItems']; ?></b> getting low, $<?php echo number_format((float) $lowSummary['stockValue'], 2); ?> on hand</p>
+        <p><b><?php echo number_format((int) $lowSummary['lowItems']); ?></b> low, <b><?php echo number_format((int) $lowSummary['watchItems']); ?></b> getting low, $<?php echo number_format((float) $lowSummary['stockValue'], 2); ?> on hand</p>
         <button type="button" class="btn btn-sm" id="reorderShown">Reorder these</button>
     </section>
     <?php endif; ?>
@@ -300,10 +345,11 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
                     $stock = (int) $item['Stock'];
                     $low   = (int) $item['LowStockWarning'];
                     $kept  = $itemSpots[$item['InventoryID']] ?? [];
+                    $onWay = $coming[mb_strtolower($item['SKU'])] ?? 0;
                     $loose = $stock - array_sum(array_column($kept, 'qty'));
                     // For the panels in inventory.js
                     $data  = ['sku' => $item['SKU'], 'name' => $item['Name'], 'price' => number_format((float) $item['SalesPrice'], 2, '.', ''), 'cost' => $item['CostPrice'] ?? '',
-                              'stock' => $stock, 'low' => $low, 'status' => $item['Status'] ?? '', 'spots' => $kept];
+                              'stock' => $stock, 'low' => $low, 'coming' => $onWay, 'status' => $item['Status'] ?? '', 'spots' => $kept];
                 ?>
                     <tr data-item="<?php echo $h(json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE)); ?>">
                         <td class="check"><label><input type="checkbox" class="row-check" name="selected[]" value="<?php echo $h($item['SKU']); ?>" aria-label="Select <?php echo $h($item['Name']); ?>"></label></td>
@@ -315,7 +361,7 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
                             <?php if ($kept && $loose > 0): ?><span class="muted"><?php echo $loose; ?> to put away</span><?php endif; ?>
                         </div></td>
                         <td class="num wide">$<?php echo number_format((float) $item['SalesPrice'], 2); ?></td>
-                        <td class="num stock"><b><?php echo $stock; ?></b><?php if ($stock <= $low + 10): ?><span class="pill <?php echo $stock <= $low ? 'pill-low">Low' : 'pill-watch">Getting low'; ?></span><?php endif; ?></td>
+                        <td class="num stock"><b><?php echo number_format($stock); ?></b><?php if ($stock <= $low + 10): ?><span class="pill <?php echo $stock <= $low ? 'pill-low">Low' : 'pill-watch">Getting low'; ?></span><?php endif; if ($onWay > 0): ?><small class="muted">+<?php echo number_format($onWay); ?> on the way</small><?php endif; ?></td>
                         <td class="do"><div class="row-actions">
                             <button type="button" class="btn-row adjust-btn">Adjust<span class="visually-hidden"> <?php echo $h($item['Name']); ?></span></button>
                             <button type="button" class="btn-row edit-btn">Edit<span class="visually-hidden"> <?php echo $h($item['Name']); ?></span></button>
@@ -338,7 +384,7 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
                 <a href="searchInventory.php?add=1" class="btn btn-secondary add-item-trigger">Add an item</a>
             </div>
         <?php endif; ?>
-            <div class="bulk" id="bulk" hidden>
+            <div class="bulk" id="bulk" data-pages="<?php echo $totalPages; ?>" hidden>
                 <strong id="selectedCount" role="status"></strong>
                 <button type="button" class="btn-row primary" id="restockSelected">Reorder</button>
                 <button type="submit" class="btn-danger-soft" name="bulk" value="1" data-confirm="Remove the selected items? You can undo it right after.">Remove</button>
@@ -350,11 +396,17 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
     <?php if ($totalPages > 1): ?>
     <nav class="pages" aria-label="Pages">
         <?php if ($page > 1): ?><a href="<?php echo $h(listUrl($currentQuery, ['page' => (string) ($page - 1)])); ?>">Back</a><?php endif; ?>
-        <?php for ($i = max(1, $page - 2); $i <= min($totalPages, $page + 2); $i++): ?><a href="<?php echo $h(listUrl($currentQuery, ['page' => $i > 1 ? (string) $i : ''])); ?>" aria-label="Page <?php echo $i; ?>"<?php echo $i === $page ? ' aria-current="page"' : ''; ?>><?php echo $i; ?></a><?php endfor; ?>
+        <?php
+        // The first, the last, and the ones around this one
+        $last = 0;
+        foreach (array_unique([1, ...range(max(1, $page - 1), min($totalPages, $page + 1)), $totalPages]) as $i): ?><?php if ($i > $last + 1): ?><span aria-hidden="true">&hellip;</span><?php endif; $last = $i; ?><a href="<?php echo $h(listUrl($currentQuery, ['page' => $i > 1 ? (string) $i : ''])); ?>" aria-label="Page <?php echo $i; ?>"<?php echo $i === $page ? ' aria-current="page"' : ''; ?>><?php echo number_format($i); ?></a><?php endforeach; ?>
         <?php if ($page < $totalPages): ?><a href="<?php echo $h(listUrl($currentQuery, ['page' => (string) ($page + 1)])); ?>">Next</a><?php endif; ?>
     </nav>
     <?php endif; ?>
-    <?php if ($totalItems > 0): ?><p class="count"><?php echo $totalPages > 1 ? "$startItem to $endItem of $totalItems items" : ($totalItems === 1 ? '1 item' : "$totalItems items"); ?></p><?php endif; ?>
+    <?php if ($totalItems > 0): ?>
+    <p class="count"><span><?php echo $totalPages > 1 ? number_format($startItem) . ' to ' . number_format($endItem) . ' of ' . ($isCut ? 'more than ' : '') . number_format($totalItems) . ' items' . ($isCut ? '. Type more to narrow it down.' : '') : ($totalItems === 1 ? '1 item' : number_format($totalItems) . ' items'); ?></span>
+        <?php if ($totalItems > 25): ?><span class="per-page">Show <?php foreach ([25, 50, 100] as $size): ?><a href="<?php echo $h(listUrl($currentQuery, ['page' => '', 'show' => (string) $size])); ?>"<?php echo $size === $perPage ? ' aria-current="true"' : ''; ?>><?php echo $size; ?><span class="visually-hidden"> on a page</span></a> <?php endforeach; ?></span><?php endif; ?></p>
+    <?php endif; ?>
 </main>
 
 <!-- Adjust: say what you took out or put in, without working out the new total -->
