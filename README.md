@@ -161,6 +161,15 @@ investorage/
    Updating an existing site? Run any new files in `migrations/` on your database first.
 4. Open `index.php` and click **Try Demo** to fill a sample warehouse.
 
+### Automatic uploads
+GitHub checks every pull request, and can upload the site to InfinityFree after each merge into `main` (`.github/workflows/site.yml`). It never replaces `config.php` and never deletes files on the server. To turn it on, in the repository's **Settings → Secrets and variables → Actions**:
+1. Under **Secrets**, add `FTP_USERNAME` and `FTP_PASSWORD` from your InfinityFree account.
+2. Back up the live database and run any files in `migrations/` it doesn't have yet, in order.
+3. Under **Variables**, add `LIVE_DATABASE` with the name of the last one you ran, e.g. `2026-12-28-add-inventory-indexes.sql`.
+4. Upload the first time from **Actions → Site → Run workflow**.
+
+When a merge brings a new file in `migrations/`, the upload stops until you have run it on the live database and updated `LIVE_DATABASE`.
+
 ---
 
 ##  Security Features
