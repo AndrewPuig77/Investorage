@@ -59,7 +59,7 @@ if ($rackCount) {
 
 // Jobs, most pressing first: a delivery that is here or late, stock on the floor, reorders, then what is coming
 $jobs = [];
-$today = new DateTime('today');
+$today = new DateTime(localToday());
 $later = [];
 $orders = $fetch("
     SELECT o.OrderID, o.UserID, o.ExpectedDeliveryDate, o.TotalAmount, COUNT(oi.id) AS items, COALESCE(SUM(oi.Quantity), 0) AS units

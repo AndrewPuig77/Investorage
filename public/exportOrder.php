@@ -115,14 +115,14 @@ echo $license;
   <main class="page">
     <header class="page-header">
       <div class="titles">
-        <a class="back-link" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Incoming orders</a>
+        <a class="back-link" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
         <h1>Order <span class="mono" style="font-size: inherit"><?php echo htmlspecialchars($orderID); ?></span></h1>
       </div>
       <a class="btn btn-secondary" href="exportOrder.php?<?php echo $downloadQuery('csv'); ?>"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
       <a class="btn btn-secondary" href="exportOrder.php?<?php echo $downloadQuery('pdf'); ?>" target="_blank"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</a>
       <?php if ($isPending): ?>
         <a class="btn btn-secondary" href="editOrder.php?orderID=<?php echo urlencode($orderID); ?>"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
-        <a class="btn btn-primary" href="receiveOrder.php?orderID=<?php echo urlencode($orderID); ?>"><i class="fas fa-check" aria-hidden="true"></i> Mark received</a>
+        <a class="btn btn-primary" href="receiveOrder.php?orderID=<?php echo urlencode($orderID); ?>"><i class="fas fa-check" aria-hidden="true"></i> Check it in</a>
       <?php endif; ?>
     </header>
 
@@ -141,7 +141,7 @@ echo $license;
 
     <section class="panel" aria-label="Items in this order">
       <div class="panel-bar"><h2 class="panel-title">Items</h2><span><?php echo count($items); ?> products</span></div>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0">
         <table class="data-table" style="min-width: 640px">
           <thead>
             <tr><th>Product</th><th>Category</th><th class="num">Price</th><th class="num">Quantity</th><th class="num">Line total</th></tr>

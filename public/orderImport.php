@@ -12,7 +12,7 @@ if (!isset($_SESSION["userID"])) {
 <html lang="en">
 <head>
   <?php echo $head; ?>
-  <title>Import order | Investorage</title>
+  <title>Add an order | Investorage</title>
   <style>
     .steps {
       display: grid;
@@ -183,8 +183,8 @@ if (!isset($_SESSION["userID"])) {
   <main class="page">
     <header class="page-header">
       <div class="titles">
-        <a class="back-link" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Incoming orders</a>
-        <h1>Import order</h1>
+        <a class="back-link" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
+        <h1>Add an order</h1>
       </div>
     </header>
 

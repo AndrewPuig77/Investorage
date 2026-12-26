@@ -114,3 +114,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         plainPage(403, 'This form expired', 'For your security the form could not be sent. Go back, refresh the page, and try again.');
     }
 }
+
+// The day it is where the user is, as Y-m-d. The server's own clock can already be on tomorrow.
+// assets/js/forms.js sends the browser's time zone; without it, the server's day has to do.
+function localToday() {
+    $zone = $_COOKIE['timeZone'] ?? '';
+    if (!is_string($zone) || !in_array($zone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
+        $zone = date_default_timezone_get();
+    }
+    return (new DateTime('now', new DateTimeZone($zone)))->format('Y-m-d');
+}

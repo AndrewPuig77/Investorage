@@ -111,5 +111,5 @@ try {
 }
 
 $conn->close();
-header("Location: ../exportWarehouseView.php?message=" . urlencode("Export Order created successfully."));
+header("Location: ../exportWarehouseView.php?message=" . urlencode("Sent to $location. Stock is updated."));
 exit();

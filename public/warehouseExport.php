@@ -89,7 +89,7 @@ if (isset($_GET['rows'])) {
 <html lang="en">
 <head>
     <?php echo $head; ?>
-    <title>New export | Investorage</title>
+    <title>Send stock | Investorage</title>
     <style>
         .export-form {
             display: flex;
@@ -203,8 +203,8 @@ if (isset($_GET['rows'])) {
     <main class="page">
         <header class="page-header">
             <div class="titles">
-                <a class="back-link" href="exportWarehouseView.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Outgoing orders</a>
-                <h1>New export</h1>
+                <a class="back-link" href="exportWarehouseView.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
+                <h1>Send stock</h1>
             </div>
         </header>
 
@@ -227,7 +227,7 @@ if (isset($_GET['rows'])) {
                     <span>Enter how many of each item to send. Quantities come out of inventory.</span>
                 </div>
 
-                <div class="table-wrap">
+                <div class="table-wrap" tabindex="0">
                     <table class="data-table" style="min-width: 720px">
                         <thead>
                             <tr>
@@ -250,7 +250,7 @@ if (isset($_GET['rows'])) {
                     <div class="d-flex align-items-center gap-3">
                         <span class="form-error" id="itemsError" hidden></span>
                         <a href="exportWarehouseView.php" class="btn btn-secondary">Cancel</a>
-                        <button type="submit" class="btn btn-primary"><i class="fas fa-truck" aria-hidden="true"></i> Create export</button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-truck" aria-hidden="true"></i> Send it</button>
                     </div>
                 </div>
             </section>

@@ -123,7 +123,7 @@ $downloadQuery = fn($type) => htmlspecialchars(http_build_query(['exportOrderID'
   <main class="page">
     <header class="page-header">
       <div class="titles">
-        <a class="back-link" href="exportWarehouseView.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Outgoing orders</a>
+        <a class="back-link" href="exportWarehouseView.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
         <h1>Export <span class="mono" style="font-size: inherit"><?php echo htmlspecialchars($exportOrderID); ?></span></h1>
       </div>
       <a class="btn btn-secondary" href="exportWarehouseManagement.php?<?php echo $downloadQuery('csv'); ?>"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV</a>
@@ -141,7 +141,7 @@ $downloadQuery = fn($type) => htmlspecialchars(http_build_query(['exportOrderID'
 
     <section class="panel" aria-label="Items in this export">
       <div class="panel-bar"><h2 class="panel-title">Items</h2><span><?php echo count($items); ?> products</span></div>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0">
         <table class="data-table" style="min-width: 560px">
           <thead>
             <tr><th>Product</th><th>Category</th><th class="num">Price</th><th class="num">Sent</th></tr>

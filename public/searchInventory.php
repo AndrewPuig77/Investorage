@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
 include 'includes/spots.php';
+include 'includes/pager.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: logIn.php");
@@ -393,16 +394,7 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
         </div>
     </form>
 
-    <?php if ($totalPages > 1): ?>
-    <nav class="pages" aria-label="Pages">
-        <?php if ($page > 1): ?><a href="<?php echo $h(listUrl($currentQuery, ['page' => (string) ($page - 1)])); ?>">Back</a><?php endif; ?>
-        <?php
-        // The first, the last, and the ones around this one
-        $last = 0;
-        foreach (array_unique([1, ...range(max(1, $page - 1), min($totalPages, $page + 1)), $totalPages]) as $i): ?><?php if ($i > $last + 1): ?><span aria-hidden="true">&hellip;</span><?php endif; $last = $i; ?><a href="<?php echo $h(listUrl($currentQuery, ['page' => $i > 1 ? (string) $i : ''])); ?>" aria-label="Page <?php echo $i; ?>"<?php echo $i === $page ? ' aria-current="page"' : ''; ?>><?php echo number_format($i); ?></a><?php endforeach; ?>
-        <?php if ($page < $totalPages): ?><a href="<?php echo $h(listUrl($currentQuery, ['page' => (string) ($page + 1)])); ?>">Next</a><?php endif; ?>
-    </nav>
-    <?php endif; ?>
+    <?php echo pager($page, $totalPages, fn($n) => listUrl($currentQuery, ['page' => $n > 1 ? (string) $n : ''])); ?>
     <?php if ($totalItems > 0): ?>
     <p class="count"><span><?php echo $totalPages > 1 ? number_format($startItem) . ' to ' . number_format($endItem) . ' of ' . ($isCut ? 'more than ' : '') . number_format($totalItems) . ' items' . ($isCut ? '. Type more to narrow it down.' : '') : ($totalItems === 1 ? '1 item' : number_format($totalItems) . ' items'); ?></span>
         <?php if ($totalItems > 25): ?><span class="per-page">Show <?php foreach ([25, 50, 100] as $size): ?><a href="<?php echo $h(listUrl($currentQuery, ['page' => '', 'show' => (string) $size])); ?>"<?php echo $size === $perPage ? ' aria-current="true"' : ''; ?>><?php echo $size; ?><span class="visually-hidden"> on a page</span></a> <?php endforeach; ?></span><?php endif; ?></p>
@@ -536,7 +528,7 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
             </div>
             <div class="modal-footer">
                 <div class="restock-foot">
-                    <div><label class="form-label" for="expectedDate">Arrives</label><input type="date" class="form-control" name="expectedDate" id="expectedDate" required min="<?php echo date('Y-m-d'); ?>" value="<?php echo date('Y-m-d', strtotime('+7 days')); ?>"></div>
+                    <div><label class="form-label" for="expectedDate">Arrives</label><input type="date" class="form-control" name="expectedDate" id="expectedDate" required min="<?php echo localToday(); ?>" value="<?php echo date('Y-m-d', strtotime(localToday() . ' +7 days')); ?>"></div>
                     <p>Total <b id="restockTotal">$0.00</b></p>
                 </div>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>

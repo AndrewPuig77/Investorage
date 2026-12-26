@@ -29,7 +29,7 @@ $expected   = (string) ($_POST['expectedDate'] ?? '');
 
 // Expected delivery: a real date, today or later
 $date = DateTime::createFromFormat('!Y-m-d', $expected);
-if (!$date || $date->format('Y-m-d') !== $expected || $expected < date('Y-m-d')) {
+if (!$date || $date->format('Y-m-d') !== $expected || $expected < localToday()) {
     backToList($returnQuery, 'Choose an expected delivery date of today or later.');
 }
 
