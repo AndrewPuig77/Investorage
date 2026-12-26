@@ -185,26 +185,27 @@ echo $license;
 
         <section class="panel panel-pad help-section" id="inventory">
             <h2>Inventory</h2>
-            <p>Everything about your items happens on <a href="searchInventory.php">All items</a>.</p>
+            <p>Everything about your items happens on <a href="searchInventory.php">Inventory</a>.</p>
             <h3>Find an item</h3>
             <ul>
-                <li>Type in the search box to match a name, SKU, category or description. The list updates as you type.</li>
-                <li>Narrow it with the category and status menus, or click <strong>Low stock</strong>.</li>
+                <li>Type in the search box to match a name, SKU, category or description, or type a spot's name to see what's in it. The list updates as you type.</li>
+                <li>Narrow it with the category menu, or click <strong>Running low</strong>. A status menu shows up once your items have different statuses.</li>
                 <li>Click a column heading to sort by it; click again to reverse.</li>
             </ul>
             <h3>Add, edit and remove</h3>
             <ul>
-                <li><strong>Add item</strong> opens a panel for the SKU, name, category, selling price, cost, stock, warning level and status. Use <strong>Save and add another</strong> to enter several in a row. If the SKU already exists, that item opens instead, so you never get duplicates.</li>
-                <li><strong>Edit</strong> on a row opens the same panel with the item's selling price, cost, stock (with − and + buttons), warning level and status.</li>
+                <li><strong>Add an item</strong> opens a panel for the name, SKU, category, stock, warning level and selling price, with cost, status and description folded away. Use <strong>Save, add another</strong> to enter several in a row. If the SKU already exists, that item opens instead, so you never get duplicates.</li>
+                <li><strong>Edit</strong> on a row opens a panel with the item's selling price, cost, stock (with − and + buttons), warning level and status.</li>
                 <li><strong>Adjust</strong> is the quick way to say you took some out or put some in. Enter how many and why; the new count is worked out for you and logged.</li>
-                <li>To remove, use the bin on a row, <strong>Remove this item</strong> in the edit panel, or tick several rows and choose <strong>Remove selected</strong>. You're always asked first, and removals are logged.</li>
+                <li>To remove, choose <strong>Remove this item</strong> in the edit panel, or tick several rows and choose <strong>Remove</strong>. You're always asked first, and removals are logged.</li>
+                <li><strong>Undo</strong> appears after you adjust, edit or remove. It puts the item back exactly as it was, spots included, and the log shows both. Use it before you leave the page. If someone else has changed the item since, it says so and leaves the item alone.</li>
             </ul>
             <h3>Selling price and cost</h3>
             <p>The <strong>selling price</strong> is yours to set and is never changed by an order. The <strong>cost</strong> is what you pay per unit, and receiving an order updates it. A brand new item starts with its selling price equal to its cost, so check it after the first delivery.</p>
             <h3>Import stock you already have</h3>
             <p><a href="stockImport.php">Import stock</a> puts a CSV file straight into inventory. It needs columns for SKU, Name and Stock; Category, Description, Price, Cost and Warning level are optional. You choose whether items you already have are left alone or updated. If any row has a problem, nothing is imported and each problem is listed.</p>
             <h3>Download</h3>
-            <p><strong>Download CSV</strong> saves whatever you're looking at, every page of it: all items, a search, a category or the low stock view.</p>
+            <p><strong>More</strong>, then <strong>Download this list</strong> saves whatever you're looking at, every page of it: all items, a search, a category or the low stock view.</p>
         </section>
 
         <section class="panel panel-pad help-section" id="map">
@@ -228,14 +229,14 @@ echo $license;
             <p>Every item has a <strong>warning level</strong>. Its health on the list follows from that:</p>
             <ul>
                 <li><span class="pill pill-low">Low</span> stock is at or below the warning level.</li>
-                <li><span class="pill pill-watch">Watch</span> stock is within 10 of the warning level.</li>
+                <li><span class="pill pill-watch">Getting low</span> stock is within 10 of the warning level.</li>
                 <li><span class="pill pill-ok">Healthy</span> everything else.</li>
             </ul>
-            <p><a href="searchInventory.php?stock=low">Low stock</a> at the top of your inventory shows Low and Watch items with a count of each.</p>
+            <p><a href="searchInventory.php?stock=low">Running low</a> at the top of your inventory shows just the Low and Getting low items.</p>
             <h3>Reorder</h3>
             <ol>
-                <li>Click <strong>Reorder these</strong> in the low stock summary, or tick items on any view and choose <strong>Create restock order</strong>.</li>
-                <li>Each item is suggested enough to bring it up to three times its warning level. Change the quantities, unit costs and expected delivery date as needed.</li>
+                <li>Click <strong>Reorder these</strong> on the Running low view, or tick items on any view and choose <strong>Reorder</strong>.</li>
+                <li>Each item is suggested enough to bring it up to three times its warning level. Change the amounts, costs and arrival date as needed.</li>
                 <li><strong>Create order</strong> adds it to <a href="orderManagement.php">Incoming orders</a>, waiting for delivery.</li>
             </ol>
         </section>

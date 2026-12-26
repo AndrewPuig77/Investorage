@@ -93,7 +93,7 @@ A comprehensive web-based inventory management platform designed for small-to-me
 
 3. **Remove Items**
    - Bulk selection with search filtering
-   - Confirmation dialogs with undo protection
+   - Undo after adjusting, editing or removing, bulk changes included
    - Complete audit trail maintenance
 
 ###  **Order Processing**
