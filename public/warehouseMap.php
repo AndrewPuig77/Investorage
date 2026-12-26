@@ -38,10 +38,8 @@ $spotName  = fn($s) => ($prefixes[$s['BuildingID']] ?? '') . $s['Code'];
 
 // How full each rack is
 $used = array_column($fetch("
-    SELECT s.AreaID, COUNT(DISTINCT s.SpotID) AS Used, COUNT(DISTINCT IF(i.Stock <= i.LowStockWarning, i.InventoryID, NULL)) AS Low
-    FROM Spots s
+    SELECT s.AreaID, COUNT(DISTINCT s.SpotID) AS Used FROM Spots s
     INNER JOIN SpotStock ss ON ss.SpotID = s.SpotID
-    INNER JOIN Inventory i ON i.InventoryID = ss.InventoryID
     WHERE s.GroupID = ? GROUP BY s.AreaID
 ", "i", $GroupID), null, 'AreaID');
 
@@ -147,11 +145,10 @@ $spotItems = $spot ? $fetch("
     INNER JOIN Inventory i ON i.InventoryID = ss.InventoryID WHERE ss.SpotID = ? AND i.GroupID = ? ORDER BY i.Name
 ", "ii", $spot['SpotID'], $GroupID) : [];
 
+// The index is already in the order of InventoryID, so this stops as soon as it has enough
 $waiting = $areas ? $fetch("
-    SELECT i.SKU, i.Name, i.Stock - COALESCE(SUM(ss.Quantity), 0) AS Waiting
-    FROM Inventory i LEFT JOIN SpotStock ss ON ss.InventoryID = i.InventoryID
-    WHERE i.GroupID = ?
-    GROUP BY i.InventoryID, i.SKU, i.Name, i.Stock
+    SELECT i.SKU, i.Name, i.Stock - COALESCE((SELECT SUM(ss.Quantity) FROM SpotStock ss WHERE ss.InventoryID = i.InventoryID), 0) AS Waiting
+    FROM Inventory i FORCE INDEX (idx_group) WHERE i.GroupID = ?
     HAVING Waiting > 0 ORDER BY i.InventoryID DESC LIMIT 200
 ", "i", $GroupID) : [];
 
