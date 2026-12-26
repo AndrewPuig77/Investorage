@@ -26,7 +26,7 @@ body.rd {
 
 .rd h1 { margin: 0; font-family: inherit; font-size: 2.125rem; font-weight: 600; line-height: 1.15; }
 .rd a.rd-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--green); font-weight: 600; }
-.rd-page { max-width: 1180px; padding: 20px 40px 56px; }
+.rd-page { max-width: 1800px; margin: 0 auto; padding: 20px max(32px, 3vw) 56px; }
 .rd-facts { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 10px 0 24px; color: var(--ink-2); }
 .rd-facts span { overflow-wrap: anywhere; }
 .rd-facts b { color: var(--ink); font-weight: 600; }
@@ -38,7 +38,7 @@ body.rd {
 .rd-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--green); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Delivery check */
-.check-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+.check-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 24vw, 440px); gap: 28px clamp(28px, 3vw, 56px); align-items: start; }
 .lines { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--ink); }
 .line { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 8px 24px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--line); }
 

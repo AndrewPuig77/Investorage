@@ -27,6 +27,8 @@ details summary { min-height: 32px; font-weight: 600; cursor: pointer; } details
 .restock-table .qty { width: 110px; } .restock-table .price { width: 150px; } .restock-table input { text-align: right; } .restock-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 20px; margin-right: auto; } .restock-foot p { padding-bottom: 12px; }
 
 /* On a phone every item is a small block: name and stock on top, where it is below */
+/* Tablets and small laptops: the category gives way so Adjust and Edit fit. It is still in the filter and under Edit. */
+@media (min-width: 860.02px) and (max-width: 1320px) { .inv-table tr:not(.empty) > :nth-child(3) { display: none; } .inv-table th, .inv-table td { padding: 12px 10px; } .inv-table .item { width: 45%; min-width: 150px; } }
 @media (max-width: 860px) {
   .filter-bar input[type=search] { flex-basis: 100%; max-width: none; } .filter-bar .form-select { flex: 1 1 130px; min-width: 0; } .inv .page-header h1 { flex: 1 0 auto; font-size: 1.75rem; } .inv .page-header .btn { padding: 0 14px; }
   .inv-table, .inv-table thead, .inv-table tbody { display: block; } .inv-table .wide { display: none; }

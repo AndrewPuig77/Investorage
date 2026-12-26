@@ -58,7 +58,7 @@ b, strong { font-weight: 600; }
 .toast { --bs-toast-max-width: 420px; border: 0; border-radius: var(--r); background: var(--ink); color: #fff; font-size: 1.0625rem; box-shadow: none; } .toast .d-flex { align-items: center; } .toast .toast-body { padding: 14px 18px; } .toast .btn-close { flex: none; width: 24px; height: 24px; padding: 10px; background-size: 14px; } .toast.is-error { background: var(--red); } .toast-undo { min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px; background: none; color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; } .toast-undo:hover { background: #34383D; } .toast :focus-visible { outline-color: #fff; }
 
 /* App pages: header, tabs, panels, tables */
-.page { display: flex; flex-direction: column; gap: 20px; max-width: 1240px; padding: 32px max(32px, 3vw) 64px; }
+.page { display: flex; flex-direction: column; gap: 20px; max-width: 1800px; margin: 0 auto; padding: 32px max(32px, 3vw) 64px; }   /* fills a normal wide screen, centred on a bigger one */
 .page-header { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; } .page-header .titles { flex: 1 1 280px; min-width: 0; } .page-header h1 { margin: 0; overflow-wrap: anywhere; }
 .page-eyebrow { display: none; }
 .back-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 500; }
