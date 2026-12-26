@@ -3,7 +3,9 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/spots.php';
+include '../includes/undo.php';
 include '../includes/inventoryReturn.php';
+include '../includes/orderRules.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -13,8 +15,8 @@ $User_Id     = $_SESSION["userID"];
 $GroupID     = $_SESSION["GroupID"];
 $returnQuery = $_POST['return'] ?? '';
 
-function backToList($returnQuery, $key, $text) {
-    header("Location: " . inventoryListUrl($returnQuery, $key, $text));
+function backToList($returnQuery, $key, $text, array $extra = []) {
+    header("Location: " . inventoryListUrl($returnQuery, $key, $text, $extra));
     exit();
 }
 
@@ -28,6 +30,7 @@ $cost            = trim($_POST['cost'] ?? '');
 $stock           = trim($_POST['stock'] ?? '');
 $lowStockWarning = trim($_POST['lowStockWarning'] ?? '');
 $status          = $_POST['status'] ?? '';
+$seenStock       = $_POST['seenStock'] ?? '';   // the stock when the panel was opened
 $allowedStatuses = ['In-Stock', 'Ordered', 'Backordered', 'Reserved', 'Dropped'];
 
 if (!is_numeric($price) || $price < 0) {
@@ -41,6 +44,9 @@ if (!ctype_digit($stock)) {
 }
 if (!ctype_digit($lowStockWarning)) {
     backToList($returnQuery, 'error', 'Warning level must be a whole number, 0 or more.');
+}
+if (orderLineProblem($price, $stock, $lowStockWarning) !== null || ($cost !== '' && orderLineProblem($cost, 0, 0) !== null)) {
+    backToList($returnQuery, 'error', 'One of those numbers is too big.');
 }
 if (!in_array($status, $allowedStatuses, true)) {
     backToList($returnQuery, 'error', 'Pick a status from the list.');
@@ -58,6 +64,12 @@ try {
     if (!$old) {
         backToList($returnQuery, 'error', 'That item is no longer in your warehouse.');
     }
+    // Saving the number from an old page would wipe out what someone else just did
+    if ($seenStock !== '' && $seenStock !== (string) $old['Stock']) {
+        $conn->rollback();
+        backToList($returnQuery, 'error', "Stock of {$old['Name']} changed to {$old['Stock']} while you were editing, so nothing was saved. Check it and save again.");
+    }
+    $before = itemState($conn, $old['InventoryID'], $GroupID);
 
     $stmt = $conn->prepare("UPDATE Inventory SET SalesPrice = ?, CostPrice = ?, Stock = ?, Status = ?, LowStockWarning = ? WHERE SKU = ? AND GroupID = ?");
     $priceValue = (float) $price;
@@ -76,6 +88,7 @@ try {
     $logStmt->bind_param("ssssi", $sku, $changeType, $oldValue, $newValue, $User_Id);
     $logStmt->execute();
     $logStmt->close();
+    $after = itemState($conn, $old['InventoryID'], $GroupID);
     $conn->commit();
 } catch (mysqli_sql_exception $e) {
     $conn->rollback();
@@ -84,4 +97,4 @@ try {
 }
 
 $conn->close();
-backToList($returnQuery, 'message', "Saved changes to {$old['Name']}.");
+backToList($returnQuery, 'message', "Saved changes to {$old['Name']}.", $before === $after ? [] : ['undo' => rememberUndo($GroupID, [compact('before', 'after')])]);

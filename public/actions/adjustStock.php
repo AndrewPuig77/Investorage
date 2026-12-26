@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/spots.php';
+include '../includes/undo.php';
 include '../includes/inventoryReturn.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
@@ -13,8 +14,8 @@ $User_Id     = $_SESSION["userID"];
 $GroupID     = $_SESSION["GroupID"];
 $returnQuery = $_POST['return'] ?? '';
 
-function backToList($returnQuery, $key, $text) {
-    header("Location: " . inventoryListUrl($returnQuery, $key, $text));
+function backToList($returnQuery, $key, $text, array $extra = []) {
+    header("Location: " . inventoryListUrl($returnQuery, $key, $text, $extra));
     exit();
 }
 
@@ -55,11 +56,17 @@ try {
         $conn->rollback();
         backToList($returnQuery, 'error', 'That item is no longer in your warehouse.');
     }
+    $before = itemState($conn, $item['InventoryID'], $GroupID);
     $oldStock = (int) $item['Stock'];
     $newStock = $direction === 'out' ? $oldStock - $amount : $oldStock + $amount;
     if ($newStock < 0) {
         $conn->rollback();
         backToList($returnQuery, 'error', "Only $oldStock of {$item['Name']} in stock, so $amount can't be taken out.");
+    }
+
+    if ($newStock > 2147483647) {
+        $conn->rollback();
+        backToList($returnQuery, 'error', 'That is more stock than can be saved.');
     }
 
     // The chosen spot changes by the same amount
@@ -91,6 +98,7 @@ try {
     $log->bind_param("sssi", $sku, $oldValue, $newValue, $User_Id);
     $log->execute();
     $log->close();
+    $after = itemState($conn, $item['InventoryID'], $GroupID);
     $conn->commit();
 } catch (mysqli_sql_exception $e) {
     $conn->rollback();
@@ -99,4 +107,4 @@ try {
 }
 
 $conn->close();
-backToList($returnQuery, 'message', "{$item['Name']}: $oldStock → $newStock.");
+backToList($returnQuery, 'message', "{$item['Name']}: $oldStock → $newStock.", ['undo' => rememberUndo($GroupID, [compact('before', 'after')])]);
