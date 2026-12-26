@@ -64,7 +64,7 @@ $all = $sum['counted'] === $sum['places'];
 <html lang="en">
 <head>
   <?php echo $head; ?>
-  <title>Count: <?php echo $h($count['Name']); ?> | Investorage</title>
+  <title>Count: <?php echo own($count['Name']); ?> | Investorage</title>
   <link rel="stylesheet" href="<?php echo asset('css/orders.css'); ?>">
   <link rel="stylesheet" href="<?php echo asset('css/count.css'); ?>">
   <script src="<?php echo asset('js/count.js'); ?>" defer></script>
@@ -74,7 +74,7 @@ $all = $sum['counted'] === $sum['places'];
 <main class="page">
   <header class="page-header"><div class="titles">
     <a class="back-link" href="stockCounts.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Stock counts</a>
-    <h1><?php echo $h($count['Name']); ?></h1>
+    <h1><?php echo own($count['Name']); ?></h1>
   </div></header>
 
   <div class="count-page">
@@ -91,10 +91,10 @@ $all = $sum['counted'] === $sum['places'];
         <?php echo csrfField(); ?><input type="hidden" name="count" value="<?php echo $countID; ?>"><input type="hidden" name="back" value="<?php echo $h(http_build_query(['show' => $show, 'find' => $find, 'page' => (string) $page])); ?>">
         <?php foreach ($places as $spotID => $list): $first = $list[0]; $code = $spotID ? ($prefixes[$first['BuildingID']] ?? '') . $first['Code'] : ''; ?>
         <section class="sheet place" data-codes="<?php echo $h(json_encode($spotID ? array_values(array_unique([$code, $first['Code']])) : [])); ?>">
-          <h2 tabindex="-1"><?php echo $spotID ? $h($code) : 'Not on a shelf'; ?><?php if ($spotID && $first['Area'] !== $first['Code']): ?> <small class="muted"><?php echo $h($first['Area']); ?></small><?php endif; ?></h2>
+          <h2 tabindex="-1"><?php echo $spotID ? $h($code) : 'Not on a shelf'; ?><?php if ($spotID && $first['Area'] !== $first['Code']): ?> <small class="muted"><?php echo own($first['Area']); ?></small><?php endif; ?></h2>
           <ul><?php foreach ($list as $line): $id = $line['InventoryID'] . '_' . $line['SpotID']; ?>
             <li data-codes="<?php echo $h(json_encode(array_values(array_unique([$line['SKU'], ...($line['Barcode'] ? codeParams($line['Barcode']) : [])])))); ?>" class="<?php echo $line['Counted'] === null ? '' : ((int) $line['Counted'] === (int) $line['Expected'] ? 'right' : 'off'); ?>">
-              <label for="c<?php echo $id; ?>"><b><?php echo $h($line['Name']); ?></b><span class="muted"><?php echo $h($line['SKU']); ?></span></label>
+              <label for="c<?php echo $id; ?>"><b><?php echo own($line['Name']); ?></b><span class="muted"><?php echo $h($line['SKU']); ?></span></label>
               <span class="said" id="d<?php echo $id; ?>"><?php echo $difference($line); ?></span>
               <input class="form-control" type="number" inputmode="numeric" min="0" max="999999999" step="1" id="c<?php echo $id; ?>" name="counted[<?php echo $id; ?>]" value="<?php echo $line['Counted']; ?>" aria-describedby="d<?php echo $id; ?>" placeholder="?" autocomplete="off">
             </li><?php endforeach; ?></ul>

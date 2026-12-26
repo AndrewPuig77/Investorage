@@ -7,7 +7,7 @@ function findAccessibleOrder($conn, $orderID) {
         return null;
     }
     $sql = "
-        SELECT o.*, c.Name AS Supplier, c.Email AS SupplierEmail, c.Address AS SupplierAddress FROM Orders o
+        SELECT o.*, c.Name AS Supplier, c.Email AS SupplierEmail, c.Phone AS SupplierPhone, c.Address AS SupplierAddress FROM Orders o
         LEFT JOIN Contacts c ON c.ContactID = o.ContactID
         INNER JOIN RoleAccess r ON o.UserID = r.UserID
         WHERE o.OrderID = ? AND r.GroupID = ?

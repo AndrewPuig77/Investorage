@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/orderSave.php';
 include 'includes/codes.php';
+include 'includes/photos.php';
 include 'includes/indexElements.php';
 
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
@@ -47,6 +48,7 @@ $stmt->bind_param("is", $GroupID, $orderID);
 $stmt->execute();
 $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
+$photos = photosOf($conn, (int) $GroupID, 'delivery', [$orderID])[$orderID] ?? [];
 $conn->close();
 
 $orderedTotal = 0.0;
@@ -61,16 +63,16 @@ foreach ($items as $item) {
     <title>Check delivery <?php echo htmlspecialchars($orderID); ?> | Investorage</title>
     <link rel="stylesheet" href="<?php echo asset('css/redesign.css'); ?>">
 </head>
-<body class="rd">
+<body class="new rd">
     <?php echo $navActive; ?>
 
     <main class="rd-page">
         <a class="rd-back" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
         <h1>Check the delivery</h1>
         <p class="rd-facts">
-            <?php if ($order['Supplier'] !== null): ?><span>From <b><?php echo htmlspecialchars($order['Supplier']); ?></b></span><?php endif; ?>
+            <?php if ($order['Supplier'] !== null): ?><span>From <b><?php echo own($order['Supplier']); ?></b></span><?php endif; ?>
             <span>Order <b><?php echo htmlspecialchars($orderID); ?></b></span>
-            <span>Placed <b><?php echo date('M j', strtotime($order['OrderDate'])); ?></b></span>
+            <span>Placed <b><?php echo timeHere($order['OrderDate'], 'M j'); ?></b></span>
             <?php if ($order['ExpectedDeliveryDate']): ?><span>Expected <b><?php echo date('M j', strtotime($order['ExpectedDeliveryDate'])); ?></b></span><?php endif; ?>
         </p>
 
@@ -94,7 +96,7 @@ foreach ($items as $item) {
                 $id      = (int) $item['id'];
                 $ordered = (int) ($item['Quantity'] ?? $item['Stock']);
                 $price   = number_format((float) $item['SalesPrice'], 2, '.', '');
-                $name    = htmlspecialchars($item['Name'] ?? $item['SKU']);
+                $name    = own($item['Name'] ?? $item['SKU']);
             ?>
                 <li class="line" data-ordered="<?php echo $ordered; ?>" data-price="<?php echo $price; ?>" data-name="<?php echo $name; ?>" data-codes="<?php echo htmlspecialchars(json_encode(array_values(array_unique([$item['SKU'], ...array_slice(codeParams((string) ($item['Barcode'] ?? '') ?: $item['SKU']), 1)])), JSON_INVALID_UTF8_SUBSTITUTE)); ?>">
                     <div class="ticket<?php echo $ordered > 9999 ? ' long' : ''; ?>">
@@ -156,10 +158,12 @@ foreach ($items as $item) {
                 <p class="msg" id="formError" role="alert" hidden></p>
             </aside>
         </form>
+        <section class="delivery-photos" aria-labelledby="photosTitle"><h2 id="photosTitle">Is something damaged?</h2><p>Take a photo to show the supplier. It is saved with the order.</p><?php echo photoStrip('delivery', $orderID, $photos, 'the delivery'); ?></section>
         <?php endif; ?>
     </main>
 
     <?php include 'includes/flash.php'; ?>
+    <script src="<?php echo asset('js/photos.js'); ?>"></script>
     <script>
     document.addEventListener('DOMContentLoaded', function () {
         const form = document.getElementById('receiveForm');

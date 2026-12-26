@@ -66,7 +66,7 @@ for ($try = 1; ; $try++) {
         $conn->query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");   // locks only its own rows
         $conn->begin_transaction();
         [$made, $items, $skipped] = restoreBackup($conn, $GroupID, $userID, $file['tmp_name']);
-        $day = date('M j, Y', strtotime($made));
+        $day = timeHere($made);
         $log = $conn->prepare("INSERT INTO inventory_log (SKU, ChangeType, OldValue, NewValue, CreatedAt, User_Id) VALUES (NULL, 'restore', '', ?, NOW(), ?)");
         $text = "Put back the backup of $day, with $items items";
         $log->bind_param("si", $text, $userID);

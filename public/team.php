@@ -43,7 +43,7 @@ $link   = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || ($_SERVER
   </div><a class="btn btn-secondary" href="activity.php">Who did what</a></header>
 
   <?php if ($new): ?>
-  <div class="alert alert-success" role="status">The new password for <?php echo $h($new['name']); ?> is <b class="secret"><?php echo $h($new['password']); ?></b>. Pass it on now, because it won't be shown again. They can change it under Account.</div>
+  <div class="alert alert-success" role="status">The new password for <?php echo own($new['name']); ?> is <b class="secret"><?php echo $h($new['password']); ?></b>. Pass it on now, because it won't be shown again. They can change it under Account.</div>
   <?php endif; ?>
 
   <div class="team-page">
@@ -51,23 +51,23 @@ $link   = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || ($_SERVER
       <?php if ($asking): ?>
       <section class="joining" aria-labelledby="askingTitle"><h2 id="askingTitle"><?php echo count($asking) === 1 ? 'Someone wants to join' : count($asking) . ' people want to join'; ?></h2>
         <ul class="sheet people"><?php foreach ($asking as $p): ?>
-          <li><div><h3><?php echo $h($p['userName']); ?></h3><p class="muted"><?php echo $h($p['email']); ?></p></div>
+          <li><div><h3><?php echo own($p['userName']); ?></h3><p class="muted"><?php echo $h($p['email']); ?></p></div>
             <form action="actions/saveTeam.php" method="post"><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo (int) $p['UserID']; ?>">
-              <select class="form-select" name="role" aria-label="Role of <?php echo $h($p['userName']); ?>"><?php echo $roles($group['JoinRole']); ?></select><button class="btn-row primary" name="do" value="letIn">Let in<span class="visually-hidden"> <?php echo $h($p['userName']); ?></span></button></form>
-            <form action="actions/saveTeam.php" method="post" data-confirm="Turn <?php echo $h($p['userName']); ?> away? Their account is deleted."><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo (int) $p['UserID']; ?>"><button class="btn-row" name="do" value="turnAway">Turn away<span class="visually-hidden"> <?php echo $h($p['userName']); ?></span></button></form></li>
+              <select class="form-select" name="role" aria-label="Role of <?php echo own($p['userName']); ?>"><?php echo $roles($group['JoinRole']); ?></select><button class="btn-row primary" name="do" value="letIn">Let in<span class="visually-hidden"> <?php echo own($p['userName']); ?></span></button></form>
+            <form action="actions/saveTeam.php" method="post" data-confirm="Turn <?php echo own($p['userName']); ?> away? Their account is deleted."><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo (int) $p['UserID']; ?>"><button class="btn-row" name="do" value="turnAway">Turn away<span class="visually-hidden"> <?php echo own($p['userName']); ?></span></button></form></li>
         <?php endforeach; ?></ul></section>
       <?php endif; ?>
       <ul class="sheet people">
         <?php foreach ($people as $p): $id = (int) $p['UserID']; $me = $id === (int) $_SESSION['userID']; ?>
         <li>
-          <div><h2><?php echo $h($p['userName']); ?><?php echo $me ? ' <span class="muted">(you)</span>' : ''; ?></h2><p class="muted"><?php echo $h($p['email']); ?></p></div>
+          <div><h2><?php echo own($p['userName']); ?><?php echo $me ? ' <span class="muted">(you)</span>' : ''; ?></h2><p class="muted"><?php echo $h($p['email']); ?></p></div>
           <form action="actions/saveTeam.php" method="post"><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo $id; ?>">
-            <select class="form-select" name="role" aria-label="Role of <?php echo $h($p['userName']); ?>"><?php echo $roles($p['Role']); ?></select><button class="btn-row" name="do" value="role">Save<span class="visually-hidden"> the role of <?php echo $h($p['userName']); ?></span></button></form>
+            <select class="form-select" name="role" aria-label="Role of <?php echo own($p['userName']); ?>"><?php echo $roles($p['Role']); ?></select><button class="btn-row" name="do" value="role">Save<span class="visually-hidden"> the role of <?php echo own($p['userName']); ?></span></button></form>
           <?php if ($me): ?><a class="btn-row" href="account.php">Account</a><?php else: ?>
-          <div class="dropdown"><button type="button" class="btn-row dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">More<span class="visually-hidden"> for <?php echo $h($p['userName']); ?></span></button>
+          <div class="dropdown"><button type="button" class="btn-row dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">More<span class="visually-hidden"> for <?php echo own($p['userName']); ?></span></button>
             <ul class="dropdown-menu dropdown-menu-end">
-              <li><form action="actions/saveTeam.php" method="post" data-confirm="Give <?php echo $h($p['userName']); ?> a new password? The old one stops working."><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo $id; ?>"><button class="dropdown-item" name="do" value="password">Forgot their password</button></form></li>
-              <li><form action="actions/saveTeam.php" method="post" data-confirm="Remove <?php echo $h($p['userName']); ?>? They can't log in any more. What they did stays."><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo $id; ?>"><button class="dropdown-item danger" name="do" value="remove">Remove from the team</button></form></li>
+              <li><form action="actions/saveTeam.php" method="post" data-confirm="Give <?php echo own($p['userName']); ?> a new password? The old one stops working."><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo $id; ?>"><button class="dropdown-item" name="do" value="password">Forgot their password</button></form></li>
+              <li><form action="actions/saveTeam.php" method="post" data-confirm="Remove <?php echo own($p['userName']); ?>? They can't log in any more. What they did stays."><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo $id; ?>"><button class="dropdown-item danger" name="do" value="remove">Remove from the team</button></form></li>
             </ul></div><?php endif; ?>
         </li>
         <?php endforeach; ?>
@@ -75,8 +75,8 @@ $link   = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || ($_SERVER
       <?php if ($gone): ?>
       <details><summary>Removed (<?php echo count($gone); ?>)</summary>
         <ul class="sheet people"><?php foreach ($gone as $p): ?>
-          <li><div><h2><?php echo $h($p['userName']); ?></h2><p class="muted"><?php echo $h($p['email']); ?></p></div>
-            <form action="actions/saveTeam.php" method="post"><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo (int) $p['UserID']; ?>"><button class="btn-row" name="do" value="restore">Let them back in<span class="visually-hidden">, <?php echo $h($p['userName']); ?></span></button></form></li>
+          <li><div><h2><?php echo own($p['userName']); ?></h2><p class="muted"><?php echo $h($p['email']); ?></p></div>
+            <form action="actions/saveTeam.php" method="post"><?php echo csrfField(); ?><input type="hidden" name="person" value="<?php echo (int) $p['UserID']; ?>"><button class="btn-row" name="do" value="restore">Let them back in<span class="visually-hidden">, <?php echo own($p['userName']); ?></span></button></form></li>
         <?php endforeach; ?></ul></details>
       <?php endif; ?>
       <section class="role-list" aria-labelledby="rolesTitle">

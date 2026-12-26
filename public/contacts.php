@@ -71,9 +71,9 @@ $tab = fn($which) => '<a href="contacts.php?kind=' . $which . '"' . ($which === 
   <ul class="sheet orders">
     <?php foreach ($contacts as $c): $its = $orders[$c['ContactID']] ?? null; $reach = array_filter([$c['Phone'], $c['Email'], $c['Address']], 'strlen'); ?>
     <li class="order contact-row">
-      <div><h2><a href="contact.php?id=<?php echo (int) $c['ContactID']; ?>"><?php echo $h($c['Name']); ?></a></h2>
-        <p><?php echo $reach ? $h(implode(', ', $reach)) : 'No contact details yet'; ?></p></div>
-      <p><?php echo $its ? number_format($its['n']) . ((int) $its['n'] === 1 ? ' order' : ' orders') . ', last ' . date(date('Y', strtotime($its['last'])) === date('Y') ? 'M j' : 'M j, Y', strtotime($its['last'])) : 'No orders yet'; ?></p>
+      <div><h2><a href="contact.php?id=<?php echo (int) $c['ContactID']; ?>"><?php echo own($c['Name']); ?></a></h2>
+        <p><?php echo $reach ? own(implode(', ', $reach)) : 'No contact details yet'; ?></p></div>
+      <p><?php echo $its ? number_format($its['n']) . ((int) $its['n'] === 1 ? ' order' : ' orders') . ', last ' . dayHere($its['last']) : 'No orders yet'; ?></p>
     </li>
     <?php endforeach; ?>
   </ul>

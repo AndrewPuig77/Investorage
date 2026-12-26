@@ -25,7 +25,7 @@
           ...[['name', 'Name', 255], ['sku', 'SKU', 50], ['category', 'Category (optional)', 100]].map(([key, label, max]) => {
             const box = input(line, key, label, { type: 'text', maxLength: max }); box.id = key + id;
             box.removeAttribute('aria-label'); return el('div', {}, el('label', { htmlFor: box.id, textContent: label }), box); }))
-      : el('div', { className: 'what' }, el('b', { textContent: line.name }), el('small', { textContent: line.sku + ', ' + line.stock.toLocaleString('en-US') + ' in stock' }));
+      : el('div', { className: 'what' }, el('b', { textContent: line.name, translate: false }), el('small', { textContent: line.sku + ', ' + line.stock.toLocaleString('en-US') + ' in stock' }));
     const remove = button('Remove', 'Remove ' + who, () => {
       lines = lines.filter(l => l !== line); line.row.remove(); say(who + ' removed'); sum(); find.focus();
     });
@@ -53,8 +53,9 @@
     const have = item.sku && lines.find(line => same(line.sku, item.sku));
     if (!item.scanned) clear();
     if (have) { again(have); find.focus(); return; }
-    const line = { sku: item.sku, name: item.name, category: '', stock: item.stock, isNew: !!item.isNew, codes: item.code ? [item.code] : [], qty: 1, cost: item.cost === null || item.cost === undefined ? '' : item.cost };
+    const line = { sku: item.sku, name: item.name, category: item.category || '', stock: item.stock, isNew: !!item.isNew, codes: item.code ? [item.code] : [], qty: item.qty ?? 1, cost: item.cost === null || item.cost === undefined ? '' : item.cost };
     lines.push(line); list.append(row(line)); sum(); say(line.name + ' added');
+    if (item.quiet) return;
     if (item.isNew) box(line, line.name ? 'sku' : 'name').focus(); else { const qty = box(line, 'qty'); if (!item.scanned) { qty.focus(); qty.select(); } }
   }
   function clear() { asked++; clearTimeout(timer); find.value = ''; found.hidden = true; }
@@ -71,7 +72,7 @@
     if (mine === asked && items) show(typed, items);   // unless something else was typed or picked meanwhile
   }
   function show(typed, items) {
-    const choice = (item, name, detail) => { const b = el('button', { type: 'button' }, el('b', { textContent: name }), el('small', { textContent: detail })); b.addEventListener('click', () => add(item)); return el('li', {}, b); };
+    const choice = (item, name, detail) => { const b = el('button', { type: 'button' }, el('b', { textContent: name, translate: !item.sku }), el('small', { textContent: detail })); b.addEventListener('click', () => add(item)); return el('li', {}, b); };
     const rows = items.map(i => choice(i, i.name, i.sku + ', ' + i.stock.toLocaleString('en-US') + ' in stock' + (i.low ? ', running low' : '')));
     if (typed) rows.push(choice({ sku: '', name: typed, isNew: true }, 'Add “' + typed + '” as a new item', 'For something you haven\'t had before'));
     found.replaceChildren(...rows);
@@ -111,23 +112,54 @@
     $('problem').textContent = text; $('problem').hidden = false;
     if (target) { target.setAttribute('aria-invalid', 'true'); target.focus(); target.scrollIntoView({ block: 'center' }); }
   }
+  let sure = false;
   form.addEventListener('submit', async e => {
     e.preventDefault(); if (saving) return;
     $('problem').hidden = true;
     if (!lines.length) { problem('Add at least one item first.', null); find.focus(); return; }
-    const body = new FormData(form);
+    const body = new FormData(form); if (sure) body.set('sure', 1);
     body.set('lines', JSON.stringify(lines.map(({ sku, name, category, isNew, qty, cost }) => ({ sku, name, category, isNew, qty, cost }))));
     if (!$('expected').validity.valid && $('expected').validity.badInput) { problem('Finish the arrival date, or clear it.', $('expected')); return; }
     saving = $('save').disabled = true;
     let reply;
     try { reply = await (await fetch(form.getAttribute('action'), { method: 'POST', body })).json(); }
     catch (err) { reply = { error: 'The order could not be saved. Check your connection and try again. Your list is still here.' }; }
+    if (reply.ask) { saving = $('save').disabled = false; if (window.confirm(reply.ask + '\n\nOrder it anyway?')) { sure = true; form.requestSubmit(); } return; }
     if (reply.go) { lines = []; location.href = reply.go; return; }
     saving = $('save').disabled = false;
     const line = lines[reply.line];
     problem(reply.error, line ? box(line, reply.field) || box(line, 'qty') : reply.field ? $(reply.field) : null);
   });
   ['supplier', 'expected', 'orderNumber'].forEach(id => $(id).addEventListener('input', () => { $(id).removeAttribute('aria-invalid'); $('problem').hidden = true; }));
+  JSON.parse($('start').textContent).forEach(item => add(Object.assign({ scanned: true, quiet: true }, item)));   // the same as another order
+
+  // A supplier's file, chosen or dropped anywhere on the page. Its lines are added to what is here.
+  const pick = $('file'), name = pick.nextElementSibling, label = name.textContent, notes = $('fileNotes');
+  const tell = (texts, bad) => { notes.className = 'alert' + (bad ? ' alert-danger' : ''); notes.replaceChildren(...texts.map(textContent => el('p', { textContent }))); notes.hidden = !texts.length; };
+  let reading = false;
+  async function fromFile(file) {
+    if (!file || reading) return;
+    reading = true; name.textContent = 'Reading it…'; tell([]);
+    try {
+      const body = new FormData(); body.set('csrf_token', form.elements.csrf_token.value); body.set('file', await sheetFile(file));
+      const reply = await (await fetch('actions/readOrderFile.php', { method: 'POST', body })).json();
+      if (reply.error) throw { say: reply.error };
+      const had = lines.length, fresh = reply.lines.filter(item => !lines.some(line => same(line.sku, item.sku)));
+      fresh.forEach(item => add(Object.assign({ scanned: true, quiet: true }, item)));
+      if (reply.supplier && !$('supplier').value) $('supplier').value = reply.supplier;
+      const twice = reply.lines.length - fresh.length, items = n => n.toLocaleString('en-US') + (n === 1 ? ' item' : ' items');
+      tell(['Read ' + items(fresh.length) + ' from ' + file.name + '. Check them, then save the order.', ...(twice ? [items(twice) + (twice === 1 ? ' was' : ' were') + ' already on this order and stayed as ' + (twice === 1 ? 'it is.' : 'they are.')] : []), ...reply.notes]);
+      const empty = lines.slice(had).find(line => line.qty === '' || line.cost === '');
+      if (empty) box(empty, empty.qty === '' ? 'qty' : 'cost').focus({ preventScroll: true });
+    } catch (e) { tell([e.say || 'That file could not be read. Check your connection and try again.'], true); }
+    reading = false; name.textContent = label; pick.value = '';
+  }
+  pick.addEventListener('change', () => fromFile(pick.files[0]));
+  const files = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  addEventListener('dragover', e => { if (files(e)) { e.preventDefault(); document.body.classList.add('dropping'); } });
+  addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+  addEventListener('drop', e => { document.body.classList.remove('dropping'); if (files(e)) { e.preventDefault(); fromFile(e.dataTransfer.files[0]); } });
+
   addEventListener('beforeunload', e => { if (lines.length && !saving) e.preventDefault(); });
   addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 })();

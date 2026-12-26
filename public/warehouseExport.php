@@ -5,6 +5,9 @@ include 'includes/connection.php';
 include 'includes/indexElements.php';
 include 'includes/codes.php';
 include 'includes/contacts.php';
+include 'includes/picking.php';
+include 'includes/orderAccess.php';
+include 'includes/repeat.php';
 
 // Check session properly
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
@@ -22,12 +25,24 @@ $like = '%' . addcslashes($find, '\\%_') . '%';
 $codes = $find === '' ? '0' : idsByCode($conn, (int) $GroupID, $find);
 $only  = $codes !== '0' && isset($_GET['scan']);   // a scan that found its item needs no others
 $today = localToday();
+$start = isset($_GET['rows']) ? null : startWith($conn, (int) $GroupID, 'out');   // the same as was sent before
+if (!$start && isset($_GET['again'])) {
+    header("Location: exportWarehouseView.php?error=" . urlencode('That order can\'t be sent again.'));
+    exit();
+}
+$wanted = [];
+foreach ($start['lines'] ?? [] as $line) if ($line['id']) $wanted[$line['id']] = $line['qty'];
+$short  = array_map(fn($line) => $line['name'] . ' (no longer in your inventory)', array_filter($start['lines'] ?? [], fn($line) => !$line['id']));
+if ($wanted) {
+    $codes = implode(',', array_keys($wanted));
+    $only  = true;
+}
 $stmt = $conn->prepare("
     SELECT InventoryID, SKU, Barcode, Name, Category, Stock, SalesPrice,
            (SELECT COALESCE(SUM(p.Quantity), 0) FROM PickItems p WHERE p.InventoryID = Inventory.InventoryID) AS Promised,
            (SELECT COALESCE(SUM(b.Quantity), 0) FROM Batches b WHERE b.InventoryID = Inventory.InventoryID AND b.Expires < ?) AS Expired FROM Inventory
     WHERE GroupID = ?" . ($only ? " AND InventoryID IN ($codes)" : ($find === '' ? '' : " AND (InventoryID IN ($codes) OR Name LIKE ? OR SKU LIKE ? OR Category LIKE ?)")) . "
-    ORDER BY " . ($find === '' ? '' : "InventoryID IN ($codes) DESC, ") . "Name, InventoryID LIMIT " . (ITEMS_SHOWN + 1));
+    ORDER BY " . ($find === '' ? '' : "InventoryID IN ($codes) DESC, ") . "Name, InventoryID LIMIT " . ($wanted ? 5000 : ITEMS_SHOWN + 1));
 if ($find === '' || $only) {
     $stmt->bind_param("si", $today, $GroupID);
 } else {
@@ -42,25 +57,27 @@ while ($row = $result->fetch_assoc()) {
 }
 $stmt->close();
 $to = is_string($_GET['to'] ?? null) ? findContact($conn, $GroupID, (int) $_GET['to']) : null;   // coming from a customer's page
-$to = $to && $to['Kind'] === 'customer' ? $to['Name'] : '';
+$to = $to && $to['Kind'] === 'customer' ? $to['Name'] : ($start['name'] ?? '');
 $customers = isset($_GET['rows']) ? '' : contactOptions($conn, $GroupID, 'customer', 'customers');
 $conn->close();
-$more = count($inventory) > ITEMS_SHOWN;
-$inventory = array_slice($inventory, 0, ITEMS_SHOWN);
+$more = !$wanted && count($inventory) > ITEMS_SHOWN;
+$inventory = $wanted ? $inventory : array_slice($inventory, 0, ITEMS_SHOWN);
 
 $exact = explode(',', $codes);
 ob_start();
 foreach ($inventory as $item):
     $id    = (int) $item['InventoryID'];
     $sku   = htmlspecialchars($item['SKU']);
-    $name  = htmlspecialchars($item['Name']);
+    $name  = own($item['Name']);
     $stock = max(0, (int) $item['Stock'] - (int) $item['Promised'] - (int) $item['Expired']);   // what is on a pick list is spoken for
+    $send  = min($stock, $wanted[$id] ?? 0);
+    if ($send < ($wanted[$id] ?? 0)) $short[] = $item['Name'] . ' (' . number_format($send) . ' of ' . number_format($wanted[$id]) . ')';
 ?>
                             <tr data-id="<?php echo $id; ?>"<?php echo $find !== '' && in_array($id, $exact) ? ' data-exact' : ''; ?>>
                                 <td>
                                     <input type="checkbox" name="selectedItems[<?php echo $id; ?>]" value="<?php echo $sku; ?>"
                                            class="form-check-input item-check" aria-label="Include <?php echo $name; ?>"
-                                           <?php echo $stock === 0 ? 'disabled' : ''; ?>>
+                                           <?php echo $stock === 0 ? 'disabled' : ($send ? 'checked' : ''); ?>>
                                 </td>
                                 <td>
                                     <b><?php echo $name; ?></b>
@@ -68,12 +85,12 @@ foreach ($inventory as $item):
                                     <?php if ($item['Promised']): ?><div class="cell-sub"><?php echo number_format((int) $item['Promised']); ?> on a pick list</div><?php endif; ?>
                                     <?php if ($item['Expired']): ?><div class="cell-sub"><?php echo number_format((int) $item['Expired']), (int) $item['Expired'] === 1 ? ' has' : ' have'; ?> expired</div><?php endif; ?>
                                 </td>
-                                <td class="extra"><?php echo htmlspecialchars($item['Category'] ?? ''); ?></td>
+                                <td class="extra"><?php echo own($item['Category'] ?? ''); ?></td>
                                 <td class="num extra">$<?php echo number_format((float) $item['SalesPrice'], 2); ?></td>
                                 <td>
                                     <div class="qty-cell">
                                         <input type="number" name="quantity[<?php echo $id; ?>]" class="form-control qty-input"
-                                               min="0" max="<?php echo $stock; ?>" step="1" placeholder="0"
+                                               min="0" max="<?php echo $stock; ?>" step="1" placeholder="0"<?php echo $send ? " value=\"$send\"" : ''; ?>
                                                data-price="<?php echo (float) $item['SalesPrice']; ?>"
                                                aria-label="Quantity of <?php echo $name; ?> to send"
                                                <?php echo $stock === 0 ? 'disabled' : ''; ?>>
@@ -111,7 +128,8 @@ if (isset($_GET['rows'])) {
 
         <?php if (!empty($inventory)): ?>
         <form action="actions/processExportOrder.php" method="post" class="export-form" id="exportForm" novalidate>
-            <?php echo csrfField(); ?>
+            <?php echo csrfField(); ?><?php if (isset($start['regular'])): ?><input type="hidden" name="regular" value="<?php echo $start['regular']; ?>"><?php endif; ?>
+            <?php if ($short): ?><p class="alert alert-warning">Not everything is in stock: <?php echo htmlspecialchars(implode(', ', array_slice($short, 0, 10))), count($short) > 10 ? ' and ' . (count($short) - 10) . ' more' : ''; ?>.</p><?php endif; ?>
             <div class="destination">
                 <label for="location" class="form-label">Where is it going?</label>
                 <input type="text" name="location" id="location" class="form-control" placeholder="e.g. Branch Office - New York" maxlength="190" autocomplete="off" list="customers" value="<?php echo htmlspecialchars($to); ?>" required>
@@ -263,7 +281,9 @@ if (isset($_GET['rows'])) {
         });
 
         // Check the form before sending
+        let sure = false;
         form.addEventListener('submit', function (e) {
+            if (sure) return;
             const location = document.getElementById('location');
             const locationError = document.getElementById('locationError');
             const itemsError = document.getElementById('itemsError');
@@ -282,10 +302,17 @@ if (isset($_GET['rows'])) {
                 itemsError.hidden = false;
                 return;
             }
-            if (!(e.submitter && e.submitter.name === 'how') && !window.confirm('Send ' + selected.length + (selected.length === 1 ? ' item' : ' items') + ' to ' + location.value.trim() + '? The quantities will be taken out of inventory.')) {
-                e.preventDefault();
-            }
+            e.preventDefault();
+            const button = e.submitter, pick = button && button.name === 'how', body = new FormData();
+            body.set('csrf_token', form.elements.csrf_token.value); body.set('place', location.value);
+            selected.forEach(function (row) { body.append('sku[]', row.querySelector('.item-check').value); });
+            const go = function () { sure = true; form.requestSubmit(button); };
+            // Did they just get some of the same?
+            fetch('actions/sameOrder.php', { method: 'POST', body: body }).then(function (r) { return r.json(); }).catch(function () { return { text: '' }; }).then(function (same) {
+                if (same.text ? window.confirm(same.text + '\n\nSend it anyway?') : pick || window.confirm('Send ' + selected.length + (selected.length === 1 ? ' item' : ' items') + ' to ' + location.value.trim() + '? The quantities will be taken out of inventory.')) go();
+            });
         });
+        addEventListener('pageshow', function () { sure = false; });
     });
     </script>
     <?php echo $footer; ?>

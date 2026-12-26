@@ -9,6 +9,8 @@ include 'includes/codes.php';
 include 'includes/pager.php';
 include 'includes/contacts.php';
 include 'includes/batches.php';
+include 'includes/inventoryFilter.php';
+include 'includes/sales.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: logIn.php");
@@ -67,42 +69,8 @@ $lowStmt->execute();
 $lowCount = (int) $lowStmt->get_result()->fetch_assoc()['total'];
 $lowStmt->close();
 
-// Build inventory query with filters, sorting and pagination
-$baseQuery = "FROM Inventory WHERE GroupID = ?";
-$types = "i";
-$params = [$GroupID];
-
-if ($searchTerm !== '') {
-    // The name of a spot finds what is in it
-    $spotIDs = array_map('intval', array_column(findSpots($conn, $GroupID, $searchTerm), 'SpotID'));
-    $inSpot = $spotIDs ? " OR InventoryID IN (SELECT InventoryID FROM SpotStock WHERE SpotID IN (" . implode(',', $spotIDs) . "))" : '';
-    $baseQuery .= " AND (Name LIKE ? OR Category LIKE ? OR SKU LIKE ? OR Description LIKE ? OR Barcode = ? OR Barcode = ?$inSpot)";
-    $searchParam = '%' . addcslashes($searchTerm, '\\%_') . '%';
-    $types .= "ssssss";
-    $params = array_merge($params, [$searchParam, $searchParam, $searchParam, $searchParam], array_slice(codeParams($searchTerm), 1));
-}
-
-if ($category !== '') {
-    $baseQuery .= " AND Category = ?";
-    $types .= "s";
-    $params[] = $category;
-}
-
-if ($status !== '') {
-    $baseQuery .= " AND Status = ?";
-    $types .= "s";
-    $params[] = $status;
-}
-
-if ($supplierID) {
-    $baseQuery .= " AND SupplierID = ?";
-    $types .= "i";
-    $params[] = $supplierID;
-}
-
-if ($stockFilter === 'low') {
-    $baseQuery .= " AND Stock <= LowStockWarning + 10";
-}
+[$where, $types, $params] = inventoryFilter($conn, $GroupID, $_GET);
+$baseQuery = "FROM Inventory WHERE $where";
 
 $allowedSorts = ['SKU', 'Name', 'Category', 'SalesPrice', 'Status', 'Stock'];
 $sortBy = in_array($sortBy, $allowedSorts, true) ? $sortBy : 'Name';
@@ -163,7 +131,7 @@ if (($_GET['format'] ?? '') === 'csv') {
     $csvStmt->bind_result($row['SKU'], $row['Name'], $row['Category'], $row['Description'], $row['SalesPrice'], $row['CostPrice'], $row['Stock'], $row['LowStockWarning'], $row['Status'], $row['Barcode']);
 
     header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="inventory-' . ($stockFilter === 'low' ? 'low-stock-' : '') . date('Y-m-d') . '.csv"');
+    header('Content-Disposition: attachment; filename="inventory-' . ($stockFilter === 'low' ? 'low-stock-' : '') . localToday() . '.csv"');
     $out = fopen('php://output', 'w');
     putRow($out, ['SKU', 'Name', 'Category', 'Description', 'Price', 'Cost', 'Stock', 'Warning level', 'Health', 'Status', 'Barcode']);
     while ($csvStmt->fetch()) {
@@ -257,9 +225,24 @@ if ($wantedIDs = array_unique(array_filter([$supplierID, ...array_column($result
     $supplierNames = array_column($names->get_result()->fetch_all(MYSQLI_ASSOC), 'Name', 'ContactID');
     $names->close();
 }
+// For how much to order
+$speeds   = can('items') ? dailySales($conn, $GroupID, array_column($results, 'SKU')) : [];
+$waits    = can('items') ? deliveryDays($conn, array_keys($supplierNames)) : [];
+$promised = [];
+if ($results) {
+    foreach ($conn->query("SELECT InventoryID, SUM(Quantity) AS units FROM PickItems WHERE InventoryID IN (" . implode(',', array_map('intval', array_column($results, 'InventoryID'))) . ") GROUP BY InventoryID") as $row) {
+        $promised[$row['InventoryID']] = (int) $row['units'];
+    }
+}
 $itemBatches  = batchesOf($conn, array_column($results, 'InventoryID'));
 $soonDay      = date('Y-m-d', strtotime(localToday() . ' +' . EXPIRES_SOON . ' days'));
 $supplierList = contactOptions($conn, $GroupID, 'supplier', 'supplierList');
+// Searches this person gave a name
+$stmt = $conn->prepare("SELECT SearchID, Name, Query FROM SavedSearches WHERE UserID = ? AND GroupID = ? ORDER BY Name");
+$stmt->bind_param("ii", $_SESSION['userID'], $GroupID);
+$stmt->execute();
+$saved = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
 $conn->close();
 
 // The current view as query parameters, so links and actions return to the same place
@@ -275,6 +258,12 @@ $currentQuery = array_filter([
 ], 'strlen');
 $returnQuery    = http_build_query($currentQuery);
 $filtersActive  = $searchTerm !== '' || $category !== '' || $status !== '' || $stockFilter !== '' || $supplierID;
+$same     = fn($query) => array_filter(array_intersect_key($query, array_flip(['search', 'category', 'status', 'stock', 'supplier', 'sort', 'order'])), fn($value) => is_string($value) && $value !== '');
+$savedNow = 0;   // the one that is on now
+foreach ($saved as $one) {
+    parse_str($one['Query'], $its);
+    if ($same($its) == $same($_GET)) $savedNow = $one['SearchID'];
+}
 
 function listUrl(array $currentQuery, array $changes) {
     $query = array_filter(array_merge($currentQuery, $changes), 'strlen');
@@ -326,7 +315,7 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
         <?php if (count($categories) > 1 || $category !== ''): ?>
         <select class="form-select" name="category" aria-label="Category">
             <option value="">All categories</option>
-            <?php foreach ($categories as $cat): ?><option<?php echo $category === $cat ? ' selected' : ''; ?>><?php echo $h($cat); ?></option><?php endforeach; ?>
+            <?php foreach ($categories as $cat): ?><option<?php echo $category === $cat ? ' selected' : ''; ?>><?php echo own($cat); ?></option><?php endforeach; ?>
         </select>
         <?php endif; if ($showStatus): ?>
         <select class="form-select" name="status" aria-label="Status">
@@ -344,6 +333,12 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
         <?php if ($filtersActive): ?><a href="searchInventory.php">Show everything</a><?php endif; ?>
         <noscript><button class="btn btn-secondary">Find</button></noscript>
     </form>
+    <?php if ($saved || $filtersActive): ?>
+    <div class="saved" aria-label="Saved searches" role="group">
+        <?php foreach ($saved as $one): ?><span class="saved-one"><a href="searchInventory.php?<?php echo $h($one['Query']); ?>"<?php echo $one['SearchID'] === $savedNow ? ' aria-current="true"' : ''; ?>><?php echo own($one['Name']); ?></a><form method="post" action="actions/saveSearch.php"><?php echo csrfField(); ?><input type="hidden" name="do" value="remove"><input type="hidden" name="query" value="<?php echo $h($returnQuery); ?>"><button name="id" value="<?php echo $one['SearchID']; ?>" aria-label="Forget <?php echo own($one['Name']); ?>">&times;</button></form></span><?php endforeach; ?>
+        <?php if ($filtersActive && !$savedNow): ?><details><summary>Save this search</summary><form method="post" action="actions/saveSearch.php"><?php echo csrfField(); ?><input type="hidden" name="query" value="<?php echo $h($returnQuery); ?>"><input class="form-control" name="name" maxlength="60" required aria-label="Name for this search" placeholder="Name it" value="<?php echo $h(mb_substr($searchTerm ?: ($category ?: ($stockFilter ? 'Running low' : '')), 0, 60)); ?>"><button class="btn">Save</button></form></details><?php endif; ?>
+    </div>
+    <?php endif; ?>
 
     <?php if ($lowSummary && $totalItems > 0): ?>
     <section class="low-summary" aria-label="Running low">
@@ -380,22 +375,23 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
                     // For the panels in inventory.js
                     $data  = ['sku' => $item['SKU'], 'barcode' => $item['Barcode'] ?? '', 'supplier' => $supplierNames[$item['SupplierID']] ?? '', 'name' => $item['Name'], 'price' => number_format((float) $item['SalesPrice'], 2, '.', ''), 'cost' => $item['CostPrice'] ?? '',
                               'stock' => $stock, 'low' => $low, 'coming' => $onWay, 'status' => $item['Status'] ?? '', 'spots' => $kept, 'id' => (int) $item['InventoryID'],
+                              'perDay' => $speed = $speeds[mb_strtolower($item['SKU'])] ?? 0, 'speed' => $speed ? speedText($speed) : '', 'wait' => $waits[$item['SupplierID']] ?? null, 'promised' => $promised[$item['InventoryID']] ?? 0,
                               'batches' => array_map(fn($b) => ['id' => (int) $b['BatchID'], 'name' => batchName($b), 'qty' => (int) $b['Quantity'], 'expired' => isExpired($b)], $batches)];
                 ?>
                     <tr data-item="<?php echo $h(json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE)); ?>">
-                        <td class="check"><label><input type="checkbox" class="row-check" name="selected[]" value="<?php echo $h($item['SKU']); ?>" aria-label="Select <?php echo $h($item['Name']); ?>"></label></td>
-                        <td class="item"><b><?php echo $h($item['Name']); ?></b><small><?php echo $h($item['SKU']); ?></small><?php if (!in_array($item['Status'] ?? '', ['', 'In-Stock'], true)): ?> <span class="pill pill-info"><?php echo $h($item['Status']); ?></span><?php endif; if ($firstOut !== null && $firstOut <= $soonDay): ?> <a class="pill <?php echo isExpired($batches[0]) ? 'pill-low' : 'pill-watch'; ?>" href="batches.php?item=<?php echo (int) $item['InventoryID']; ?>"><?php echo isExpired($batches[0]) ? 'Some expired' : 'Expires ' . date('M j', strtotime($firstOut)); ?><span class="visually-hidden">, see the batches of <?php echo $h($item['Name']); ?></span></a><?php endif; ?></td>
-                        <td class="wide"><?php echo $h($item['Category']); ?></td>
+                        <td class="check"><label><input type="checkbox" class="row-check" name="selected[]" value="<?php echo $h($item['SKU']); ?>" aria-label="Select <?php echo own($item['Name']); ?>"></label></td>
+                        <td class="item"><b><a href="item.php?<?php echo $h(http_build_query(['sku' => $item['SKU']])); ?>"><?php echo own($item['Name']); ?></a></b><small><?php echo $h($item['SKU']); ?></small><?php if (!in_array($item['Status'] ?? '', ['', 'In-Stock'], true)): ?> <span class="pill pill-info"><?php echo $h($item['Status']); ?></span><?php endif; if ($firstOut !== null && $firstOut <= $soonDay): ?> <a class="pill <?php echo isExpired($batches[0]) ? 'pill-low' : 'pill-watch'; ?>" href="batches.php?item=<?php echo (int) $item['InventoryID']; ?>"><?php echo isExpired($batches[0]) ? 'Some expired' : 'Expires ' . date('M j', strtotime($firstOut)); ?><span class="visually-hidden">, see the batches of <?php echo own($item['Name']); ?></span></a><?php endif; ?></td>
+                        <td class="wide"><?php echo own($item['Category']); ?></td>
                         <td class="where"><div class="spots">
-                            <?php foreach (array_slice($kept, 0, 2) as $n => $spot): ?><a class="spot" href="warehouseMap.php?item=<?php echo $h(urlencode($item['SKU'])); ?>"><?php echo $h($spot['code']); ?><span class="visually-hidden">, show <?php echo $h($item['Name']); ?> on the map</span></a><?php endforeach; ?>
+                            <?php foreach (array_slice($kept, 0, 2) as $n => $spot): ?><a class="spot" href="warehouseMap.php?item=<?php echo $h(urlencode($item['SKU'])); ?>"><?php echo own($spot['code']); ?><span class="visually-hidden">, show <?php echo own($item['Name']); ?> on the map</span></a><?php endforeach; ?>
                             <?php if (count($kept) > 2): ?><span class="muted">+ <?php echo count($kept) - 2; ?> more</span><?php endif; ?>
                             <?php if ($kept && $loose > 0): ?><span class="muted"><?php echo $loose; ?> to put away</span><?php endif; ?>
                         </div></td>
                         <td class="num wide">$<?php echo number_format((float) $item['SalesPrice'], 2); ?></td>
                         <td class="num stock"><b><?php echo number_format($stock); ?></b><?php if ($stock <= $low + 10): ?><span class="pill <?php echo $stock <= $low ? 'pill-low">Low' : 'pill-watch">Getting low'; ?></span><?php endif; if ($onWay > 0): ?><small class="muted">+<?php echo number_format($onWay); ?> on the way</small><?php endif; ?></td>
                         <td class="do"><div class="row-actions">
-                            <button type="button" class="btn-row adjust-btn" data-needs="stock">Adjust<span class="visually-hidden"> <?php echo $h($item['Name']); ?></span></button>
-                            <button type="button" class="btn-row edit-btn" data-needs="items">Edit<span class="visually-hidden"> <?php echo $h($item['Name']); ?></span></button>
+                            <button type="button" class="btn-row adjust-btn" data-needs="stock">Adjust<span class="visually-hidden"> <?php echo own($item['Name']); ?></span></button>
+                            <button type="button" class="btn-row edit-btn" data-needs="items">Edit<span class="visually-hidden"> <?php echo own($item['Name']); ?></span></button>
                         </div></td>
                     </tr>
                 <?php endforeach; ?>
@@ -420,6 +416,7 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
                 <button type="button" class="btn-row primary" id="restockSelected" data-needs="orders">Reorder</button>
                 <button type="button" class="btn-row" id="labelsSelected">Print labels</button>
                 <button type="submit" class="btn-row" name="what" value="items" formaction="actions/startCount.php" data-needs="stock">Count</button>
+                <button type="button" class="btn-row" id="changeSelected" data-needs="items">Change</button>
                 <button type="submit" class="btn-danger-soft" name="bulk" value="1" data-needs="items" data-confirm="Remove the selected items? You can undo it right after.">Remove</button>
                 <button type="button" class="btn-row" id="clearSelection">Cancel</button>
             </div>
@@ -490,7 +487,8 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
             </div>
             <div>
                 <label class="form-label" for="editLow">Warn me at</label>
-                <input type="number" class="form-control" name="lowStockWarning" id="editLow" inputmode="numeric" min="0" step="1" required>
+                <input type="number" class="form-control" name="lowStockWarning" id="editLow" inputmode="numeric" min="0" step="1" required aria-describedby="editSpeed">
+                <p class="field-hint" id="editSpeed" hidden><span id="editSpeedText"></span><button type="button" class="link-btn" id="editWarn"></button></p>
             </div>
             <div class="pair">
                 <div><label class="form-label" for="editPrice">Selling price</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control" name="price" id="editPrice" inputmode="decimal" min="0" step="0.01" required></div></div>
@@ -559,6 +557,31 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
     </div>
 </div>
 
+<!-- Change: the same change to many items -->
+<div class="modal fade" id="changeModal" tabindex="-1" aria-labelledby="changeTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <form class="modal-content" method="post" action="actions/changeItems.php" id="changeForm">
+            <?php echo csrfField(); ?>
+            <input type="hidden" name="return" value="<?php echo $h($returnQuery); ?>">
+            <div class="modal-header"><div><h2 id="changeTitle">Change items</h2><p class="muted">What you leave empty stays as it is.</p></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body stack">
+                <?php if ($totalPages > 1): ?><label class="agree"><input type="checkbox" name="all" value="1" id="changeAll"> <span><?php echo $filtersActive ? 'All ' . number_format($totalItems) . ' that match, not only the ticked ones' : 'All ' . number_format($totalItems) . ' items, not only the ticked ones'; ?></span></label><?php endif; ?>
+                <div><label class="form-label" for="changeCategory">Category</label><input class="form-control" id="changeCategory" name="category" maxlength="100" list="categoryList" autocomplete="off"></div>
+                <div><label class="form-label" for="changeSupplier">Usual supplier</label><input class="form-control" id="changeSupplier" name="supplier" maxlength="190" list="supplierList" autocomplete="off"></div>
+                <div class="pair">
+                    <div><label class="form-label" for="changeHow">Selling price</label><select class="form-select" id="changeHow" name="how"><option value="set">Set it to $</option><option value="up">Raise by %</option><option value="down">Lower by %</option></select></div>
+                    <div><label class="visually-hidden" for="changePrice">How much</label><input type="number" class="form-control" id="changePrice" name="price" inputmode="decimal" min="0" step="0.01"></div>
+                </div>
+                <div class="pair">
+                    <div><label class="form-label" for="changeLow">Warn me at</label><input type="number" class="form-control" id="changeLow" name="low" inputmode="numeric" min="0" max="1000000" step="1"></div>
+                    <div><label class="form-label" for="changeStatus">Status</label><select class="form-select" id="changeStatus" name="status"><option value="">Leave it</option><?php foreach ($statusOptions as $option): ?><option><?php echo $option; ?></option><?php endforeach; ?></select></div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Change them</button></div>
+        </form>
+    </div>
+</div>
+
 <!-- Reorder: turns the ticked items into an incoming order -->
 <div class="modal fade" id="restockModal" tabindex="-1" aria-labelledby="restockTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -566,7 +589,8 @@ $showStatus = count($dbStatuses) > 1 || $status !== '';   // no filter while eve
             <?php echo csrfField(); ?>
             <input type="hidden" name="return" value="<?php echo $h($returnQuery); ?>">
             <div class="modal-header">
-                <div><h2 id="restockTitle">Reorder</h2><p class="muted">Enough to bring each item to three times its warning level. Change any of it.</p></div>
+                <div><h2 id="restockTitle">Reorder</h2><p class="muted">Worked out from what you sell and how long deliveries take. Change any of it.</p>
+                <label class="restock-last">Enough for the next <select class="form-select" id="restockLast"><option value="14">2 weeks</option><option value="30" selected>month</option><option value="60">2 months</option><option value="90">3 months</option></select></label></div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">

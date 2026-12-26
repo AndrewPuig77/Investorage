@@ -236,7 +236,7 @@ function cleanInput($data) {
 <body class="new">
 <div class="auth">
   <div class="auth-side">
-    <header><?php echo $brand('index.php'); ?></header>
+    <header><?php echo $brand('index.php'), $otherLanguage; ?></header>
     <main class="auth-box wide">
       <h1>Create an account</h1>
       <?php if (!empty($errorMessage)): ?><div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($errorMessage); ?></div><?php endif; ?>

@@ -5,6 +5,8 @@ include '../includes/connection.php';
 include '../includes/orderRules.php';
 include '../includes/orderSave.php';
 include '../includes/contacts.php';
+include '../includes/picking.php';
+include '../includes/repeat.php';
 
 header('Content-Type: application/json; charset=utf-8');
 function answer(array $data) {
@@ -23,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_array($typed) || !$typed) {
     answer(['error' => 'Add at least one item first.']);
 }
 if (count($typed) > 2000) {
-    answer(['error' => 'That is more than 2,000 items. Split it into two orders, or upload a file.']);
+    answer(['error' => 'That is more than 2,000 items. Split it into two orders.']);
 }
 
 $expected = null;
@@ -97,6 +99,10 @@ foreach (array_values($typed) as $n => $line) {
     $lines[] = $item + ['qty' => (int) $qty, 'price' => round((float) $price, 2)];
 }
 $lookup->close();
+$already = empty($_POST['sure']) ? alreadyComing($conn, $GroupID, array_column($lines, 'SKU')) : '';
+if ($already !== '' && !($isOwn && pickRows($conn, "SELECT 1 FROM Orders WHERE OrderID = ?", "s", $orderID))) {   // not when this very order got through before
+    answer(['ask' => $already]);
+}
 
 $saved = 'orderManagement.php?' . http_build_query(['message' => "Order $orderID is on the way" . ($supplier === '' ? '' : " from $supplier") . ": " . number_format(count($lines)) . (count($lines) === 1 ? ' item.' : ' items.')]);
 try {
@@ -110,6 +116,9 @@ try {
     }
     error_log("createOrder.php: " . $e->getMessage());
     answer(['error' => 'Something went wrong saving the order. Nothing was saved, so you can try again.']);
+}
+if ($text($_POST['regular'] ?? '') !== '') {
+    regularDone($conn, $GroupID, $text($_POST['regular']));
 }
 note($conn, 'orders', "Placed order $orderID" . ($supplier === '' ? '' : " with $supplier") . ' for ' . count($lines) . (count($lines) === 1 ? ' item' : ' items'));
 answer(['go' => $saved]);

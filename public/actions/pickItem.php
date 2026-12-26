@@ -3,6 +3,7 @@
 // Finishing or cancelling the whole list is finishPick.php.
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
+include '../includes/picking.php';
 
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -10,44 +11,48 @@ if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
 }
 $GroupID = (int) $_SESSION["GroupID"];
 $number  = fn($key) => is_string($_POST[$key] ?? null) && ctype_digit($_POST[$key]) && strlen($_POST[$key]) < 10 ? (int) $_POST[$key] : null;
-$pickID  = $number('pick') ?? 0;
+$pickIDs = pickIDs($_POST['pick'] ?? '');   // more than one when they are collected in one walk
 $itemID  = $number('item');
 $spotID  = $number('spot');
 $got     = $number('got');
 
-function backToPick($pickID, $error = '') {
-    header("Location: ../pickList.php?" . http_build_query(['id' => $pickID] + array_filter(['error' => $error])));
+function backToPick($pickIDs, $error = '') {
+    header("Location: ../pickList.php?" . http_build_query(['id' => implode(',', $pickIDs)] + array_filter(['error' => $error])));
     exit();
 }
-if ($itemID === null || $spotID === null) {
-    backToPick($pickID, 'That stop is not on the list.');
+if (!$pickIDs || $itemID === null || $spotID === null) {
+    backToPick($pickIDs, 'That stop is not on the list.');
 }
 
 $conn->begin_transaction();
 $lock = $conn->prepare("
-    SELECT i.Name, i.Quantity, (SELECT COALESCE(SUM(t.Quantity), 0) FROM PickTakes t WHERE t.PickID = i.PickID AND t.InventoryID = i.InventoryID) AS Taken
-    FROM PickLists p INNER JOIN PickItems i ON i.PickID = p.PickID WHERE p.PickID = ? AND p.GroupID = ? AND i.InventoryID = ? FOR UPDATE");
-$lock->bind_param("iii", $pickID, $GroupID, $itemID);
+    SELECT i.PickID, i.Name, i.Quantity, (SELECT COALESCE(SUM(t.Quantity), 0) FROM PickTakes t WHERE t.PickID = i.PickID AND t.InventoryID = i.InventoryID) AS Taken
+    FROM PickLists p INNER JOIN PickItems i ON i.PickID = p.PickID WHERE p.PickID IN (" . implode(',', $pickIDs) . ") AND p.GroupID = ? AND i.InventoryID = ? ORDER BY i.PickID FOR UPDATE");
+$lock->bind_param("ii", $GroupID, $itemID);
 $lock->execute();
-$item = $lock->get_result()->fetch_assoc();
+$found = array_column($lock->get_result()->fetch_all(MYSQLI_ASSOC), null, 'PickID');
 $lock->close();
-if (!$item) {
+// In the order of the walk, which is also who gets theirs first when there isn't enough
+$lists = array_filter(array_map(fn($id) => $found[$id] ?? null, $pickIDs));
+if (!$lists) {
     $conn->rollback();
-    backToPick($pickID, 'That item is not on the list.');
+    backToPick($pickIDs, 'That item is not on the list.');
 }
 
 if (isset($_POST['back'])) {
-    $undo = $conn->prepare("DELETE FROM PickTakes WHERE PickID = ? AND InventoryID = ? AND SpotID = ?");
-    $undo->bind_param("iii", $pickID, $itemID, $spotID);
+    $undo = $conn->prepare("DELETE FROM PickTakes WHERE PickID IN (" . implode(',', array_keys($found)) . ") AND InventoryID = ? AND SpotID = ?");
+    $undo->bind_param("ii", $itemID, $spotID);
     $undo->execute();
+    $conn->query("UPDATE PickItems SET Packed = 0 WHERE PickID IN (" . implode(',', array_keys($found)) . ") AND InventoryID = $itemID");
     $conn->commit();
-    backToPick($pickID);
+    backToPick($pickIDs);
 }
 
-$left = (int) $item['Quantity'] - (int) $item['Taken'];
+$name = reset($lists)['Name'];
+$left = array_sum(array_map(fn($item) => max(0, $item['Quantity'] - $item['Taken']), $lists));
 if ($got === null || $got > $left) {
     $conn->rollback();
-    backToPick($pickID, $got === null ? 'Enter how many you took, 0 or more.' : ($left > 0 ? "Take $left of {$item['Name']}, no more." : "{$item['Name']} was already collected."));
+    backToPick($pickIDs, $got === null ? 'Enter how many you took, 0 or more.' : ($left > 0 ? "Take $left of $name, no more." : "$name was already collected."));
 }
 if ($spotID) {
     $check = $conn->prepare("SELECT 1 FROM Spots WHERE SpotID = ? AND GroupID = ?");
@@ -55,13 +60,20 @@ if ($spotID) {
     $check->execute();
     if (!$check->get_result()->num_rows) {
         $conn->rollback();
-        backToPick($pickID, 'That spot is no longer on the map.');
+        backToPick($pickIDs, 'That spot is no longer on the map.');
     }
     $check->close();
 }
 // Sent twice, or by two people at once: the first one counts
 $take = $conn->prepare("INSERT IGNORE INTO PickTakes (PickID, InventoryID, SpotID, Quantity, TakenAt) VALUES (?, ?, ?, ?, NOW(3))");
-$take->bind_param("iiii", $pickID, $itemID, $spotID, $got);
-$take->execute();
+// The first list that needs it gets it first. A list that gets none here still notes that this spot was looked at.
+foreach ($lists as $item) {
+    $needs = max(0, $item['Quantity'] - $item['Taken']);
+    if (!$needs) continue;
+    $share = min($got, $needs);
+    $take->bind_param("iiii", $item['PickID'], $itemID, $spotID, $share);
+    $take->execute();
+    $got -= $take->affected_rows > 0 ? $share : 0;
+}
 $conn->commit();
-backToPick($pickID);
+backToPick($pickIDs);

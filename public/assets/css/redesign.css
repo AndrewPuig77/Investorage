@@ -112,3 +112,4 @@ body.rd {
 .rd-link.danger { color: var(--red); }
 .scan-in { grid-column: 1; } .scan-in label { display: block; margin-bottom: 6px; font-weight: 500; } .scan-in .scan-wrap { max-width: 560px; } .scan-in p { min-height: 1.45em; margin: 6px 0 0; color: var(--ink-2); } .docket { grid-row: 1 / span 2; grid-column: 2; }
 @media (max-width: 1199.98px) { .docket { grid-row: auto; grid-column: 1; } }
+.delivery-photos { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); } .delivery-photos h2 { margin-bottom: 4px; } .delivery-photos p { margin: 0 0 12px; color: var(--ink-2); }

@@ -6,6 +6,8 @@ include '../includes/spots.php';
 include '../includes/batches.php';
 include '../includes/sending.php';
 include '../includes/contacts.php';
+include '../includes/picking.php';
+include '../includes/repeat.php';
 
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"], $_POST["selectedItems"], $_POST["location"])) {
     header("Location: ../warehouseExport.php?error=" . urlencode("Invalid request or session."));
@@ -60,11 +62,13 @@ try {
             $line->bind_param("iissi", $pickID, $item['InventoryID'], $item['SKU'], $item['Name'], $item['qty']);
             $line->execute();
         }
+        if (is_string($_POST['regular'] ?? null)) regularDone($conn, (int) $GroupID, $_POST['regular']);
         $conn->commit();
         header("Location: ../pickList.php?id=$pickID");
         exit();
     }
     sendStock($conn, $GroupID, $User_Id, $_SESSION["userName"] ?? "Unknown", $location, $items, [], $contactID);
+    if (is_string($_POST['regular'] ?? null)) regularDone($conn, (int) $GroupID, $_POST['regular']);
     $conn->commit();
 } catch (SendProblem $e) {
     $conn->rollback();

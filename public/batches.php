@@ -65,7 +65,7 @@ $conn->close();
 $sentList = function () use (&$sent, $h, $n, $day) { ?>
   <ul class="sheet batch-list sent">
     <?php foreach ($sent as $s): ?>
-    <li><span><a href="exportWarehouseManagement.php?<?php echo $h(http_build_query(['exportOrderID' => $s['ExportOrderID'], 'type' => 'web'])); ?>"><?php echo $h($s['Destination']); ?></a><small><?php echo $h(isset($s['SKU']) ? "{$s['SKU']}, " : ''), $h(batchName($s)); ?></small></span><span class="muted">Sent <?php echo $day($s['ExportDate']); ?></span><b><?php echo $n($s['Quantity']); ?></b></li>
+    <li><span><a href="exportWarehouseManagement.php?<?php echo $h(http_build_query(['exportOrderID' => $s['ExportOrderID'], 'type' => 'web'])); ?>"><?php echo own($s['Destination']); ?></a><small><?php echo $h(isset($s['SKU']) ? "{$s['SKU']}, " : ''), $h(batchName($s)); ?></small></span><span class="muted">Sent <?php echo timeHere($s['ExportDate']); ?></span><b><?php echo $n($s['Quantity']); ?></b></li>
     <?php endforeach; ?>
   </ul>
 <?php };
@@ -74,7 +74,7 @@ $sentList = function () use (&$sent, $h, $n, $day) { ?>
 <html lang="en">
 <head>
   <?php echo $head; ?>
-  <title><?php echo $item ? $h($item['Name']) . ' batches' : 'Batches and expiry dates'; ?> | Investorage</title>
+  <title><?php echo $item ? own($item['Name']) . ' batches' : 'Batches and expiry dates'; ?> | Investorage</title>
   <link rel="stylesheet" href="<?php echo asset('css/orders.css'); ?>">
   <link rel="stylesheet" href="<?php echo asset('css/batches.css'); ?>">
 </head>
@@ -84,7 +84,7 @@ $sentList = function () use (&$sent, $h, $n, $day) { ?>
 <?php if ($item): ?>
   <header class="page-header"><div class="titles">
     <a class="back-link" href="batches.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Batches and expiry dates</a>
-    <h1><?php echo $h($item['Name']); ?></h1>
+    <h1><?php echo own($item['Name']); ?></h1>
   </div></header>
   <p class="muted"><?php echo $h($item['SKU']); ?>, <?php echo $n($item['Stock']); ?> in stock</p>
   <div class="batch-page">
@@ -96,7 +96,7 @@ $sentList = function () use (&$sent, $h, $n, $day) { ?>
         <ol id="batchRows">
           <?php foreach ([...$batches, ['Code' => '', 'Expires' => null, 'Quantity' => '']] as $i => $b): ?>
           <li class="batch-row<?php echo $b['Quantity'] !== '' && isExpired($b) ? ' expired' : ''; ?>">
-            <label>Batch number<input class="form-control" name="batch[<?php echo $i; ?>][code]" maxlength="60" autocomplete="off" value="<?php echo $h($b['Code']); ?>"></label>
+            <label>Batch number<input class="form-control" name="batch[<?php echo $i; ?>][code]" maxlength="60" autocomplete="off" value="<?php echo own($b['Code']); ?>"></label>
             <label>Expires<input class="form-control" type="date" name="batch[<?php echo $i; ?>][expires]" min="2000-01-01" max="2199-12-31" value="<?php echo $h($b['Expires']); ?>"></label>
             <label>How many<input class="form-control" type="number" inputmode="numeric" min="0" step="1" name="batch[<?php echo $i; ?>][qty]" value="<?php echo $h($b['Quantity']); ?>"></label>
           </li>
@@ -127,7 +127,7 @@ $sentList = function () use (&$sent, $h, $n, $day) { ?>
   <?php if ($rows): ?>
   <ul class="sheet batch-list">
     <?php foreach ($rows as $b): ?>
-    <li><span><a href="batches.php?item=<?php echo (int) $b['InventoryID']; ?>"><?php echo $h($b['Name']); ?></a><small><?php echo $h($b['SKU'] . ($b['Code'] !== '' ? ", batch {$b['Code']}" : '')); ?></small></span><span><?php echo $pill($b['Expires']); ?></span><b><?php echo $n($b['Quantity']), ' ', (int) $b['Quantity'] === 1 ? 'unit' : 'units'; ?></b></li>
+    <li><span><a href="batches.php?item=<?php echo (int) $b['InventoryID']; ?>"><?php echo own($b['Name']); ?></a><small><?php echo $h($b['SKU'] . ($b['Code'] !== '' ? ", batch {$b['Code']}" : '')); ?></small></span><span><?php echo $pill($b['Expires']); ?></span><b><?php echo $n($b['Quantity']), ' ', (int) $b['Quantity'] === 1 ? 'unit' : 'units'; ?></b></li>
     <?php endforeach; ?>
   </ul>
   <?php echo pager($page, $pages, fn($p) => $url(['page' => $p > 1 ? (string) $p : ''])); ?>

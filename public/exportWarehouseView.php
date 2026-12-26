@@ -75,6 +75,8 @@ $url = fn(array $changes) => 'exportWarehouseView.php' . (($query = http_build_q
     <div class="dropdown">
       <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">More</button>
       <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="regular.php">Regular orders</a></li>
+        <li><a class="dropdown-item" href="returns.php">Returns</a></li>
         <li><a class="dropdown-item" href="contacts.php?kind=customer">Customers</a></li>
         <li data-needs="send"><a class="dropdown-item" href="connections.php">Shopify and QuickBooks</a></li>
       </ul>
@@ -86,10 +88,11 @@ $url = fn(array $changes) => 'exportWarehouseView.php' . (($query = http_build_q
   <?php if ($picks): ?>
   <section class="to-collect" aria-labelledby="collectTitle">
     <h2 id="collectTitle">To collect</h2>
+    <?php if (count($picks) > 1 && can('stock')): ?><form id="together" action="pickList.php" method="get"><button class="btn btn-secondary" id="togetherGo">Collect the ticked orders in one walk</button></form><?php endif; ?>
     <div class="sheet orders">
       <?php foreach ($picks as $pick): $all = (int) $pick['Units']; $got = (int) $pick['Taken']; ?>
       <article class="order pick-row">
-        <div><h3><?php echo can('stock') ? '<a href="pickList.php?id=' . (int) $pick['PickID'] . '">' . $h($pick['Destination']) . '</a>' : $h($pick['Destination']); ?></h3>
+        <div><h3><?php if (count($picks) > 1 && can('stock')): ?><input type="checkbox" form="together" name="id[]" value="<?php echo (int) $pick['PickID']; ?>" aria-label="Tick <?php echo own($pick['Destination']); ?>"> <?php endif; echo can('stock') ? '<a href="pickList.php?id=' . (int) $pick['PickID'] . '">' . own($pick['Destination']) . '</a>' : own($pick['Destination']); ?></h3>
           <p><?php echo number_format($pick['Items']), (int) $pick['Items'] === 1 ? ' item, ' : ' items, ', number_format($all), $all === 1 ? ' unit' : ' units'; ?></p></div>
         <div><span class="muted"><?php echo $got ? number_format($got) . ' of ' . number_format($all) . ' collected' : 'Not started'; ?></span><progress max="<?php echo max(1, $all); ?>" value="<?php echo $got; ?>" aria-hidden="true"></progress></div>
         <div class="row-actions" data-needs="stock"><a class="btn" href="pickList.php?id=<?php echo (int) $pick['PickID']; ?>"><?php echo $got ? 'Carry on' : 'Start collecting'; ?></a></div>
@@ -118,16 +121,18 @@ $url = fn(array $changes) => 'exportWarehouseView.php' . (($query = http_build_q
     ?>
     <article class="order">
       <div>
-        <h2><a href="<?php echo $get('web'); ?>"><?php echo $h($order['Destination']); ?></a></h2>
-        <p><?php echo $h(orderNames($inside['names'], (int) $inside['items'])); ?>. Sent by <?php echo $h($order['ExportedBy']); ?>. <?php echo $h($id); ?></p>
+        <h2><a href="<?php echo $get('web'); ?>"><?php echo own($order['Destination']); ?></a></h2>
+        <p><?php echo orderNames($inside['names'], (int) $inside['items']); ?>. Sent by <?php echo $h($order['ExportedBy']); ?>. <?php echo $h($id); ?></p>
       </div>
-      <div><span class="pill pill-info">Sent <?php echo date(date('Y', strtotime($order['ExportDate'])) === date('Y') ? 'M j' : 'M j, Y', strtotime($order['ExportDate'])); ?></span></div>
+      <div><span class="pill pill-info">Sent <?php echo dayHere($order['ExportDate']); ?></span></div>
       <div class="money">$<?php echo number_format((float) $order['TotalValue'], 2); ?></div>
       <div class="row-actions">
         <div class="dropdown">
           <button type="button" class="btn-row dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">More<span class="visually-hidden"> for <?php echo $h($id); ?></span></button>
           <ul class="dropdown-menu dropdown-menu-end">
             <li><a class="dropdown-item" href="<?php echo $get('web'); ?>">See what's in it</a></li>
+            <?php if ($canSend): ?><li><a class="dropdown-item" href="warehouseExport.php?<?php echo $h(http_build_query(['again' => $id])); ?>">Send the same again</a></li><?php endif; ?>
+            <li data-needs="stock"><a class="dropdown-item" href="takeBack.php?<?php echo $h(http_build_query(['order' => $id])); ?>">Something came back</a></li>
             <li><a class="dropdown-item" href="<?php echo $get('csv'); ?>">Download as spreadsheet</a></li>
             <?php if (can('reports')): ?><li><a class="dropdown-item" href="<?php echo $get('pdf'); ?>" target="_blank">Open as PDF</a></li><?php endif; ?>
             <?php if ($canSend): ?>
@@ -149,5 +154,14 @@ $url = fn(array $changes) => 'exportWarehouseView.php' . (($query = http_build_q
 </main>
 
 <?php include 'includes/flash.php'; echo ORDER_SCRIPT; ?>
+<script>
+  // The button works once two are ticked
+  (function () {
+    const go = document.getElementById('togetherGo'); if (!go) return;
+    const boxes = [...document.querySelectorAll('[form=together]')];
+    const show = function () { const n = boxes.filter(b => b.checked).length; go.disabled = n < 2 || n > 10; go.textContent = n > 10 ? 'Tick up to 10 orders' : n < 2 ? 'Tick two or more to collect them in one walk' : 'Collect ' + n + ' orders in one walk'; };
+    boxes.forEach(b => b.addEventListener('change', show)); window.addEventListener('pageshow', show); show();
+  })();
+</script>
 </body>
 </html>

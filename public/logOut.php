@@ -27,6 +27,11 @@ setcookie(session_name(), '', [
     'samesite' => $cookie['samesite'] ?: 'Lax',
 ]);
 
+// A new, empty session, so the forms on this page work
+session_start();
+session_regenerate_id(true);
+$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
 include 'includes/indexElements.php';
 echo $license;
 ?>
@@ -38,7 +43,7 @@ echo $license;
 <body class="new">
 <div class="auth">
   <div class="auth-side">
-    <header><?php echo $brand('index.php'); ?></header>
+    <header><?php echo $brand('index.php'), $otherLanguage; ?></header>
     <main class="auth-box">
       <h1>You're signed out</h1>
       <p><?php echo $isDemoAccount ? 'The demo warehouse and everything in it has been deleted. Start a fresh one any time.' : 'See you next time.'; ?></p>

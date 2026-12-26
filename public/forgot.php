@@ -54,7 +54,7 @@ $h = fn($text) => htmlspecialchars((string) $text);
 <body class="new">
 <div class="auth">
   <div class="auth-side">
-    <header><?php echo $brand('index.php'); ?></header>
+    <header><?php echo $brand('index.php'), $otherLanguage; ?></header>
     <main class="auth-box">
       <h1>Forgot your password?</h1>
       <p><b>Ask an admin on your team.</b> They can give you a new one under Account, Team.</p>

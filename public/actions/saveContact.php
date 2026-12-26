@@ -81,12 +81,14 @@ $email   = $text('email');
 $phone   = $text('phone');
 $address = str_replace("\r\n", "\n", $text('address'));
 $notes   = str_replace("\r\n", "\n", $text('notes'));
+$wait    = $kind === 'supplier' && $text('wait') !== '' ? $text('wait') : null;
 $problem = match (true) {
     $name === null || $name === ''   => 'Enter a name of up to 190 characters.',
     $email !== '' && (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) => "$email doesn't look like an email address.",
     mb_strlen($phone) > 50           => 'The phone number can have up to 50 characters.',
     mb_strlen($address) > 500        => 'The address can have up to 500 characters.',
     mb_strlen($notes) > 2000         => 'The notes can have up to 2,000 characters.',
+    $wait !== null && (!ctype_digit($wait) || (int) $wait > 365) => 'The days until a delivery comes can be 0 to 365.',
     default                          => null,
 };
 if ($problem) {
@@ -98,7 +100,7 @@ if ($same && ($id || !$same['Removed'])) {
 }
 try {
     $id = $id ?: contactNamed($conn, $GroupID, $kind, $name);   // brings back one that was removed
-    $run("UPDATE Contacts SET Name = ?, Email = ?, Phone = ?, Address = ?, Notes = ?, Removed = 0 WHERE ContactID = ?", "sssssi", $name, $email, $phone, $address, $notes, $id);
+    $run("UPDATE Contacts SET Name = ?, Email = ?, Phone = ?, Address = ?, Notes = ?, LeadDays = ?, Removed = 0 WHERE ContactID = ?", "sssssii", $name, $email, $phone, $address, $notes, $wait === null ? null : (int) $wait, $id);
 } catch (mysqli_sql_exception $e) {
     error_log("saveContact.php: " . $e->getMessage());
     go($page, 'error', $e->getCode() === 1062 ? "There is already a $kind called $name." : 'Something went wrong. Nothing was saved.');

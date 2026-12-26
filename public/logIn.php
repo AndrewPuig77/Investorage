@@ -8,7 +8,7 @@ include 'includes/signin.php';
 
 // Already signed in: go straight to the dashboard
 if (isset($_SESSION["userID"], $_SESSION["GroupID"])) {
-    header("Location: activeHome.php");
+    header("Location: " . homePage());
     exit();
 }
 
@@ -57,7 +57,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 exit();
             }
             signIn($detail);
-            header("Location: activeHome.php");
+            header("Location: " . homePage());
             exit();
         } else {
             $passwordError = "Incorrect email or password.";
@@ -75,7 +75,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <body class="new">
 <div class="auth">
   <div class="auth-side">
-    <header><?php echo $brand('index.php'); ?></header>
+    <header><?php echo $brand('index.php'), $otherLanguage; ?></header>
     <main class="auth-box">
       <h1>Log in</h1>
       <?php if ($emailError || $passwordError): ?><div class="alert alert-danger" role="alert"><?php echo htmlspecialchars($emailError ?: $passwordError); ?></div><?php endif; ?>

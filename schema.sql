@@ -20,6 +20,10 @@ CREATE TABLE IF NOT EXISTS WarehouseGroups (
   JoinRole      VARCHAR(20) NOT NULL DEFAULT 'Staff',
   -- When an admin last downloaded a backup.
   BackupAt      DATETIME NULL,
+  -- Regular counts: how many days apart (0 is off), how many items each time, and when the next one is due.
+  CountEvery    SMALLINT NOT NULL DEFAULT 7,
+  CountItems    SMALLINT NOT NULL DEFAULT 10,
+  CountNextOn   DATE NULL,
   -- Only for a demo: when it was last used. It is deleted a day later.
   DemoSeenAt    DATETIME NULL,
   KEY idx_demo (DemoSeenAt),
@@ -43,6 +47,8 @@ CREATE TABLE IF NOT EXISTS RoleAccess (
   -- For two-step login: the key the phone app has too, and the half minute of the last code used.
   TotpSecret VARCHAR(64) NULL,
   TotpStep   INT NOT NULL DEFAULT 0,
+  -- 'es' for Spanish; empty is English.
+  Language   VARCHAR(5) NOT NULL DEFAULT '',
   KEY idx_email (email),
   KEY idx_group (GroupID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -94,7 +100,8 @@ CREATE TABLE IF NOT EXISTS inventory_log (
   User_Id    INT,
   -- Read by reporting/generateInventoryReportPDF.php but never written.
   GroupID    INT NULL,
-  KEY idx_user_created (User_Id, CreatedAt)
+  KEY idx_user_created (User_Id, CreatedAt),
+  KEY idx_sku (SKU, LogID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Incoming (import) orders. OrderStatus: pending, complete.
@@ -108,6 +115,8 @@ CREATE TABLE IF NOT EXISTS Orders (
   UserID               INT NOT NULL,
   OrderType            VARCHAR(20) NULL,
   ContactID            INT NULL,
+  -- Who takes it in when it arrives.
+  AssignedTo           INT NULL,
   KEY idx_user (UserID),
   KEY idx_contact (ContactID, OrderDate)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -158,7 +167,8 @@ CREATE TABLE IF NOT EXISTS ExportOrderItems (
   QuantityExported INT NOT NULL DEFAULT 0,
   -- What one of them sold for at the time.
   Price            DECIMAL(12,2) NULL,
-  KEY idx_export (ExportOrderID)
+  KEY idx_export (ExportOrderID),
+  KEY idx_sku (SKU)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- The warehouse map: the buildings on the site, seen from above. SiteX and SiteY are
@@ -234,6 +244,7 @@ CREATE TABLE IF NOT EXISTS PickLists (
   Reference   VARCHAR(60) NULL,
   UserID      INT NOT NULL,
   CreatedAt   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  AssignedTo  INT NULL,
   KEY idx_group (GroupID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -243,6 +254,8 @@ CREATE TABLE IF NOT EXISTS PickItems (
   SKU         VARCHAR(50) NOT NULL,
   Name        VARCHAR(255) NOT NULL,
   Quantity    INT NOT NULL,
+  -- How many were scanned into the box.
+  Packed      INT NOT NULL DEFAULT 0,
   PRIMARY KEY (PickID, InventoryID),
   KEY idx_inventory (InventoryID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -268,6 +281,7 @@ CREATE TABLE IF NOT EXISTS StockCounts (
   Name      VARCHAR(120) NOT NULL,
   UserID    INT NOT NULL,
   CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  AssignedTo INT NULL,
   KEY idx_group (GroupID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -292,6 +306,8 @@ CREATE TABLE IF NOT EXISTS Contacts (
   Phone     VARCHAR(50) NOT NULL DEFAULT '',
   Address   VARCHAR(500) NOT NULL DEFAULT '',
   Notes     TEXT NULL,
+  -- Of a supplier: days between ordering and arriving, when someone filled it in.
+  LeadDays  SMALLINT NULL,
   Removed   TINYINT NOT NULL DEFAULT 0,
   UNIQUE KEY idx_group_kind_name (GroupID, Kind, Name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -341,4 +357,91 @@ CREATE TABLE IF NOT EXISTS Activity (
   CreatedAt  DATETIME NOT NULL,
   KEY idx_group (GroupID, ActivityID),
   KEY idx_group_kind (GroupID, Kind, ActivityID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- A spreadsheet someone uploaded and is still checking (Data is compressed JSON). Gone after a day.
+CREATE TABLE IF NOT EXISTS ImportDrafts (
+  DraftID   INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID   INT NOT NULL,
+  UserID    INT NOT NULL,
+  Data      MEDIUMBLOB NOT NULL,
+  Choices   MEDIUMTEXT NOT NULL,
+  CreatedAt DATETIME NOT NULL,
+  KEY idx_user (UserID),
+  KEY idx_created (CreatedAt)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Spreadsheets that were imported, and what is needed to take one back (compressed JSON). LogID is the last
+-- line of history that belongs to it. Gone after 60 days.
+CREATE TABLE IF NOT EXISTS Imports (
+  ImportID  INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID   INT NOT NULL,
+  UserID    INT NOT NULL,
+  FileName  VARCHAR(190) NOT NULL,
+  Added     INT NOT NULL,
+  Changed   INT NOT NULL,
+  LogID     INT NOT NULL,
+  Kept      LONGBLOB NOT NULL,
+  CreatedAt DATETIME NOT NULL,
+  UndoneAt  DATETIME NULL,
+  KEY idx_group (GroupID, ImportID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Stock a customer sent back. State good went back into stock; damaged didn't. PhotoKey is the Ref of its photos.
+CREATE TABLE IF NOT EXISTS Returns (
+  ReturnID      INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID       INT NOT NULL,
+  ExportOrderID VARCHAR(64) NULL,
+  ContactID     INT NULL,
+  SKU           VARCHAR(50) NOT NULL,
+  Name          VARCHAR(255) NOT NULL,
+  Quantity      INT NOT NULL,
+  State         VARCHAR(10) NOT NULL,
+  Reason        VARCHAR(60) NOT NULL DEFAULT '',
+  Note          VARCHAR(500) NOT NULL DEFAULT '',
+  PhotoKey      VARCHAR(64) NULL,
+  UserID        INT NOT NULL,
+  CreatedAt     DATETIME NOT NULL,
+  KEY idx_group (GroupID, ReturnID),
+  KEY idx_export (ExportOrderID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Small JPEG photos. Kind item: Ref is the SKU. Kind return: Ref is Returns.PhotoKey. Kind delivery: Ref is the OrderID.
+-- Marks are the numbers that say what an item looks like, to find it by photo.
+CREATE TABLE IF NOT EXISTS Photos (
+  PhotoID   INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID   INT NOT NULL,
+  Kind      VARCHAR(10) NOT NULL,
+  Ref       VARCHAR(64) NOT NULL,
+  Data      MEDIUMBLOB NOT NULL,
+  Marks     BLOB NULL,
+  UserID    INT NOT NULL,
+  CreatedAt DATETIME NOT NULL,
+  KEY idx_ref (GroupID, Kind, Ref)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Orders that come back every so often. Direction in is bought, out is sent. It only reminds; a person says yes.
+-- Items is JSON: [{"sku": "A1", "qty": 5}, ...]
+CREATE TABLE IF NOT EXISTS RegularOrders (
+  RegularID   INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID     INT NOT NULL,
+  Direction   VARCHAR(3) NOT NULL,
+  ContactID   INT NULL,
+  Destination VARCHAR(255) NOT NULL DEFAULT '',
+  Items       MEDIUMTEXT NOT NULL,
+  Every       VARCHAR(10) NOT NULL,
+  NextOn      DATE NOT NULL,
+  UserID      INT NOT NULL,
+  CreatedAt   DATETIME NOT NULL,
+  KEY idx_group (GroupID, NextOn)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Filters of the inventory list that someone gave a name.
+CREATE TABLE IF NOT EXISTS SavedSearches (
+  SearchID INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID  INT NOT NULL,
+  UserID   INT NOT NULL,
+  Name     VARCHAR(60) NOT NULL,
+  Query    VARCHAR(500) NOT NULL,
+  UNIQUE KEY uq_user_name (UserID, Name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

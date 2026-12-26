@@ -21,6 +21,8 @@ const BACKUP_TABLES = [
     'OrderItems'       => ['own' => 'id', 'from' => 'INNER JOIN Orders o ON o.OrderID = t.OrderID INNER JOIN RoleAccess r ON r.UserID = o.UserID WHERE r.GroupID = ?', 'user' => 'User_Id', 'refs' => ['OrderID' => ['Orders', 'skip']]],
     'ExportOrders'     => ['code' => 'ExportOrderID', 'from' => 'WHERE t.GroupID = ?', 'user' => 'UserID', 'refs' => ['ContactID' => ['Contacts', 'empty']]],
     'ExportOrderItems' => ['own' => 'id', 'from' => 'INNER JOIN ExportOrders e ON e.ExportOrderID = t.ExportOrderID WHERE e.GroupID = ?', 'refs' => ['ExportOrderID' => ['ExportOrders', 'skip']]],
+    'Returns'          => ['own' => 'ReturnID', 'from' => 'WHERE t.GroupID = ?', 'user' => 'UserID', 'refs' => ['ExportOrderID' => ['ExportOrders', 'empty'], 'ContactID' => ['Contacts', 'empty']]],
+    'RegularOrders'    => ['own' => 'RegularID', 'from' => 'WHERE t.GroupID = ?', 'user' => 'UserID', 'refs' => ['ContactID' => ['Contacts', 'empty']]],
     'ExportBatches'    => ['own' => 'ExportBatchID', 'from' => 'WHERE t.GroupID = ?', 'refs' => ['ExportOrderID' => ['ExportOrders', 'skip']]],
     'PickLists'        => ['id' => 'PickID', 'from' => 'WHERE t.GroupID = ?', 'user' => 'UserID', 'refs' => ['ContactID' => ['Contacts', 'empty']]],
     'PickItems'        => ['from' => 'INNER JOIN PickLists p ON p.PickID = t.PickID WHERE p.GroupID = ?', 'refs' => ['PickID' => ['PickLists', 'skip'], 'InventoryID' => ['Inventory', 'skip']]],
@@ -179,6 +181,9 @@ function restoreBackup($conn, $GroupID, $userID, $path) {
         }
         if (isset($about['user'])) {
             $row[$about['user']] = $users[$row[$about['user']] ?? 0] ?? $userID;
+        }
+        if (isset($row['AssignedTo'])) {
+            $row['AssignedTo'] = $users[$row['AssignedTo']] ?? null;
         }
         if (isset($columns[$table]['GroupID']) && $table !== 'inventory_log') {
             $row['GroupID'] = $GroupID;

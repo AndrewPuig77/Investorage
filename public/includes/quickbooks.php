@@ -20,10 +20,10 @@ function qbRows($conn, $sql, $types, array $values) {
 function qbList($conn, $GroupID, $kind, $from, $to) {
     $sql = $kind === 'invoices'
         ? "SELECT e.ExportOrderID AS id, (SELECT COUNT(*) FROM ExportOrderItems x WHERE x.ExportOrderID = e.ExportOrderID) AS n FROM ExportOrders e
-           WHERE e.GroupID = ? AND e.ExportDate >= ? AND e.ExportDate < ? + INTERVAL 1 DAY HAVING n > 0 ORDER BY e.ExportDate, e.ExportOrderID"
+           WHERE e.GroupID = ? AND e.ExportDate >= ? AND e.ExportDate < ? HAVING n > 0 ORDER BY e.ExportDate, e.ExportOrderID"
         : "SELECT o.OrderID AS id, 1 AS n FROM Orders o INNER JOIN RoleAccess r ON r.UserID = o.UserID
-           WHERE r.GroupID = ? AND o.OrderStatus = 'complete' AND o.TotalAmount > 0 AND o.DateCompleted >= ? AND o.DateCompleted < ? + INTERVAL 1 DAY ORDER BY o.DateCompleted, o.OrderID";
-    return array_column(qbRows($conn, $sql, "iss", [$GroupID, $from, $to]), 'n', 'id');
+           WHERE r.GroupID = ? AND o.OrderStatus = 'complete' AND o.TotalAmount > 0 AND o.DateCompleted >= ? AND o.DateCompleted < ? ORDER BY o.DateCompleted, o.OrderID";
+    return array_column(qbRows($conn, $sql, "iss", [$GroupID, dayStart($from), dayStart($to, 1)]), 'n', 'id');
 }
 
 // The list cut into files QuickBooks accepts: [[number, ...], ...]
@@ -45,7 +45,7 @@ function qbParts(array $list) {
 function qbDownload($conn, $GroupID, $kind, array $ids, array $options) {
     $marks = implode(',', array_fill(0, count($ids), '?'));
     $types = 'i' . str_repeat('s', count($ids));
-    $day   = fn($date, $plus = 0) => date($options['date'], strtotime("$date +$plus days"));
+    $day   = fn($date, $plus = 0) => date($options['date'], strtotime(timeHere($date, 'Y-m-d') . " +$plus days"));
     $out   = fopen('php://output', 'w');
     if ($kind === 'invoices') {
         putRow($out, ['Invoice number', 'Customer', 'Invoice date', 'Due date', 'Item', 'Item description', 'Item quantity', 'Item rate', 'Item amount']);

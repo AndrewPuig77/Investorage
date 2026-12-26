@@ -21,7 +21,7 @@ function orderNames($names, $count) {
         return 'No items';
     }
     $rest = $count - count($names);
-    return implode(', ', $names) . ($rest > 0 ? ' and ' . number_format($rest) . ' more' : '');
+    return own(implode(', ', $names)) . ($rest > 0 ? ' and ' . number_format($rest) . ' more' : '');
 }
 
 // The two tabs, the search box, and what comes with them

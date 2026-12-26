@@ -70,6 +70,12 @@ foreach (can('stock') ? openPicks($conn, $GroupID, 3) : [] as $pick) {
         'object' => 'forklift',
     ];
 }
+// Regular orders whose day has come
+include_once __DIR__ . '/repeat.php';
+foreach (regularDue($conn, $GroupID, 3) as $regular) {
+    $jobs[] = ['title' => ($regular['Direction'] === 'in' ? 'Order again' . ($regular['Name'] !== '' ? ' from ' : '') : 'Send again to ') . $regular['Name'] . '?', 'text' => 'You do this regularly. It was due ' . ($regular['NextOn'] === localToday() ? 'today' : date('M j', strtotime($regular['NextOn']))) . '.',
+        'href' => REGULAR_PAGE[$regular['Direction']] . '?regular=' . $regular['RegularID'], 'button' => 'Yes, go ahead', 'object' => 'box'];
+}
 $later = [];
 $orders = $fetch("
     SELECT o.OrderID, o.UserID, o.ExpectedDeliveryDate, o.TotalAmount, COUNT(oi.id) AS items, COALESCE(SUM(oi.Quantity), 0) AS units
@@ -85,7 +91,7 @@ foreach (array_slice($orders, 0, 3) as $order) {
     $days = $order['ExpectedDeliveryDate'] ? (int) $today->diff((new DateTime($order['ExpectedDeliveryDate']))->setTime(0, 0))->format('%r%a') : null;
     $due  = match (true) {
         $days === null => 'with no date yet',
-        $days < 0      => 'expected ' . date('M j', strtotime($order['ExpectedDeliveryDate'])),
+        $days < 0      => -$days . ($days === -1 ? ' day' : ' days') . ' late',
         $days === 0    => 'due today',
         $days === 1    => 'due tomorrow',
         default        => "due in $days days",
@@ -93,7 +99,7 @@ foreach (array_slice($orders, 0, 3) as $order) {
     $canOpen = can('stock');
     $job = [
         'title'  => $canOpen ? 'Check a delivery' : 'A delivery',
-        'text'   => $order['items'] . ((int) $order['items'] === 1 ? ' item, ' : ' items, ') . $units($order['units']) . ' ' . $due,
+        'text'   => $order['items'] . ((int) $order['items'] === 1 ? ' item, ' : ' items, ') . $units($order['units']) . ($due === '' ? '' : ", $due"),
         'href'   => $canOpen ? 'receiveOrder.php?orderID=' . urlencode($order['OrderID']) : 'orderManagement.php',
         'button' => $canOpen ? 'Check it in' : 'See orders',
         'object' => 'box',
@@ -133,7 +139,7 @@ $waiting = !$hasMap || !can('stock') ? [] : $fetch("
     ORDER BY i.InventoryID DESC LIMIT 4
 ");
 if ($waiting) {
-    $jobs[] = ['title' => 'Put stock away', 'text' => $listed(array_map(fn($row) => number_format($row['units']) . ' ' . $row['Name'], $waiting), 3) . (count($waiting) > 3 ? ' and more' : ''), 'href' => 'warehouseMap.php', 'button' => 'Open the map', 'object' => 'forklift'];
+    $jobs[] = ['title' => 'Put stock away', 'text' => $listed(array_map(fn($row) => number_format($row['units']) . ' ' . $row['Name'], $waiting), 3) . (count($waiting) > 3 ? ' and more' : ''), 'href' => 'putAway.php', 'button' => 'See where', 'object' => 'forklift'];
 }
 
 // Low items, leaving out those already on an order that hasn't arrived
@@ -167,6 +173,13 @@ if ($near) {
     $jobs[] = ['title' => 'Keep an eye on ' . ($nearCount === 1 ? 'one item' : number_format($nearCount) . ' items'), 'text' => 'Getting low: ' . $listed(array_map(fn($row) => $row['Name'] . ' (' . $row['Stock'] . ' left)', $near), $nearCount), 'href' => 'searchInventory.php?stock=low', 'button' => count($near) === 1 ? 'See the item' : 'See the items', 'object' => 'shelf'];
 }
 
+// The regular count
+include_once __DIR__ . '/jobs.php';
+$regular = can('stock') ? regularCount($conn, $GroupID) : null;
+if ($regular && $regular['due']) {
+    $jobs[] = ['title' => $regular['name'], 'text' => $regular['items'] . ' items that weren\'t counted for the longest', 'href' => 'stockCounts.php', 'button' => 'Count them', 'object' => 'shelf'];
+}
+
 // People who can't do anything until an admin lets them in
 $joining = !can('team') ? [] : $fetch("SELECT userName FROM RoleAccess WHERE GroupID = ? AND Role = 'Waiting' ORDER BY UserID LIMIT 100");
 if ($joining) {
@@ -186,7 +199,7 @@ if (can('team') && empty($_SESSION['isDemoAccount']) && $totals['products']) {
 
 // A new warehouse starts with its stock and its racks
 if (!$totals['products'] && can('items')) {
-    array_unshift($jobs, ['title' => 'Bring in your stock', 'text' => 'Save your spreadsheet as CSV and import it all at once.', 'href' => 'stockImport.php', 'button' => 'Import stock', 'object' => 'box'],
+    array_unshift($jobs, ['title' => 'Bring in your stock', 'text' => 'Bring in the spreadsheet you already have, all at once.', 'href' => 'stockImport.php', 'button' => 'Import stock', 'object' => 'box'],
         ['title' => 'Or add items by hand', 'text' => 'Good for a few items, or to try it out.', 'href' => 'searchInventory.php?add=1', 'button' => 'Add an item', 'object' => 'box']);
 }
 if (!$hasMap && can('map')) {
@@ -215,19 +228,18 @@ foreach ($categories as $n => $row) {
     $categories[$n]['share'] = $row['value'] / $sum * 100;
 }
 
-// Every kind of change in the log, in plain words
-$changeNames = ['add' => 'Added', 'updateInventory' => 'Edited', 'removeAll' => 'Removed', 'removeSelected' => 'Removed', 'import' => 'Received', 'confirmImport' => 'Received', 'export' => 'Sent out', 'move' => 'Moved', 'adjust' => 'Adjusted', 'stockImport' => 'Imported', 'undo' => 'Undone', 'count' => 'Counted', 'batch' => 'Batches changed', 'restore' => 'Backup put back'];
-$changes = array_map(function ($row) use ($changeNames) {
-    $text = preg_replace('/^Added item: (.*), stock=(\d+)$/', '$2 $1', $row['NewValue'] ?? '');
+include_once __DIR__ . '/history.php';
+$changes = array_map(function ($row) {
+    $text = changeText($row['ChangeType'], $row['NewValue']);
     // The other kinds of change only say what is new, so put the item's name first
     if (!in_array($row['ChangeType'], ['add', 'stockImport'], true)) {
         $text = ($row['Name'] ?? $row['SKU']) . ': ' . $text;
     }
     return [
-        'label' => $changeNames[$row['ChangeType']] ?? $row['ChangeType'],
+        'label' => CHANGE_NAMES[$row['ChangeType']] ?? $row['ChangeType'],
         'text'  => mb_strlen($text) > 110 ? mb_substr($text, 0, 109) . '…' : $text,
         'by'    => $row['userName'],
-        'when'  => date('M j, H:i', strtotime($row['CreatedAt'])),
+        'when'  => timeHere($row['CreatedAt'], 'M j, H:i'),
     ];
 }, $fetch("SELECT l.ChangeType, l.SKU, l.NewValue, l.CreatedAt, r.userName, i.Name FROM inventory_log l INNER JOIN RoleAccess r ON l.User_Id = r.UserID LEFT JOIN Inventory i ON i.SKU = l.SKU AND i.GroupID = r.GroupID WHERE r.GroupID = ? ORDER BY l.CreatedAt DESC, l.LogID DESC LIMIT 5"));
 $conn->close();

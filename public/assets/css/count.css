@@ -10,3 +10,5 @@
 .said { font-weight: 500; text-align: right; } .right .said { color: var(--green); } .off .said { color: var(--red); }
 @media (max-width: 1100px) { .count-page { grid-template-columns: minmax(0, 1fr); } .count-side { position: static; } }
 @media (max-width: 560px) { .place li { grid-template-columns: minmax(0, 1fr) 100px; padding: 12px 14px; } .place h2 { padding: 12px 14px; } .said { grid-row: 2; grid-column: 1 / -1; text-align: left; } .said:empty { display: none; } .ways form { padding: 16px 14px; } .ways :is(.form-select, .btn, label, form > span) { flex: 1 1 100%; max-width: none; } }
+
+.due { box-shadow: 0 0 0 2px var(--hot); } .every { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; } .every > div { flex: 1 1 160px; }

@@ -28,7 +28,7 @@ $conn->close();
 <body class="new">
 <div class="auth">
   <div class="auth-side">
-    <header><?php echo $brand('index.php'); ?></header>
+    <header><?php echo $brand('index.php'), $otherLanguage; ?></header>
     <main class="auth-box">
       <h1>Waiting for an admin</h1>
       <p>Your account is ready. An admin of <b><?php echo htmlspecialchars($group); ?></b> still has to let you in. They see your name on their dashboard.</p>

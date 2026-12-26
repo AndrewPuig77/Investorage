@@ -60,6 +60,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const status = $('editStatus');
     if (item.status && ![...status.options].some(o => o.value === item.status)) status.add(new Option(item.status));
     status.value = item.status || 'In-Stock';
+    // Enough to sell from while a delivery is on its way, and half as much again to be safe
+    const warn = Math.ceil(item.perDay * (item.wait ?? 7) * 1.5);
+    $('editSpeed').hidden = !item.perDay;
+    $('editSpeedText').textContent = `Sells ${item.speed}. ` + (item.wait === null ? '' : `A delivery takes ${item.wait} ${item.wait === 1 ? 'day' : 'days'}. `);
+    $('editWarn').hidden = warn === item.low;
+    $('editWarn').textContent = `Warn at ${warn}`;
+    $('editWarn').onclick = () => { $('editLow').value = warn; $('editLow').focus(); };
     $('editRemove').value = item.sku;
     $('editRemove').dataset.confirm = `Remove ${item.name}? You can undo it right after.`;
     edit.show();
@@ -128,11 +135,22 @@ document.addEventListener('DOMContentLoaded', function () {
       : `This makes ${names.length} orders: ${some.slice(0, 4).join(', ')}${some.length > 4 ? ` and ${some.length - 4} more` : ''}${some.length < names.length ? ', and one without a supplier' : ''}.`;
   }
   from.addEventListener('input', showSplit);
+  // Enough to last until the delivery and then as long as was chosen, on top of the warning level.
+  // Without sales to go by it is three times the warning level.
+  const last = $('restockLast');
+  const wait = i => i.wait ?? 7, free = i => i.stock - i.promised + i.coming;
+  const amountFor = i => Math.min(1000000, Math.max(1, (i.perDay ? Math.ceil(i.perDay * (wait(i) + +last.value)) + i.low : i.low * 3) - free(i)));
+  function fillAmounts() {
+    rows.querySelectorAll('tr').forEach((row, n) => { const q = row.querySelector('.r-qty'); if (!q.dataset.typed) q.value = amountFor(itemOf(ticked()[n])); });
+    showTotal();
+  }
+  last.addEventListener('change', fillAmounts);
+  rows.addEventListener('input', e => { if (e.target.classList.contains('r-qty')) e.target.dataset.typed = 1; });
   function openRestock() {
     if (!ticked().length) return;
     rows.innerHTML = ticked().map(itemOf).map((i, n) => `<tr>
-      <td class="item"><input type="hidden" name="sku[${n}]" value="${esc(i.sku)}"><b>${esc(i.name)}</b><small>${i.stock} in stock${i.coming ? `, ${i.coming} on the way` : ''}, warns at ${i.low}${i.supplier ? `, from ${esc(i.supplier)}` : ''}</small></td>
-      <td class="qty" data-label="Order"><input type="number" class="form-control r-qty" name="qty[${n}]" min="1" step="1" value="${Math.max(1, i.low * 3 - i.stock - i.coming)}" required aria-label="How many ${esc(i.name)} to order"></td>
+      <td class="item"><input type="hidden" name="sku[${n}]" value="${esc(i.sku)}"><b translate="no">${esc(i.name)}</b><small>${i.stock} in stock${i.coming ? `, ${i.coming} on the way` : ''}, warns at ${i.low}${i.supplier ? `, from ${esc(i.supplier)}` : ''}</small><small>${i.perDay ? `Sells ${esc(i.speed)}${i.wait === null ? '' : `, takes ${i.wait} ${i.wait === 1 ? 'day' : 'days'} to arrive`}` : 'No sales in the last 3 months to go by'}</small></td>
+      <td class="qty" data-label="Order"><input type="number" class="form-control r-qty" name="qty[${n}]" min="1" step="1" value="${amountFor(i)}" required aria-label="How many ${esc(i.name)} to order"></td>
       <td class="price" data-label="Cost each"><input type="number" class="form-control r-price" name="price[${n}]" min="0" step="0.01" value="${esc(i.cost || i.price)}" required aria-label="Cost of one ${esc(i.name)}">${i.cost ? '' : '<small class="muted">selling price, no cost saved</small>'}</td>
       <td class="num r-line" data-label="Total"></td></tr>`).join('');
     from.value = '';
@@ -142,6 +160,19 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   rows.addEventListener('input', showTotal);
   $('restockSelected').addEventListener('click', openRestock);
+  // The same change to all the ticked ones
+  const change = bootstrap.Modal.getOrCreateInstance($('changeModal'));
+  $('changeSelected').addEventListener('click', () => {
+    const n = ticked().length;
+    $('changeForm').reset(); $('changeForm').querySelectorAll('[name="selected[]"]').forEach(i => i.remove());
+    ticked().forEach(c => $('changeForm').append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'selected[]', value: c.value })));
+    $('changeTitle').textContent = n === 1 ? 'Change 1 item' : `Change ${n} items`;
+    change.show();
+  });
+  $('changeForm').addEventListener('submit', e => {
+    const all = $('changeAll');
+    if (all && all.checked && !window.confirm(all.closest('label').textContent.trim() + '. Change them?')) e.preventDefault();
+  });
   $('labelsSelected').addEventListener('click', () => { location.href = 'labels.php?' + new URLSearchParams(ticked().map(c => ['sku[]', c.value])); });
   if ($('reorderShown')) $('reorderShown').addEventListener('click', () => { tick(true); openRestock(); });
 

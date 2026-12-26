@@ -57,21 +57,24 @@ try {
         ['supplier', 'Paper & Print Co.', 'sales@paperprint.example', '555 0102', "8 Mill Street\nTrenton, NJ 08608", ''],
         ['customer', 'Branch Office - New York', 'newyork@branch.example', '555 0103', "350 Fifth Avenue\nNew York, NY 10118", 'Deliver to the back entrance.'],
         ['customer', 'Riverside Office', 'desk@riverside.example', '555 0104', "41 River Street\nHoboken, NJ 07030", ''],
+        ['customer', 'Corner Print Shop', 'hello@cornerprint.example', '555 0105', "77 Main Street\nJersey City, NJ 07302", ''],
     ] as [$kind, $name, $email, $phone, $address, $notes]) {
         $contacts[$name] = contactNamed($conn, $GroupID, $kind, $name);
         $stmt->bind_param("ssssi", $email, $phone, $address, $notes, $contacts[$name]);
         $stmt->execute();
     }
     $stmt->close();
-    ['Bright Electronics' => $electronics, 'Paper & Print Co.' => $paper, 'Branch Office - New York' => $newYork, 'Riverside Office' => $riverside] = $contacts;
+    ['Bright Electronics' => $electronics, 'Paper & Print Co.' => $paper, 'Riverside Office' => $riverside] = $contacts;
 
-    // Two colleagues, to try out the team page with. Nobody can log in as them.
+    $colleagues = [[$User_Id, $demoUserName]];
+    // Two colleagues, to try out the team page with, and someone who asks to join. Nobody can log in as them.
     $stmt = $conn->prepare("INSERT INTO RoleAccess (email, entryDate, FirstName, LastName, password, Role, userName, GroupID) VALUES (?, ?, ?, ?, '', ?, ?, ?)");
-    foreach ([['Sam', 'Rivera', 'Manager'], ['Alex', 'Kim', 'Floor']] as [$first, $last, $role]) {
+    foreach ([['Sam', 'Rivera', 'Manager'], ['Alex', 'Kim', 'Floor'], ['Jordan', 'Lee', 'Waiting']] as [$first, $last, $role]) {
         $email = strtolower($first) . '_' . randomCode() . '@investorage.example';
         $full  = "$first $last";
         $stmt->bind_param("ssssssi", $email, $date, $first, $last, $role, $full, $GroupID);
         $stmt->execute();
+        if ($role !== 'Waiting') $colleagues[] = [$stmt->insert_id, $full];
     }
     $stmt->close();
 
@@ -96,85 +99,10 @@ try {
         $supplierID = ['Electronics' => $electronics, 'Supplies' => $paper][$item[2]] ?? null;
         $stmt->bind_param("ssssddiisiii", $item[0], $item[1], $item[2], $item[3], $item[4], $cost, $item[5], $item[6], $item[7], $GroupID, $User_Id, $supplierID);
         $stmt->execute();
-        
-        // Log the addition
-        $logStmt = $conn->prepare("INSERT INTO inventory_log (SKU, ChangeType, OldValue, NewValue, CreatedAt, User_Id) VALUES (?, 'add', 'N/A', ?, NOW(), ?)");
-        $newValue = "Added item: {$item[1]}, stock={$item[5]}";
-        $logStmt->bind_param("ssi", $item[0], $newValue, $User_Id);
-        $logStmt->execute();
-        $logStmt->close();
     }
     $stmt->close();
 
-    // 4. Create sample import orders (pending)
-    $orderID1 = 'ORD_DEMO_' . randomCode();
-    $orderID2 = 'ORD_DEMO_' . randomCode();
-    
-    // First import order
-    $orderItems1 = [
-        ['SKU011', 'Printer Laser Color', 'Electronics', 'Color laser printer with WiFi', 449.99, 10, 2, 'Ordered'],
-        ['SKU012', 'Paper Ream A4', 'Supplies', '500 sheets premium white paper', 9.99, 200, 50, 'Ordered'],
-        ['SKU013', 'Toner Cartridge Set', 'Supplies', 'CMYK toner cartridge set', 189.99, 20, 5, 'Ordered']
-    ];
-    // Totals come from the lines, so the orders list and the order itself agree
-    $orderTotal = fn($items) => round(array_sum(array_map(fn($item) => $item[4] * $item[5], $items)), 2);
-    $stmt = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, TotalAmount, UserID, ContactID) VALUES (?, NOW(), 'pending', DATE_ADD(NOW(), INTERVAL 7 DAY), ?, ?, ?)");
-    $totalAmount1 = $orderTotal($orderItems1);
-    $stmt->bind_param("sdii", $orderID1, $totalAmount1, $User_Id, $paper);
-    $stmt->execute();
-    $stmt->close();
-
-    // Add items to first order
-    $stmt = $conn->prepare("INSERT INTO OrderItems (OrderID, SKU, Name, Category, Description, SalesPrice, Stock, LowStockWarning, Status, User_Id, Quantity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    foreach ($orderItems1 as $item) {
-        $stmt->bind_param("sssssdissii", $orderID1, $item[0], $item[1], $item[2], $item[3], $item[4], $item[5], $item[6], $item[7], $User_Id, $item[5]);
-        $stmt->execute();
-    }
-    $stmt->close();
-
-    // Second import order (completed)
-    $orderID3 = 'ORD_DEMO_COMPLETE_' . randomCode();
-    $stmt = $conn->prepare("INSERT INTO Orders (OrderID, OrderDate, OrderStatus, ExpectedDeliveryDate, DateCompleted, TotalAmount, UserID, ContactID) VALUES (?, DATE_SUB(NOW(), INTERVAL 5 DAY), 'complete', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), ?, ?, ?)");
-    $orderItems3 = [
-        ['SKU003', 'Wireless Mouse Logitech', 'Electronics', 'Bluetooth wireless mouse with precision tracking', 49.99, 20, 20, 'In-Stock'],
-        ['SKU007', 'Desk Lamp LED', 'Furniture', 'Adjustable LED desk lamp with dimmer', 44.99, 15, 10, 'In-Stock']
-    ];
-    $totalAmount2 = $orderTotal($orderItems3);
-    $stmt->bind_param("sdii", $orderID3, $totalAmount2, $User_Id, $electronics);
-    $stmt->execute();
-    $stmt->close();
-
-    $stmt = $conn->prepare("INSERT INTO OrderItems (OrderID, SKU, Name, Category, Description, SalesPrice, Stock, LowStockWarning, Status, User_Id, Quantity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    foreach ($orderItems3 as $item) {
-        $stmt->bind_param("sssssdissii", $orderID3, $item[0], $item[1], $item[2], $item[3], $item[4], $item[5], $item[6], $item[7], $User_Id, $item[5]);
-        $stmt->execute();
-    }
-    $stmt->close();
-
-    // 5. Create sample export orders
-    $exportOrderID = 'EXP_DEMO_' . randomCode();
-    $stmt = $conn->prepare("INSERT INTO ExportOrders (ExportOrderID, ExportDate, Destination, ExportedBy, UserID, GroupID, TotalItems, TotalValue, ContactID) VALUES (?, DATE_SUB(NOW(), INTERVAL 3 DAY), ?, ?, ?, ?, ?, ?, ?)");
-    $destination = 'Branch Office - New York';
-    $totalItems = 15;
-    $totalValue = 6999.85; // 5 laptops and 10 mice
-    $stmt->bind_param("sssiiidi", $exportOrderID, $destination, $demoUserName, $User_Id, $GroupID, $totalItems, $totalValue, $newYork);
-    $stmt->execute();
-    $stmt->close();
-
-    // Add export order items
-    $exportItems = [
-        ['SKU001', 'Electronics', 5, 1299.99],
-        ['SKU003', 'Electronics', 10, 49.99]
-    ];
-
-    $stmt = $conn->prepare("INSERT INTO ExportOrderItems (ExportOrderID, SKU, Category, QuantityExported, Price) VALUES (?, ?, ?, ?, ?)");
-    foreach ($exportItems as $item) {
-        $stmt->bind_param("sssid", $exportOrderID, $item[0], $item[1], $item[2], $item[3]);
-        $stmt->execute();
-    }
-    $stmt->close();
-
-    // 6. A small site: a main warehouse with racks of different heights, and a smaller store beside it
+    // 4. A small site: a main warehouse with racks of different heights, and a smaller store beside it
     include '../includes/spots.php';
     $feet = fn($n) => (int) round($n * 30.48);
     $sites = [
@@ -217,7 +145,7 @@ try {
         return $rows;
     };
     $spotIDs = array_column($lookUp("SELECT s.SpotID, CONCAT(b.ShortCode, '-', s.Code) AS Code FROM Spots s INNER JOIN Buildings b ON b.BuildingID = s.BuildingID WHERE s.GroupID = ?"), 'SpotID', 'Code');
-    $items   = array_column($lookUp("SELECT InventoryID, SKU, Name FROM Inventory WHERE GroupID = ?"), null, 'SKU');
+    $items   = array_column($lookUp("SELECT InventoryID, SKU, Name, Category, SalesPrice, CostPrice, Stock, LowStockWarning FROM Inventory WHERE GroupID = ?"), null, 'SKU');
     $stmt = $conn->prepare("INSERT INTO SpotStock (SpotID, InventoryID, Quantity) VALUES (?, ?, ?)");
     foreach ($places as [$sku, $code, $quantity]) {
         $stmt->bind_param("iii", $spotIDs[$code], $items[$sku]['InventoryID'], $quantity);
@@ -225,7 +153,11 @@ try {
     }
     $stmt->close();
 
-    // 7. An order someone still has to collect
+    // 5. What happened in the last six weeks, and what is on its way
+    include '../includes/demoHistory.php';
+    demoHistory($conn, $GroupID, $User_Id, $demoUserName, $contacts, $items, $colleagues);
+
+    // 6. An order someone still has to collect
     $stmt = $conn->prepare("INSERT INTO PickLists (GroupID, Destination, UserID, ContactID) VALUES (?, 'Riverside Office', ?, ?)");
     $stmt->bind_param("iii", $GroupID, $User_Id, $riverside);
     $stmt->execute();
@@ -238,7 +170,7 @@ try {
     }
     $stmt->close();
 
-    // 8. Supplies with a batch and a date: one expired, one that has to go soon
+    // 7. Supplies with a batch and a date: one expired, one that has to go soon
     include '../includes/batches.php';
     foreach ([['SKU010', 'KIT-2406', -12, 6], ['SKU010', 'KIT-2411', 18, 54], ['SKU010', 'KIT-2502', 210, 140], ['SKU005', 'HUB-A7', null, 75]] as [$sku, $code, $days, $quantity]) {
         addBatch($conn, $GroupID, $items[$sku]['InventoryID'], $code, $days === null ? null : date('Y-m-d', strtotime(localToday() . " $days days")), $quantity);

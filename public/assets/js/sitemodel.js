@@ -27,6 +27,7 @@ function createMap(canvas, labels, on) {
   const mats = {
     post: M('#4A5159', cuttable), beam: M('#F1F2F3', cuttable), deck: M('#D9DDE0', cuttable), block: M('#D2A874'), floor: M('#E9EBED'), wall: M('#F4F5F6', { clippingPlanes: [cut] }), paint: M('#F4F5F6'), line: M('#FF7A2F'),
     box: [card('#E2A65A', '#F6DDB4'), card('#D8934A', '#F0CF9F'), card('#EDBC78', '#FBE8C8')], low: card('#E8503A', '#FBC8B8'), lit: card('#FF7A2F', '#FFFFFF'),
+    heat: ['#C9CED3', '#FBE3A2', '#F2B84B', '#D4553A', '#8E1F1F'].map(c => M(c, cuttable)), room: ['#C9CED3', '#CFE6D6', '#9CD0AE', '#5FB37E', '#2E8F55'].map(c => M(c)), free: M('#3FA769', Object.assign({ transparent: true, opacity: .5, depthWrite: false }, cuttable)),
     later: M('#8D959C'), through: new T.MeshBasicMaterial({ color: '#FF7A2F', transparent: true, opacity: .3, depthTest: false, depthWrite: false }),
     glow: new T.MeshBasicMaterial({ color: '#FF7A2F', transparent: true, opacity: .4, depthWrite: false }),
     zones: ['#DCE7F3', '#E3EFE0', '#F6E9D2', '#EADFF0', '#D9ECEC'].map(c => M(c)),
@@ -87,22 +88,22 @@ function createMap(canvas, labels, on) {
   }
 
   function load(next) {
-    data = next; clear(world); clear(extra); racks = new Map(); things = []; loads = new Map(); open = spot = null; lit = []; route = stride = null; walker.visible = false; cut.constant = behind.constant = cutGoal = 1e6;
+    const same = data && data.building === next.building && Object.assign({}, goal); data = next; clear(world); clear(extra); racks = new Map(); things = []; loads = new Map(); open = spot = null; lit = []; route = stride = null; walker.visible = false; cut.constant = behind.constant = cutGoal = 1e6;
     let x0 = 0, z0 = 0, x1, z1, y1 = 3;
     if (data.building === null) {
-      const slabs = [], walls = [], blocks = [], B = data.buildings;
+      const slabs = [], walls = [], blocks = [[], [], [], [], []], heat = new Map(data.heat || []), B = data.buildings;
       x0 = Math.min(...B.map(b => b.x)) / 100; z0 = Math.min(...B.map(b => b.y)) / 100; x1 = Math.max(...B.map(b => b.x + b.w)) / 100; z1 = Math.max(...B.map(b => b.y + b.d)) / 100;
       const where = new Map(B.map(b => [b.id, b])), tall = new Map();
-      for (const a of data.areas) { const b = where.get(a.b); if (!b || a.kind === 'zone') continue; const R = measure(a, b.x / 100, b.y / 100); if (a.kind === 'rack') { const few = data.areas.length > 600 ? 1 : Math.min(8, a.shelves), one = R.tall / few; for (let s = 0; s < few; s++) blocks.push([R.x, .1 + (s + .5) * one, R.z, R.w, one * (few > 1 ? .62 : 1), R.d]); tall.set(b.id, Math.max(tall.get(b.id) || 0, R.tall)); } }
+      for (const a of data.areas) { const b = where.get(a.b); if (!b || a.kind === 'zone') continue; const R = measure(a, b.x / 100, b.y / 100); if (a.kind === 'rack') { const few = data.areas.length > 600 ? 1 : Math.min(8, a.shelves), one = R.tall / few; for (let s = 0; s < few; s++) blocks[heat.get(a.id) || 0].push([R.x, .1 + (s + .5) * one, R.z, R.w, one * (few > 1 ? .62 : 1), R.d]); tall.set(b.id, Math.max(tall.get(b.id) || 0, R.tall)); } }
       for (const b of B) {
         const w = b.w / 100, d = b.d / 100, cx = b.x / 100 + w / 2, cz = b.y / 100 + d / 2, h = Math.max(2, Math.min(8, Math.max(w, d) * .06)), t = Math.max(.25, Math.min(w, d) * .008);
         slabs.push([cx, 0, cz, w, .2, d]); walls.push([cx, h / 2, b.y / 100, w, h, t], [cx, h / 4, b.y / 100 + d, w, h / 2, t], [b.x / 100, h / 2, cz, t, h, d], [b.x / 100 + w, h / 4, cz, t, h / 2, d]);
         const high = Math.max(h, tall.get(b.id) || 0); y1 = Math.max(y1, high);
         things.push({ building: b, x: cx, z: cz, w, d, tall: high });
       }
-      many4(mats.floor, slabs); many4(mats.wall, walls); many4(mats.block, blocks);
+      many4(mats.floor, slabs); many4(mats.wall, walls); blocks.forEach((list, i) => many4(data.show ? mats[data.show === 'busy' ? 'heat' : 'room'][i] : mats.block, list));
     } else {
-      const b = data.buildings.find(x => x.id === data.building), w = b.w / 100, d = b.d / 100, posts = [], beams = [], decks = [], paint = [], lines = [], zones = [], boxes = [[], [], []], lows = []; x1 = w; z1 = d;
+      const b = data.buildings.find(x => x.id === data.building), w = b.w / 100, d = b.d / 100, posts = [], beams = [], decks = [], paint = [], lines = [], zones = [], boxes = [[], [], []], lows = [], tinted = [[], [], [], [], []], heat = new Map((data.heat || []).map(h => [h.slice(0, 3).join('/'), h[3]])); x1 = w; z1 = d;
       const wall = Math.min(2.4, Math.max(1.2, Math.min(w, d) * .12));
       many4(mats.floor, [[w / 2, -.15, d / 2, w + .5, .3, d + .5]]); many4(mats.wall, [[w / 2, wall / 2, -.12, w + .5, wall, .25], [-.12, wall / 2, d / 2, .25, wall, d + .5]]);
       let zone = 0, postCount = 0; const mine = data.areas.filter(a => a.b === b.id);
@@ -116,16 +117,20 @@ function createMap(canvas, labels, on) {
         for (let s = 0; s < a.shelves; s++) { decks.push(part(R, 0, .13 + s * R.sh, 0, R.len, .05, R.deep * .92)); for (const f of [-1, 1]) beams.push(part(R, 0, .1 + s * R.sh, f * (R.deep / 2 - .02), R.len, .12, .07)); }
       }
       many = data.loads.length > 1500;
-      data.loads.forEach(([id, bay, shelf, units, low], n) => { const R = racks.get(id); if (!R) return; loads.set(id + '/' + bay + '/' + shelf, units); (low ? lows : boxes[n % 3]).push(...boxesFor(R, bay, shelf, units, many)); });
+      data.loads.forEach(([id, bay, shelf, units, low], n) => { const R = racks.get(id); if (!R) return; loads.set(id + '/' + bay + '/' + shelf, units); (data.show ? tinted[heat.get(id + '/' + bay + '/' + shelf) || 0] : low ? lows : boxes[n % 3]).push(...boxesFor(R, bay, shelf, units, many)); });
       many4(mats.paint, paint, world, false); many4(mats.line, lines, world, false); zones.forEach((list, i) => many4(mats.zones[i], list, world, false));
-      many4(mats.post, posts); many4(mats.beam, beams); many4(mats.deck, decks); boxes.forEach((list, i) => many4(mats.box[i], list)); many4(mats.low, lows);
+      many4(mats.post, posts); many4(mats.beam, beams); many4(mats.deck, decks); boxes.forEach((list, i) => many4(mats.box[i], list)); many4(mats.low, lows); tinted.forEach((list, i) => many4(mats.heat[i], list));
+      if (data.show === 'empty') {   // the spots with room, as clear green blocks
+        const free = []; for (const R of racks.values()) if (R.a.kind === 'rack') for (let bay = 1; bay <= R.a.bays; bay++) for (let s = 1; s <= R.a.shelves; s++) if (!loads.has(R.a.id + '/' + bay + '/' + s)) free.push(part(R, -R.len / 2 + (bay - .5) * R.len / R.a.bays, (s - .5) * R.sh + .06, 0, R.len / R.a.bays * .86, R.sh * .72, R.deep * .84));
+        many4(mats.free, free, world, false);
+      }
     }
     fresh = true; reach = Math.hypot(x1 - x0, z1 - z0, y1);
     const c = new T.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), s = reach * .55; data.box = [x0, 0, z0, x1, y1, z1];
     light.target.position.copy(c); light.position.set(c.x + s * .6, s * 1.1, c.z + s * .5); light.shadow.mapSize.set(2048, 2048);
     Object.assign(light.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: .1, far: s * 3 }); light.shadow.camera.updateProjectionMatrix(); light.shadow.normalBias = Math.max(.04, reach / 1500);
     if (light.shadow.map) { light.shadow.map.dispose(); light.shadow.map = null; } r.shadowMap.needsUpdate = true;
-    home(); Object.assign(view, goal); wake();
+    home(); if (same) Object.assign(goal, same); Object.assign(view, goal); wake();
   }
 
   // The part of the canvas the panels leave free, in pixels

@@ -7,7 +7,7 @@ const DEMO_HOURS = 24;
 // Everything of a warehouse, and the warehouse itself. Call it inside a transaction.
 function deleteWarehouse($conn, $GroupID) {
     clearWarehouse($conn, $GroupID, '9999-12-31 23:59:59');
-    foreach (['Activity', 'RoleAccess', 'WarehouseGroups'] as $table) {
+    foreach (['Activity', 'Photos', 'SavedSearches', 'Imports', 'ImportDrafts', 'RoleAccess', 'WarehouseGroups'] as $table) {
         $stmt = $conn->prepare("DELETE FROM $table WHERE GroupID = ?");
         $stmt->bind_param("i", $GroupID);
         $stmt->execute();

@@ -1,0 +1,8 @@
+/* Help */
+.help { max-width: 1320px; } .help .topics { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; }
+.help .find-help { max-width: 480px; }
+.toc { display: flex; flex-wrap: wrap; gap: 4px 20px; } .toc a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; } .toc a:hover { text-decoration: underline; }
+.topic { scroll-margin-top: 24px; max-width: 76ch; } .topic:has(table) { max-width: none; } .topic h2 { margin-bottom: 14px; font-size: 1.625rem; } .topic h3 { margin: 26px 0 8px; } .topic p + p, .topic ul + p, .topic ol + p, .topic p + ul, .topic p + ol { margin-top: 12px; }
+.new .topic :is(ul, ol) { padding-left: 22px; } .new .topic ul { list-style: disc; } .new .topic ol { list-style: decimal; } .topic li + li { margin-top: 8px; } .topic li::marker { color: var(--muted); }
+.perm-table { min-width: 760px; } .perm-table :is(td, th):not(:first-child) { width: 110px; text-align: center; } .perm-table .no { color: var(--muted); } .perm-table .yes { font-weight: 600; } .topic .sheet { margin-top: 16px; }
+@media (min-width: 1200px) { .help { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px 56px; align-items: start; } .help .page-header, .help .find-help { grid-column: 1 / -1; } .help .find-help { width: 480px; } .toc { position: sticky; top: 24px; display: grid; gap: 0; } }

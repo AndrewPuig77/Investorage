@@ -1,0 +1,8 @@
+/* Things that came back */
+.take-back { display: grid; gap: 20px; justify-items: start; } .take-back > * { width: 100%; } .take-back > .btn { width: auto; }
+.back-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px 32px; align-items: center; padding: 18px 20px; border-bottom: 1px solid var(--line); } .back-lines li:last-child { border: 0; } .back-lines h2 { overflow-wrap: anywhere; } .back-lines label { display: block; margin-bottom: 4px; color: var(--muted); }
+.back-about { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px; }
+.start-return { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px 40px; background: var(--raise); border: 0; } .start-return div { display: flex; flex-wrap: wrap; gap: 8px; } .start-return div > :is(.form-control, .scan-wrap) { flex: 1 1 200px; width: auto; }
+.return { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px 24px; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .return:last-child { border: 0; } .return h2 { font-size: 1.125rem; } .return h2 a { text-decoration: none; } .return h2 a:hover { text-decoration: underline; }
+@media (max-width: 860px) { .back-lines li { grid-template-columns: auto auto; justify-content: start; } .back-lines li > :nth-child(2) { grid-column: 1 / -1; } .return { grid-template-columns: minmax(0, 1fr); justify-items: start; } }
+@media (max-width: 480px) { .back-lines li { grid-template-columns: minmax(0, 1fr); padding: 16px 14px; } .return { padding: 16px 14px; } }

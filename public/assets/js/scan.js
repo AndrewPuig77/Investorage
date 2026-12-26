@@ -3,7 +3,7 @@
 // data-scan-many keeps the camera open for the next one. The pictures never leave the device.
 // Labels on boxes can hold the item, the batch and the expiry date in one code (GS1). Null when it isn't one.
 window.gs1 = function (code) {
-  const text = code.replace(/^\][A-Za-z]\d/, ''), parts = {};
+  const text = code.replace(/^\][A-Za-z]\d/, '').replace(/^\x1d/, ''), parts = {};
   if (text[0] === '(') for (const [, key, value] of text.matchAll(/\((\d{2,4})\)([^(]+)/g)) parts[key] = value;
   else {
     if (!/^01\d{14}./.test(text)) return null;

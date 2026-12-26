@@ -51,12 +51,12 @@ echo $license;
 
 <section class="steps"><h2>Three steps to set up</h2><ol>
   <li><h3>Name your warehouse</h3><p>Pick the password your team will use to join it.</p></li>
-  <li><h3>Bring in your stock</h3><p>Save your spreadsheet as CSV and import it, or add items by hand.</p></li>
+  <li><h3>Bring in your stock</h3><p>Import the spreadsheet you already have, or add items by hand.</p></li>
   <li><h3>Draw your racks</h3><p>Set the bays and shelves, then put your stock away.</p></li>
 </ol></section>
 
 <section class="pairs more"><div><h2>Orders and reports are in here too</h2></div><dl>
-  <div><dt>Order files</dt><dd>Upload what you've ordered as CSV or JSON. When it arrives, count it in and your stock goes up.</dd></div>
+  <div><dt>What you order</dt><dd>Type it in, or read it from your supplier's file. When it arrives, count it in and your stock goes up.</dd></div>
   <div><dt>Stock you send out</dt><dd>Send items to another site. The units come off your stock and the shipment stays on record.</dd></div>
   <div><dt>Reports</dt><dd>See your stock value and what came in or went out between any two dates. Download it as a PDF.</dd></div>
 </dl></section>
@@ -69,9 +69,9 @@ echo $license;
 
 <section class="pairs"><div><h2>Before you start</h2></div><div>
   <details open><summary>What does it cost?</summary><p>Nothing. There are no subscriptions and no card to enter.</p></details>
-  <details><summary>I already have a spreadsheet. Can I use it?</summary><p>Yes. Save it as a CSV file and import it. Every row is checked first, and if one is wrong you're told which one before anything changes.</p></details>
+  <details><summary>I already have a spreadsheet. Can I use it?</summary><p>Yes, from Excel or any other program. Every row is checked first, and nothing changes until you say so.</p></details>
   <details><summary>Does it work on a phone?</summary><p>Yes, in the phone's browser. There's nothing to install, so you can count and put stock away while standing at the shelf.</p></details>
-  <details><summary>Do I need special labels or scanners?</summary><p>No. Search by name, item code or spot.</p></details>
+  <details><summary>Do I need special labels or scanners?</summary><p>No. Search by name, item code or spot. If you like, print labels here and scan them with a phone.</p></details>
 </div></section>
 </div>
 

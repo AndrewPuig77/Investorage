@@ -12,6 +12,11 @@ function signIn(array $person) {
     $_SESSION['GroupID']  = $person['GroupID'];
 }
 
+// The first page after signing in
+function homePage() {
+    return $_SESSION['Role'] === 'Floor' ? 'work.php' : 'activeHome.php';
+}
+
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 function newTotpSecret() {

@@ -3,22 +3,40 @@
 
 function pickRows($conn, $sql, $types, ...$values) {
     $stmt = $conn->prepare($sql);
-    $stmt->bind_param($types, ...$values);
+    if ($types !== '') $stmt->bind_param($types, ...$values);
     $stmt->execute();
     $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
     return $rows;
 }
 
-// Everything the pick list page shows, or null when the list isn't there (sent, cancelled, or someone else's)
-function pickPlan($conn, $GroupID, $pickID) {
-    $list = pickRows($conn, "SELECT p.*, r.userName FROM PickLists p LEFT JOIN RoleAccess r ON r.UserID = p.UserID WHERE p.PickID = ? AND p.GroupID = ?", "ii", $pickID, $GroupID)[0] ?? null;
-    if (!$list) {
+// Several lists can be collected in one walk
+const PICKS_AT_ONCE = 10;
+
+// The PickIDs in "12" or "12,15" or a list of them, each once
+function pickIDs($value) {
+    $ids = array_filter(is_array($value) ? $value : explode(',', is_string($value) ? $value : ''), 'is_string');
+    return array_slice(array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0))), 0, PICKS_AT_ONCE);
+}
+
+// Everything the pick list page shows, or null when none of the lists is there (sent, cancelled, or someone else's)
+function pickPlan($conn, $GroupID, array $pickIDs) {
+    $in    = implode(',', array_map('intval', $pickIDs)) ?: '0';
+    $lists = array_column(pickRows($conn, "SELECT p.*, r.userName, w.userName AS WhoName FROM PickLists p LEFT JOIN RoleAccess r ON r.UserID = p.UserID LEFT JOIN RoleAccess w ON w.UserID = p.AssignedTo AND w.GroupID = p.GroupID
+        WHERE p.PickID IN ($in) AND p.GroupID = ? ORDER BY FIELD(p.PickID, $in)", "i", $GroupID), null, 'PickID');
+    if (!$lists) {
         return null;
     }
+    $in = implode(',', array_keys($lists));
     $items = array_column(pickRows($conn, "
-        SELECT p.InventoryID, p.SKU, p.Name, p.Quantity, i.Stock, i.Barcode, i.InventoryID IS NOT NULL AS Exists_ FROM PickItems p
-        LEFT JOIN Inventory i ON i.InventoryID = p.InventoryID AND i.GroupID = ? WHERE p.PickID = ? ORDER BY p.Name, p.InventoryID", "ii", $GroupID, $pickID), null, 'InventoryID');
+        SELECT p.InventoryID, MIN(p.SKU) AS SKU, MIN(p.Name) AS Name, SUM(p.Quantity) AS Quantity, MIN(i.Stock) AS Stock, MIN(i.Barcode) AS Barcode, MIN(i.InventoryID) IS NOT NULL AS Exists_ FROM PickItems p
+        LEFT JOIN Inventory i ON i.InventoryID = p.InventoryID AND i.GroupID = ? WHERE p.PickID IN ($in) GROUP BY p.InventoryID ORDER BY MIN(p.Name), p.InventoryID", "i", $GroupID), null, 'InventoryID');
+    // Which list needs how many more of what
+    $need = [];
+    foreach (pickRows($conn, "SELECT p.PickID, p.InventoryID, p.Quantity - COALESCE((SELECT SUM(t.Quantity) FROM PickTakes t WHERE t.PickID = p.PickID AND t.InventoryID = p.InventoryID), 0) AS n
+        FROM PickItems p WHERE p.PickID IN ($in) ORDER BY FIELD(p.PickID, $in)", "") as $row) {
+        if ($row['n'] > 0) $need[(int) $row['InventoryID']][(int) $row['PickID']] = (int) $row['n'];
+    }
     $areas     = array_column(pickRows($conn, "SELECT * FROM Areas WHERE GroupID = ?", "i", $GroupID), null, 'AreaID');
     $buildings = array_column(pickRows($conn, "SELECT * FROM Buildings WHERE GroupID = ? ORDER BY BuildingID", "i", $GroupID), null, 'BuildingID');
     $prefixes  = buildingPrefixes($conn, $GroupID);
@@ -35,15 +53,19 @@ function pickPlan($conn, $GroupID, $pickID) {
     $been = [];
     $taken = [];
     foreach (pickRows($conn, "
-        SELECT t.InventoryID, t.SpotID AS TakenFrom, t.Quantity, s.* FROM PickTakes t LEFT JOIN Spots s ON s.SpotID = t.SpotID
-        WHERE t.PickID = ? ORDER BY t.TakenAt, t.InventoryID, t.SpotID", "i", $pickID) as $row) {
+        SELECT t.InventoryID, t.SpotID AS TakenFrom, t.Quantity, s.* FROM (SELECT InventoryID, SpotID, SUM(Quantity) AS Quantity, MAX(TakenAt) AS TakenAt FROM PickTakes WHERE PickID IN ($in) GROUP BY InventoryID, SpotID) t LEFT JOIN Spots s ON s.SpotID = t.SpotID
+        ORDER BY t.TakenAt, t.InventoryID, t.SpotID", "") as $row) {
         $id = (int) $row['InventoryID'];
-        $been[$id][(int) $row['TakenFrom']] = true;
         $taken[$id] = ($taken[$id] ?? 0) + (int) $row['Quantity'];
         $done[] = ['item' => $id, 'spot' => $row['SpotID'] === null ? ['id' => (int) $row['TakenFrom']] + $none : $spot($row), 'qty' => (int) $row['Quantity']];
     }
 
-    // Where the rest is. What others have already taken for their own lists isn't on the shelf any more.
+    // Someone who was at a spot and still needs more took all there was, so it isn't offered again
+    foreach (pickRows($conn, "SELECT PickID, InventoryID, SpotID FROM PickTakes WHERE PickID IN ($in)", "") as $row) {
+        if (isset($need[$row['InventoryID']][$row['PickID']])) $been[(int) $row['InventoryID']][(int) $row['SpotID']] = true;
+    }
+
+    // Where the rest is. What was already taken, for these lists or others, isn't on the shelf any more.
     $left = [];
     foreach ($items as $id => $item) {
         $rest = (int) $item['Quantity'] - ($taken[$id] ?? 0);
@@ -55,7 +77,7 @@ function pickPlan($conn, $GroupID, $pickID) {
         $ids   = array_keys($left);
         $types = str_repeat('i', count($ids));
         $gone  = [];
-        foreach (pickRows($conn, "SELECT InventoryID, SpotID, SUM(Quantity) AS n FROM PickTakes WHERE PickID <> ? AND InventoryID IN ($marks) GROUP BY InventoryID, SpotID", "i$types", $pickID, ...$ids) as $row) {
+        foreach (pickRows($conn, "SELECT InventoryID, SpotID, SUM(Quantity) AS n FROM PickTakes WHERE InventoryID IN ($marks) GROUP BY InventoryID, SpotID", $types, ...$ids) as $row) {
             $gone[$row['InventoryID']][$row['SpotID']] = (int) $row['n'];
         }
         $placed = [];
@@ -114,17 +136,17 @@ function pickPlan($conn, $GroupID, $pickID) {
         $route = $route ?? ['building' => $b, 'legs' => $walk['legs'], 'back' => $walk['back'], 'sure' => $walk['sure'], 'at' => $start,
             'spots' => array_map(fn($n) => $some[$n]['spot'], $walk['order'])];
     }
-    return ['list' => $list, 'items' => $items, 'stops' => $ordered, 'done' => $done, 'short' => $short, 'taken' => $taken, 'route' => $route, 'length' => $length,
+    return ['lists' => $lists, 'need' => $need, 'items' => $items, 'stops' => $ordered, 'done' => $done, 'short' => $short, 'taken' => $taken, 'route' => $route, 'length' => $length,
         'buildings' => $buildings, 'areas' => $areas];
 }
 
 // Open lists with how far along each one is
 function openPicks($conn, $GroupID, $limit = 50) {
     return pickRows($conn, "
-        SELECT p.PickID, p.Destination, p.CreatedAt, COUNT(*) AS Items, SUM(i.Quantity) AS Units,
+        SELECT p.PickID, p.Destination, p.CreatedAt, p.AssignedTo, w.userName AS WhoName, COUNT(*) AS Items, SUM(i.Quantity) AS Units,
                (SELECT COALESCE(SUM(t.Quantity), 0) FROM PickTakes t WHERE t.PickID = p.PickID) AS Taken
-        FROM PickLists p INNER JOIN PickItems i ON i.PickID = p.PickID
-        WHERE p.GroupID = ? GROUP BY p.PickID, p.Destination, p.CreatedAt ORDER BY p.CreatedAt, p.PickID LIMIT " . (int) $limit, "i", $GroupID);
+        FROM PickLists p INNER JOIN PickItems i ON i.PickID = p.PickID LEFT JOIN RoleAccess w ON w.UserID = p.AssignedTo AND w.GroupID = p.GroupID
+        WHERE p.GroupID = ? GROUP BY p.PickID, p.Destination, p.CreatedAt, p.AssignedTo, w.userName ORDER BY p.CreatedAt, p.PickID LIMIT " . (int) $limit, "i", $GroupID);
 }
 
 // Which batches to take, the first to expire first: "Take batch L1, expires Jan 3, 2027 first."

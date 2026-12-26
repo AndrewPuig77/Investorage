@@ -69,7 +69,7 @@ $today = new DateTime(localToday());
 $when = function ($order) use ($today) {
     $day = fn($value) => date(date('Y', strtotime($value)) === date('Y') ? 'M j' : 'M j, Y', strtotime($value));
     if ($order['OrderStatus'] !== 'pending') {
-        return [$order['DateCompleted'] ? 'Received ' . $day($order['DateCompleted']) : 'Received', 'pill-ok'];
+        return [$order['DateCompleted'] ? 'Received ' . dayHere($order['DateCompleted']) : 'Received', 'pill-ok'];
     }
     if (!$order['ExpectedDeliveryDate']) {
         return ['No date yet', 'pill-info'];
@@ -99,6 +99,7 @@ $url = fn(array $changes) => 'orderManagement.php' . (($query = http_build_query
 <main class="page">
   <header class="page-header">
     <h1 class="titles">Orders</h1>
+    <a href="regular.php" class="btn btn-secondary">Regular orders</a>
     <a href="contacts.php?kind=supplier" class="btn btn-secondary">Suppliers</a>
     <a href="newOrder.php" class="btn btn-primary" data-needs="orders">Add an order</a>
   </header>
@@ -124,14 +125,14 @@ $url = fn(array $changes) => 'orderManagement.php' . (($query = http_build_query
         $isPending = $order['OrderStatus'] === 'pending';
         $canOpen = $anyOrder || (int) $order['UserID'] === (int) $_SESSION['userID'];   // staff open and change only their own
         $inside  = $contents[$id] ?? ['items' => 0, 'units' => 0, 'names' => ''];
-        $title   = $h(orderNames($inside['names'], (int) $inside['items']));
+        $title   = orderNames($inside['names'], (int) $inside['items']);
         [$text, $pill] = $when($order);
         $get     = fn($type) => $h('exportOrder.php?' . http_build_query(['orderID' => $id, 'type' => $type]));
     ?>
     <article class="order">
       <div>
         <h2><?php echo $canOpen ? '<a href="' . $get('web') . "\">$title</a>" : $title; ?></h2>
-        <p><?php echo number_format($inside['units']), (int) $inside['units'] === 1 ? ' unit' : ' units'; ?><?php if ($order['Supplier'] !== null): ?> from <?php echo $h($order['Supplier']); ?><?php endif; ?>, ordered <?php echo date('M j', strtotime($order['OrderDate'])); ?> by <?php echo $h($order['userName']); ?>. <?php echo $h($id), ['part' => '. Part of a delivery', 'rest' => $isPending ? '. The rest of a delivery' : '. The last part of a delivery'][$order['OrderType'] ?? ''] ?? ''; ?></p>
+        <p><?php echo number_format($inside['units']), (int) $inside['units'] === 1 ? ' unit' : ' units'; ?><?php if ($order['Supplier'] !== null): ?> from <?php echo own($order['Supplier']); ?><?php endif; ?>, ordered <?php echo date('M j', strtotime($order['OrderDate'])); ?> by <?php echo own($order['userName']); ?>. <?php echo $h($id), ['part' => '. Part of a delivery', 'rest' => $isPending ? '. The rest of a delivery' : '. The last part of a delivery'][$order['OrderType'] ?? ''] ?? ''; ?></p>
       </div>
       <div><span class="pill <?php echo $pill; ?>"><?php echo $text; ?></span></div>
       <div class="money">$<?php echo number_format((float) $order['TotalAmount'], 2); ?></div>
@@ -143,6 +144,7 @@ $url = fn(array $changes) => 'orderManagement.php' . (($query = http_build_query
           <ul class="dropdown-menu dropdown-menu-end">
             <li><a class="dropdown-item" href="<?php echo $get('web'); ?>">See what's in it</a></li>
             <?php if ($isPending && can('orders')): ?><li><a class="dropdown-item" href="editOrder.php?orderID=<?php echo $h(urlencode($id)); ?>">Change it</a></li><?php endif; ?>
+            <?php if (can('orders')): ?><li><a class="dropdown-item" href="newOrder.php?<?php echo $h(http_build_query(['again' => $id])); ?>">Order the same again</a></li><?php endif; ?>
             <li><a class="dropdown-item" href="<?php echo $get('csv'); ?>">Download as spreadsheet</a></li>
             <li><a class="dropdown-item" href="<?php echo $get('pdf'); ?>" target="_blank">Open as PDF</a></li>
             <?php if (can('orders')): ?><li><form action="actions/removeOrder.php" method="post" data-confirm="Delete order <?php echo $h($id); ?>? This can't be undone.<?php echo $isPending ? '' : ' Stock that came in stays.'; ?>"><?php echo csrfField(); ?><input type="hidden" name="orderID" value="<?php echo $h($id); ?>"><button class="dropdown-item danger">Delete</button></form></li><?php endif; ?>

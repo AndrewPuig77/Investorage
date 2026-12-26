@@ -134,9 +134,36 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 // The day it is where the user is, as Y-m-d. The server's own clock can already be on tomorrow.
 // assets/js/forms.js sends the browser's time zone; without it, the server's day has to do.
 function localToday() {
-    $zone = $_COOKIE['timeZone'] ?? '';
-    if (!is_string($zone) || !in_array($zone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
-        $zone = date_default_timezone_get();
+    return (new DateTime('now', new DateTimeZone(userZone())))->format('Y-m-d');
+}
+
+// The database keeps every time in UTC (includes/connection.php). These show one where the user is.
+function timeHere($stored, $format = 'M j, Y') {
+    return (new DateTime($stored, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(userZone()))->format($format);
+}
+
+// Short: the year only when it isn't this one
+function dayHere($stored) {
+    return timeHere($stored, timeHere($stored, 'Y') === substr(localToday(), 0, 4) ? 'M j' : 'M j, Y');
+}
+
+// When a day starts where the user is, as the database keeps it. $plus 1 is the start of the day after.
+function dayStart($day, $plus = 0) {
+    return (new DateTime($day, new DateTimeZone(userZone())))->modify("+$plus days")->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+}
+
+// How far the user's clock is from UTC, in seconds
+function zoneOffset() {
+    return (new DateTime('now', new DateTimeZone(userZone())))->getOffset();
+}
+
+function userZone() {
+    static $zone = null;
+    if ($zone === null) {
+        $zone = $_COOKIE['timeZone'] ?? '';
+        if (!is_string($zone) || !in_array($zone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
+            $zone = date_default_timezone_get();
+        }
     }
-    return (new DateTime('now', new DateTimeZone($zone)))->format('Y-m-d');
+    return $zone;
 }

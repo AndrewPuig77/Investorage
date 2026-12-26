@@ -1,0 +1,12 @@
+/* Reports */
+.reports { gap: 36px; } .reports section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px 32px; } .figures dt { font-weight: 400; color: var(--muted); } .figures dd { font-size: 1.875rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.period { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; } .period h2 { flex: 1 1 260px; } .period .picks { flex-wrap: wrap; } .period summary { list-style: none; cursor: pointer; } .period summary::-webkit-details-marker { display: none; }
+.period details[open] { flex: 1 1 100%; } .period details form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 12px; } .period details .form-control { width: 190px; }
+.flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; } .flow > div { padding: 18px 22px; } .flow .big { margin-top: 6px; font-size: 1.625rem; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.report-two { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 440px); gap: 32px; align-items: start; }
+.changed li { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 4px 20px; padding: 14px 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .changed li > span { text-align: right; } .changed li:last-child, .lowest li:last-child { border: 0; }
+.lowest li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 10px 20px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .lowest span { flex: none; font-variant-numeric: tabular-nums; }
+.changed a, .lowest a, .flow a { text-decoration: none; } .changed a:hover, .lowest a:hover, .flow a:hover { text-decoration: underline; }
+@media (max-width: 1000px) { .report-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .changed li { grid-template-columns: minmax(0, 1fr); padding: 14px; } .changed li > span { text-align: left; } .period .picks { width: 100%; } }

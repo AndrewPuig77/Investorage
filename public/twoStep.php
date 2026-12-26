@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($stmt->affected_rows === 1) {
                 forgetTry($conn);
                 signIn($person);
-                header("Location: activeHome.php");
+                header("Location: " . homePage());
                 exit();
             }
         }
@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body class="new">
 <div class="auth">
   <div class="auth-side">
-    <header><?php echo $brand('index.php'); ?></header>
+    <header><?php echo $brand('index.php'), $otherLanguage; ?></header>
     <main class="auth-box">
       <h1>Enter your code</h1>
       <p>Open the authenticator app on your phone and type the 6 digits for Investorage.</p>

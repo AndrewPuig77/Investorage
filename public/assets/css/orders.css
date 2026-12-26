@@ -1,6 +1,6 @@
 /* The two order lists */
 .order-find { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; } .order-find input[type=search] { flex: 1 1 260px; width: auto; max-width: 420px; }
-.picks { display: flex; gap: 4px; padding: 4px; border-radius: var(--r); background: var(--raise); } .picks a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 6px; font-weight: 500; text-decoration: none; white-space: nowrap; } .picks a:hover { background: #E6E9EC; } .picks [aria-current] { background: #fff; box-shadow: 0 0 0 1px var(--line); }
+
 .orders { overflow: visible; }   /* so the More menus aren't cut off */
 .order { display: grid; grid-template-columns: minmax(0, 1fr) 170px 120px 230px; gap: 8px 24px; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); } .order:last-child { border: 0; }
 .order h2 { font-size: 1.125rem; letter-spacing: -.01em; overflow-wrap: anywhere; } .order h2 a { text-decoration: none; } .order h2 a:hover { text-decoration: underline; } .order p { color: var(--muted); overflow-wrap: anywhere; } .order .money { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
@@ -44,3 +44,14 @@
 @media (max-width: 1000px) { .contact-page { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) { .contact-row { grid-template-columns: minmax(0, 1fr); } .contact-row > p { text-align: left; } }
 @media (max-width: 560px) { .contact-list li { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px; } .contact-list li > :first-child { grid-column: 1 / -1; } }
+.pick-row input[type=checkbox] { width: 24px; height: 24px; margin-right: 8px; vertical-align: -5px; accent-color: var(--ink); }
+.from-file:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; } .dropping .new-lines { outline: 3px dashed var(--hot); outline-offset: 10px; border-radius: var(--r); }
+
+/* Changing an order */
+.edit-table { min-width: 980px; } .edit-table td { padding: 10px 8px; } .edit-table .form-control, .edit-table .form-select { min-height: 44px; padding: 6px 10px; } .edit-table .col-num { width: 120px; } .edit-table .form-select { padding-right: 32px; }
+.save-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r2) var(--r2); background: #fff; } .save-bar strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 991.98px) { .save-bar { bottom: 76px; } }
+@media (max-width: 760px) {   /* a card for each item */
+  .edit-table, .edit-table tbody { display: block; min-width: 0; } .edit-table thead { display: none; } .edit-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px; border-bottom: 1px solid var(--line); }
+  .edit-table td { display: block; min-width: 0; padding: 0; border: 0; } .edit-table td::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--muted); } .edit-table td:nth-child(2) { order: -1; grid-column: 1 / -1; } .edit-table td:last-child { align-self: end; justify-self: end; } .save-bar { position: static; }
+}

@@ -33,7 +33,7 @@ $h = fn($text) => htmlspecialchars((string) $text);
     <a class="btn btn-secondary" href="activity.php">Who did what</a>
     <a class="btn btn-secondary" href="backup.php">Backups</a><?php endif; ?>
     <a class="btn btn-secondary" href="logOut.php">Sign out</a></header>
-  <p>You're <b><?php echo $h($me['Role']); ?></b> in <b><?php echo $h($me['GroupName']); ?></b>. <?php echo $h(ROLES[$me['Role']] ?? ''); ?></p>
+  <p>You're <b><?php echo $h($me['Role']); ?></b> in <b><?php echo own($me['GroupName']); ?></b>. <?php echo $h(ROLES[$me['Role']] ?? ''); ?></p>
   <?php if ($code): ?><div class="alert alert-success" role="status">Your recovery code is <b class="secret"><?php echo $h($code); ?></b>. Write it down or keep it in your password manager now, because it won't be shown again. It works once, under <b>Forgot your password?</b> on the log in page.</div><?php endif; ?>
   <div class="account">
     <form class="panel panel-pad" action="actions/saveAccount.php" method="post">
@@ -41,6 +41,13 @@ $h = fn($text) => htmlspecialchars((string) $text);
       <div><label class="form-label" for="first">First name</label><input class="form-control" id="first" name="first" maxlength="100" required autocomplete="given-name" value="<?php echo $h($me['FirstName']); ?>"></div>
       <div><label class="form-label" for="last">Last name</label><input class="form-control" id="last" name="last" maxlength="100" required autocomplete="family-name" value="<?php echo $h($me['LastName']); ?>"></div>
       <button class="btn btn-primary" name="do" value="name">Save</button>
+    </form>
+    <form class="panel panel-pad" action="actions/setLanguage.php" method="post" id="language">
+      <h2>Language</h2><?php echo csrfField(); ?><input type="hidden" name="to" value="account.php">
+      <div><label class="form-label" for="languageChoice">Show the pages in</label><select class="form-select" id="languageChoice" name="language" translate="no">
+        <option value="en" lang="en">English</option><option value="es" lang="es"<?php echo language() === 'es' ? ' selected' : ''; ?>>Español</option></select>
+        <p class="field-hint">What your team typed in, such as the names of items, stays as it is. So do PDFs and downloaded files.</p></div>
+      <button class="btn btn-primary">Save</button>
     </form>
     <form class="panel panel-pad" action="actions/saveAccount.php" method="post">
       <h2>Your email</h2><?php echo csrfField(); ?>

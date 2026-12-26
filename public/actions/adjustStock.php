@@ -5,6 +5,7 @@ include '../includes/connection.php';
 include '../includes/spots.php';
 include '../includes/batches.php';
 include '../includes/undo.php';
+include '../includes/counting.php';
 include '../includes/inventoryReturn.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
@@ -31,11 +32,13 @@ $reasons   = ['Used or sold', 'Damaged or lost', 'Expired', 'Returned', 'Count c
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_string($sku) || $sku === '') {
     backToList($returnQuery, 'error', 'Choose an item to adjust.');
 }
-if (!in_array($direction, ['out', 'in'], true)) {
+// "set" says how many are there now; the difference is worked out below
+$counted = $direction === 'set';
+if (!in_array($direction, ['out', 'in', 'set'], true)) {
     backToList($returnQuery, 'error', 'Choose whether you took stock out or put it in.');
 }
-if (!is_string($amount) || !ctype_digit($amount) || (int) $amount < 1 || (int) $amount > 1000000) {
-    backToList($returnQuery, 'error', 'Enter how many units, from 1 to 1,000,000.');
+if (!is_string($amount) || !ctype_digit($amount) || (int) $amount < ($counted ? 0 : 1) || (int) $amount > 1000000) {
+    backToList($returnQuery, 'error', 'Enter how many units, from ' . ($counted ? 0 : 1) . ' to 1,000,000.');
 }
 if (!in_array($reason, $reasons, true)) {
     backToList($returnQuery, 'error', 'Pick a reason from the list.');
@@ -63,6 +66,21 @@ try {
     }
     $before = itemState($conn, $item['InventoryID'], $GroupID);
     $oldStock = (int) $item['Stock'];
+    if ($counted) {
+        $there     = expectedThere($conn, $item['InventoryID'], (int) $spotID);
+        $change    = $amount - $there;
+        $direction = $change < 0 ? 'out' : 'in';
+        $amount    = abs($change);
+        // Counted all of it when it is all in one place
+        $onePlace  = $conn->query("SELECT COUNT(*) FROM SpotStock WHERE InventoryID = " . (int) $item['InventoryID'])->fetch_row()[0] + ($oldStock > placedQuantity($conn, $item['InventoryID']) ? 1 : 0) <= 1;
+        if ($onePlace) {
+            $conn->query("UPDATE Inventory SET CountedAt = NOW() WHERE InventoryID = " . (int) $item['InventoryID']);
+        }
+        if (!$change) {
+            $conn->commit();
+            backToList($returnQuery, 'message', "{$item['Name']}: $there, just as it should be.");
+        }
+    }
     $newStock = $direction === 'out' ? $oldStock - $amount : $oldStock + $amount;
     if ($newStock < 0) {
         $conn->rollback();

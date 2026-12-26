@@ -237,6 +237,17 @@ $spotCheck->execute();
 $hasMap = $spotCheck->get_result()->num_rows > 0;
 $conn->close();
 
+// What to print labels for, one for each unit. labels.php?delivery=1 reads it.
+$_SESSION['labels'] = ['order' => $orderID, 'lines' => []];
+foreach ($lines as $line) {
+    $left = $line['received'];
+    foreach ($line['batches'] as $batch) {
+        $_SESSION['labels']['lines'][] = ['sku' => $line['item']['SKU'], 'qty' => min($left, $batch['Quantity']), 'lot' => (string) $batch['Code'], 'expires' => $batch['Expires']];
+        $left -= min($left, $batch['Quantity']);
+    }
+    if ($left > 0) $_SESSION['labels']['lines'][] = ['sku' => $line['item']['SKU'], 'qty' => $left, 'lot' => '', 'expires' => null];
+}
+
 $message = "Received $orderID: $addedCount " . ($addedCount === 1 ? 'item' : 'items') . " added to inventory.";
 if ($isPart) {
     $message .= ' ' . number_format($stillToCome) . ($stillToCome === 1 ? ' unit is' : ' units are') . ' still on the way.';
@@ -248,6 +259,6 @@ if ($newCount > 0) {
 }
 if ($hasMap) {
     // Next job after receiving: give the new stock a place
-    backTo('warehouseMap.php', 'message', $message . ' Now put it away.');
+    backTo('putAway.php?labels=1', 'message', $message . ' Now put it away.');
 }
-backTo('orderManagement.php', 'message', $message);
+backTo('orderManagement.php?labels=1', 'message', $message);

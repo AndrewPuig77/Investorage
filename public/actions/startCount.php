@@ -2,6 +2,8 @@
 // startCount.php - makes a stock count: a rack, a category, what wasn't counted the longest, ticked items, or everything
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
+include '../includes/picking.php';
+include '../includes/jobs.php';
 
 if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -44,8 +46,11 @@ switch ($what) {
         $where = ' AND i.Category = ?';
         [$types, $values] = ['s', [$name]];
         break;
+    case 'regular':   // the count that comes round by itself; the first to start it sets the next date
+        $regular = regularCount($conn, $GroupID);
+        if (!$regular || !$regular['due']) backToCounts($regular ? 'Someone started that count already.' : 'The regular count is off.');
     case 'old':
-        $n = max(1, min(200, (int) $text('number')));
+        $n = $what === 'regular' ? $regular['items'] : max(1, min(200, (int) $text('number')));
         // Never counted comes first
         $ids = array_column($rows("SELECT InventoryID FROM Inventory WHERE GroupID = ? ORDER BY CountedAt, InventoryID LIMIT $n", 'i', $GroupID), 'InventoryID');
         if (!$ids) backToCounts('There is nothing to count yet.');
@@ -79,6 +84,15 @@ if ($places > COUNT_MOST) {
 }
 
 $conn->begin_transaction();
+if ($what === 'regular') {
+    $name  = $regular['name'];
+    $today = localToday();
+    $next  = date('Y-m-d', strtotime("$today +{$regular['every']} days"));
+    $claim = $conn->prepare("UPDATE WarehouseGroups SET CountNextOn = ? WHERE GroupID = ? AND (CountNextOn IS NULL OR CountNextOn <= ?)");
+    $claim->bind_param("sis", $next, $GroupID, $today);
+    $claim->execute();
+    if (!$claim->affected_rows) backToCounts('Someone started that count already.');
+}
 $add = $conn->prepare("INSERT INTO StockCounts (GroupID, Name, UserID) VALUES (?, ?, ?)");
 $add->bind_param("isi", $GroupID, $name, $User_Id);
 $add->execute();

@@ -23,6 +23,10 @@ const ABILITIES = [
 ];
 // What a page or action needs, and where to send someone who may not. An empty page means it answers in JSON.
 const NEEDS = [
+    'saveSearch.php' => [null, 'searchInventory.php'], 'find.php' => [null, 'activeHome.php'],
+    'saveRegular.php' => [null, 'regular.php'], 'sameOrder.php' => ['send', ''], 'week.php' => ['reports', 'activeHome.php'],
+    'photo.php' => [null, ''], 'setLanguage.php' => [null, 'account.php'], 'savePhoto.php' => ['stock', ''], 'findByPhoto.php' => [null, ''], 'takeBack.php' => ['stock', 'returns.php'], 'saveReturn.php' => ['stock', 'returns.php'], 'changeItems.php' => ['items', 'searchInventory.php'],
+    'work.php' => ['stock', 'activeHome.php'], 'putAway.php' => ['stock', 'activeHome.php'], 'assignJob.php' => ['stock', 'activeHome.php'], 'saveCounts.php' => ['team', 'stockCounts.php'],
     'activity.php' => ['team', 'account.php'],
     'backup.php' => ['team', 'account.php'], 'saveBackup.php' => ['team', 'account.php'],
     'team.php' => ['team', 'account.php'], 'saveTeam.php' => ['team', 'account.php'],
@@ -30,14 +34,15 @@ const NEEDS = [
     'editMap.php' => ['map', 'warehouseMap.php'], 'saveMap.php' => ['map', ''], 'renameSpot.php' => ['map', 'warehouseMap.php'],
     'warehouseExport.php' => ['send', 'exportWarehouseView.php'], 'processExportOrder.php' => ['send', 'exportWarehouseView.php'], 'deleteExportOrder.php' => ['send', 'exportWarehouseView.php'],
     'inventoryReport.php' => ['reports', 'activeHome.php'], 'generateInventoryReportPDF.php' => ['reports', 'activeHome.php'],
-    'newOrder.php' => ['orders', 'orderManagement.php'], 'orderImport.php' => ['orders', 'orderManagement.php'], 'editOrder.php' => ['orders', 'orderManagement.php'],
-    'createOrder.php' => ['orders', ''], 'processOrderImport.php' => ['orders', ''], 'createRestockOrder.php' => ['orders', 'searchInventory.php'],
+    'newOrder.php' => ['orders', 'orderManagement.php'], 'editOrder.php' => ['orders', 'orderManagement.php'],
+    'createOrder.php' => ['orders', ''], 'readOrderFile.php' => ['orders', ''], 'createRestockOrder.php' => ['orders', 'searchInventory.php'],
     'updateOrder.php' => ['orders', 'orderManagement.php'], 'removeOrder.php' => ['orders', 'orderManagement.php'], 'removeOrderItem.php' => ['orders', 'orderManagement.php'],
     'addItem.php' => ['items', 'searchInventory.php'], 'updateItem.php' => ['items', 'searchInventory.php'], 'removeItems.php' => ['items', 'searchInventory.php'],
     'importStock.php' => ['items', 'searchInventory.php'], 'stockImport.php' => ['items', 'searchInventory.php'],
     'saveContact.php' => ['contacts', 'contacts.php'],
     'receiveOrder.php' => ['stock', 'orderManagement.php'], 'confirmOrder.php' => ['stock', 'orderManagement.php'],
     'adjustStock.php' => ['stock', 'searchInventory.php'], 'undoChange.php' => ['stock', 'searchInventory.php'], 'moveStock.php' => ['stock', 'warehouseMap.php'],
+    'pack.php' => ['stock', 'exportWarehouseView.php'], 'packItem.php' => ['stock', 'exportWarehouseView.php'],
     'pickList.php' => ['stock', 'exportWarehouseView.php'], 'pickItem.php' => ['stock', 'exportWarehouseView.php'], 'finishPick.php' => ['stock', 'exportWarehouseView.php'],
     'stockCounts.php' => ['stock', 'searchInventory.php'], 'stockCount.php' => ['stock', 'searchInventory.php'], 'startCount.php' => ['stock', 'searchInventory.php'],
     'saveBatches.php' => ['stock', 'batches.php'],
@@ -45,7 +50,7 @@ const NEEDS = [
 ];
 
 // Someone who joined and hasn't been let in by an admin yet opens only these
-const WHILE_WAITING = ['waiting.php', 'logOut.php', 'index.php', 'help.php', 'forgot.php'];
+const WHILE_WAITING = ['waiting.php', 'setLanguage.php', 'logOut.php', 'index.php', 'help.php', 'forgot.php'];
 
 function can($what) {
     return in_array(ucfirst(strtolower($_SESSION['Role'] ?? '')), ABILITIES[$what], true);
@@ -70,7 +75,7 @@ function checkAccess($conn) {
     }
     $file = basename($_SERVER['SCRIPT_NAME'] ?? '');
     [$needs, $page] = NEEDS[$file] ?? [null, 'activeHome.php'];
-    $stmt = $conn->prepare("SELECT r.Role, r.userName, r.GroupID, r.password, g.DemoSeenAt < NOW() - INTERVAL 10 MINUTE AS away FROM RoleAccess r INNER JOIN WarehouseGroups g ON g.GroupID = r.GroupID WHERE r.UserID = ?");
+    $stmt = $conn->prepare("SELECT r.Role, r.userName, r.GroupID, r.password, r.Language, g.DemoSeenAt < NOW() - INTERVAL 10 MINUTE AS away FROM RoleAccess r INNER JOIN WarehouseGroups g ON g.GroupID = r.GroupID WHERE r.UserID = ?");
     $stmt->bind_param("i", $_SESSION['userID']);
     $stmt->execute();
     $person = $stmt->get_result()->fetch_assoc();
@@ -102,6 +107,7 @@ function checkAccess($conn) {
     $_SESSION['mark']     = $mark;
     $_SESSION['Role']     = $person['Role'];
     $_SESSION['userName'] = $person['userName'];
+    $_SESSION['Language'] = $person['Language'];
 
     if ($person['Role'] === 'Waiting' && !in_array($file, WHILE_WAITING, true)) {
         if ($page === '' || in_array($file, ['findItems.php', 'findSpot.php'], true)) {
