@@ -74,5 +74,5 @@ try {
 }
 
 mysqli_close($conn);
-header("Location: ../orderManagement.php?message=" . urlencode("Order updated successfully."));
+header("Location: ../orderManagement.php?message=" . urlencode("Saved the changes to $orderID."));
 exit();

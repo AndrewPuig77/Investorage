@@ -90,7 +90,7 @@ $isPending = $order['OrderStatus'] === 'pending';
     <main class="page">
         <header class="page-header">
             <div class="titles">
-                <a class="back-link" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Incoming orders</a>
+                <a class="back-link" href="orderManagement.php"><i class="fas fa-arrow-left" aria-hidden="true"></i> Orders</a>
                 <h1>Edit order <span class="mono" style="font-size: inherit"><?php echo htmlspecialchars($orderID); ?></span></h1>
             </div>
             <?php echo $isPending ? '<span class="pill pill-watch">Awaiting delivery</span>' : '<span class="pill pill-ok">Received</span>'; ?>
@@ -111,7 +111,7 @@ $isPending = $order['OrderStatus'] === 'pending';
             </div>
 
             <?php if (!empty($items)): ?>
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0">
                 <table class="data-table edit-table" style="min-width: 980px">
                     <thead>
                         <tr>

@@ -303,7 +303,7 @@ $changeStyles = [
         <div class="flow-grid">
             <section class="panel panel-pad" aria-labelledby="inTitle">
                 <div class="d-flex justify-content-between align-items-baseline mb-3">
-                    <h2 class="panel-title" id="inTitle"><i class="fas fa-arrow-down" aria-hidden="true"></i> Incoming orders</h2>
+                    <h2 class="panel-title" id="inTitle"><i class="fas fa-arrow-down" aria-hidden="true"></i> Orders coming in</h2>
                     <a href="orderManagement.php" style="font-size: 0.8125rem">View orders</a>
                 </div>
                 <div class="flow-figures">
@@ -314,7 +314,7 @@ $changeStyles = [
             </section>
             <section class="panel panel-pad" aria-labelledby="outTitle">
                 <div class="d-flex justify-content-between align-items-baseline mb-3">
-                    <h2 class="panel-title" id="outTitle"><i class="fas fa-arrow-up" aria-hidden="true"></i> Outgoing orders</h2>
+                    <h2 class="panel-title" id="outTitle"><i class="fas fa-arrow-up" aria-hidden="true"></i> Orders going out</h2>
                     <a href="exportWarehouseView.php" style="font-size: 0.8125rem">View exports</a>
                 </div>
                 <div class="flow-figures">
@@ -331,7 +331,7 @@ $changeStyles = [
                 <span><?php echo count($logRows) === 100 ? 'Latest 100 in this period' : count($logRows) . ' in this period'; ?></span>
             </div>
             <?php if (!empty($logRows)): ?>
-            <div class="table-wrap scroll-y">
+            <div class="table-wrap scroll-y" tabindex="0">
                 <table class="data-table" style="min-width: 820px">
                     <thead>
                         <tr><th>When</th><th>Change</th><th>SKU</th><th>Before</th><th>After</th><th>By</th></tr>
@@ -363,7 +363,7 @@ $changeStyles = [
                 <span><?php echo $stats['totalItems'] > 100 ? 'The 100 lowest' : 'Lowest stock first'; ?> · <a href="searchInventory.php">Manage inventory</a></span>
             </div>
             <?php if (!empty($inventoryRows)): ?>
-            <div class="table-wrap scroll-y">
+            <div class="table-wrap scroll-y" tabindex="0">
                 <table class="data-table" style="min-width: 760px">
                     <thead>
                         <tr><th>Product</th><th>Category</th><th class="num">Stock</th><th>Health</th><th class="num">Price</th><th class="num">Value</th></tr>
