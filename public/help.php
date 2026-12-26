@@ -190,7 +190,8 @@ echo $license;
             <ul>
                 <li>Type in the search box to match a name, SKU, category or description, or type a spot's name to see what's in it. The list updates as you type.</li>
                 <li>Narrow it with the category menu, or click <strong>Running low</strong>. A status menu shows up once your items have different statuses.</li>
-                <li>Click a column heading to sort by it; click again to reverse.</li>
+                <li>Click a column heading to sort by it; click again to reverse. Under the list you can show 25, 50 or 100 items at a time.</li>
+                <li><strong>On the way</strong> under an item's stock is what you've ordered and not received yet.</li>
             </ul>
             <h3>Add, edit and remove</h3>
             <ul>

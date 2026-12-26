@@ -17,7 +17,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const n = ticked().length;
     checks.forEach(c => c.closest('tr').classList.toggle('selected', c.checked));
     bulk.hidden = !n;
-    $('selectedCount').textContent = n + ' selected';
+    // Everything ticked is still only this page, so say so
+    $('selectedCount').textContent = n + (n === checks.length && +bulk.dataset.pages > 1 ? ' on this page selected' : ' selected');
     if (all) { all.checked = n > 0 && n === checks.length; all.indeterminate = n > 0 && n < checks.length; }
   }
   const tick = on => { checks.forEach(c => { c.checked = on; }); showTicked(); };
@@ -110,8 +111,8 @@ document.addEventListener('DOMContentLoaded', function () {
   function openRestock() {
     if (!ticked().length) return;
     rows.innerHTML = ticked().map(itemOf).map((i, n) => `<tr>
-      <td class="item"><input type="hidden" name="sku[${n}]" value="${esc(i.sku)}"><b>${esc(i.name)}</b><small>${i.stock} in stock, warns at ${i.low}</small></td>
-      <td class="qty" data-label="Order"><input type="number" class="form-control r-qty" name="qty[${n}]" min="1" step="1" value="${Math.max(1, i.low * 3 - i.stock)}" required aria-label="How many ${esc(i.name)} to order"></td>
+      <td class="item"><input type="hidden" name="sku[${n}]" value="${esc(i.sku)}"><b>${esc(i.name)}</b><small>${i.stock} in stock${i.coming ? `, ${i.coming} on the way` : ''}, warns at ${i.low}</small></td>
+      <td class="qty" data-label="Order"><input type="number" class="form-control r-qty" name="qty[${n}]" min="1" step="1" value="${Math.max(1, i.low * 3 - i.stock - i.coming)}" required aria-label="How many ${esc(i.name)} to order"></td>
       <td class="price" data-label="Cost each"><input type="number" class="form-control r-price" name="price[${n}]" min="0" step="0.01" value="${esc(i.cost || i.price)}" required aria-label="Cost of one ${esc(i.name)}">${i.cost ? '' : '<small class="muted">selling price, no cost saved</small>'}</td>
       <td class="num r-line" data-label="Total"></td></tr>`).join('');
     showTotal();
@@ -133,6 +134,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const url = new URL(location.href);
   url.searchParams.delete('add');
   url.searchParams.delete('edit');
+  url.searchParams.delete('show');
   history.replaceState(null, '', url.pathname + url.search);
 });
 

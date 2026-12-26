@@ -126,12 +126,12 @@ $logQuery->execute();
 $logRows = $logQuery->get_result()->fetch_all(MYSQLI_ASSOC);
 $logQuery->close();
 
-// Right now: every item, lowest stock first
+// Right now: the lowest stock first. The full list is on the inventory page, and as a download.
 $invQuery = $conn->prepare("
     SELECT SKU, Name, Category, Stock, SalesPrice, LowStockWarning, Status
     FROM Inventory
     WHERE GroupID = ?
-    ORDER BY Stock ASC
+    ORDER BY Stock, InventoryID LIMIT 100
 ");
 $invQuery->bind_param("i", $GroupID);
 $invQuery->execute();
@@ -360,7 +360,7 @@ $changeStyles = [
         <section class="panel" aria-labelledby="stockTitle">
             <div class="panel-bar">
                 <h2 class="panel-title" id="stockTitle">Current stock</h2>
-                <span>Lowest stock first · <a href="searchInventory.php">Manage inventory</a></span>
+                <span><?php echo $stats['totalItems'] > 100 ? 'The 100 lowest' : 'Lowest stock first'; ?> · <a href="searchInventory.php">Manage inventory</a></span>
             </div>
             <?php if (!empty($inventoryRows)): ?>
             <div class="table-wrap scroll-y">

@@ -16,9 +16,9 @@ $fetch = function ($sql) use ($conn, $GroupID) {
 };
 $units = fn($n) => number_format($n) . ((int) $n === 1 ? ' unit' : ' units');
 // "30 Desk Lamp, 2 Chair and 4 more"
-$listed = function (array $names) {
-    $rest = count($names) - 3;
-    return implode(', ', array_slice($names, 0, 3)) . ($rest > 0 ? " and $rest more" : '');
+$listed = function (array $names, $total) {
+    $rest = $total - 3;
+    return implode(', ', array_slice($names, 0, 3)) . ($rest > 0 ? ' and ' . number_format($rest) . ' more' : '');
 };
 
 $totals = $fetch("SELECT COUNT(*) AS products, COALESCE(SUM(Stock), 0) AS units, COALESCE(SUM(Stock * SalesPrice), 0) AS value FROM Inventory WHERE GroupID = ?")[0];
@@ -95,43 +95,42 @@ foreach (array_slice($orders, 0, 3) as $order) {
     }
 }
 
-// Stock with no spot yet. Without a map nothing has a spot, so there is nothing to put away.
+// Stock with no spot yet, the newest first like on the map. Without a map nothing has a spot, so there is nothing to put away.
 $waiting = !$hasMap ? [] : $fetch("
-    SELECT i.Name, i.Stock - COALESCE(SUM(ss.Quantity), 0) AS units
-    FROM Inventory i
-    LEFT JOIN SpotStock ss ON ss.InventoryID = i.InventoryID
-    WHERE i.GroupID = ?
-    GROUP BY i.InventoryID, i.Name, i.Stock
+    SELECT i.Name, i.Stock - COALESCE((SELECT SUM(ss.Quantity) FROM SpotStock ss WHERE ss.InventoryID = i.InventoryID), 0) AS units
+    FROM Inventory i FORCE INDEX (idx_group) WHERE i.GroupID = ?
     HAVING units > 0
-    ORDER BY units DESC
+    ORDER BY i.InventoryID DESC LIMIT 4
 ");
 if ($waiting) {
-    $jobs[] = ['title' => 'Put stock away', 'text' => $listed(array_map(fn($row) => number_format($row['units']) . ' ' . $row['Name'], $waiting)), 'href' => 'warehouseMap.php', 'button' => 'Open the map', 'object' => 'forklift'];
+    $jobs[] = ['title' => 'Put stock away', 'text' => $listed(array_map(fn($row) => number_format($row['units']) . ' ' . $row['Name'], $waiting), 3) . (count($waiting) > 3 ? ' and more' : ''), 'href' => 'warehouseMap.php', 'button' => 'Open the map', 'object' => 'forklift'];
 }
 
 // Low items, leaving out those already on an order that hasn't arrived
-$low = $fetch("
-    SELECT i.SKU, i.Name, i.Stock, i.LowStockWarning FROM Inventory i
+$isLow = "
+    FROM Inventory i
     WHERE i.GroupID = ? AND i.Stock <= i.LowStockWarning AND NOT EXISTS (
         SELECT 1 FROM OrderItems oi
         INNER JOIN Orders o ON o.OrderID = oi.OrderID AND o.OrderStatus = 'pending'
         INNER JOIN RoleAccess r ON r.UserID = o.UserID
-        WHERE r.GroupID = i.GroupID AND oi.SKU = i.SKU)
-    ORDER BY i.Stock - i.LowStockWarning, i.Name
-");
+        WHERE r.GroupID = i.GroupID AND oi.SKU = i.SKU)";
+$low      = $fetch("SELECT i.SKU, i.Name, i.Stock, i.LowStockWarning $isLow ORDER BY i.Stock - i.LowStockWarning, i.Name LIMIT 3");
+$lowCount = $low ? (int) $fetch("SELECT COUNT(*) AS n $isLow")[0]['n'] : 0;
 if (count($low) === 1) {
     $jobs[] = ['title' => 'Reorder ' . $low[0]['Name'], 'text' => $low[0]['Stock'] . ' left. You asked to be warned at ' . $low[0]['LowStockWarning'] . '.', 'href' => 'searchInventory.php?' . http_build_query(['stock' => 'low', 'search' => $low[0]['SKU']]), 'button' => 'See the item', 'object' => 'shelf'];
 } elseif ($low) {
-    $jobs[] = ['title' => 'Reorder ' . count($low) . ' items', 'text' => $listed(array_map(fn($row) => $row['Name'] . ' (' . $row['Stock'] . ' left)', $low)), 'href' => 'searchInventory.php?stock=low', 'button' => 'See the items', 'object' => 'shelf'];
+    $jobs[] = ['title' => 'Reorder ' . number_format($lowCount) . ' items', 'text' => $listed(array_map(fn($row) => $row['Name'] . ' (' . $row['Stock'] . ' left)', $low), $lowCount), 'href' => 'searchInventory.php?stock=low', 'button' => 'See the items', 'object' => 'shelf'];
 }
 $jobs = array_merge($jobs, $later);
 if (count($orders) > 3) {
     $jobs[] = ['title' => (count($orders) - 3) . ' more deliveries', 'text' => 'Coming after these', 'href' => 'orderManagement.php?status=pending', 'button' => 'See orders', 'object' => 'box'];
 }
 // Same window as "Getting low" in the inventory list
-$near = $fetch("SELECT Name, Stock FROM Inventory WHERE GroupID = ? AND Stock > LowStockWarning AND Stock <= LowStockWarning + 10 ORDER BY Stock - LowStockWarning, Name");
+$isNear    = "FROM Inventory WHERE GroupID = ? AND Stock > LowStockWarning AND Stock <= LowStockWarning + 10";
+$near      = $fetch("SELECT Name, Stock $isNear ORDER BY Stock - LowStockWarning, Name LIMIT 3");
+$nearCount = $near ? (int) $fetch("SELECT COUNT(*) AS n $isNear")[0]['n'] : 0;
 if ($near) {
-    $jobs[] = ['title' => 'Keep an eye on ' . (count($near) === 1 ? 'one item' : count($near) . ' items'), 'text' => 'Getting low: ' . $listed(array_map(fn($row) => $row['Name'] . ' (' . $row['Stock'] . ' left)', $near)), 'href' => 'searchInventory.php?stock=low', 'button' => count($near) === 1 ? 'See the item' : 'See the items', 'object' => 'shelf'];
+    $jobs[] = ['title' => 'Keep an eye on ' . ($nearCount === 1 ? 'one item' : number_format($nearCount) . ' items'), 'text' => 'Getting low: ' . $listed(array_map(fn($row) => $row['Name'] . ' (' . $row['Stock'] . ' left)', $near), $nearCount), 'href' => 'searchInventory.php?stock=low', 'button' => count($near) === 1 ? 'See the item' : 'See the items', 'object' => 'shelf'];
 }
 
 // A new warehouse starts with its stock and its racks

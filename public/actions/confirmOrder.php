@@ -53,6 +53,9 @@ $orderedTotal = 0.0; // from the lines, as the receive screen shows it
 foreach ($items as $item) {
     $id      = $item['id'];
     $ordered = (int) ($item['Quantity'] ?? $item['Stock']);
+    if ($receivedInput && !isset($receivedInput[$id])) {
+        backTo($receivePage, 'error', "{$item['Name']} was missing from what you sent, so nothing was added. Please check the delivery again.");
+    }
     $qtyText   = isset($receivedInput[$id]) ? trim((string) $receivedInput[$id]) : (string) $ordered;
     $priceText = isset($priceInput[$id]) ? trim((string) $priceInput[$id]) : (string) $item['SalesPrice'];
 

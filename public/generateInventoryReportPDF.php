@@ -147,7 +147,7 @@ try {
         SELECT SKU, Name, Category, Stock, LowStockWarning, SalesPrice
         FROM Inventory 
         WHERE GroupID = ?
-        ORDER BY Name
+        ORDER BY Name LIMIT 2001
     ");
     if (!$stmt) {
         throw new Exception("Prepare failed for inventory: " . $conn->error);
@@ -156,6 +156,8 @@ try {
     $stmt->execute();
     $inventory = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
+    $isCut = count($inventory) > 2000;   // about 60 pages; nobody prints more
+    $inventory = array_slice($inventory, 0, 2000);
 
     // --- Fetch Recent Inventory Changes ---
     $stmt = $conn->prepare("
@@ -221,7 +223,7 @@ try {
     $pdf->AddPage();
 
     // Current Inventory Section
-    $pdf->SectionTitle('Current Inventory (' . count($inventory) . ' items)');
+    $pdf->SectionTitle('Current Inventory (' . ($isCut ? 'first 2,000 items, download the CSV for all' : count($inventory) . ' items') . ')');
     if (!empty($inventory)) {
         $pdf->FancyTable(['SKU', 'Name', 'Category', 'Stock', 'Low Stock', 'Price'], $inventory);
     } else {

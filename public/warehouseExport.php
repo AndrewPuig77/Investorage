@@ -20,12 +20,19 @@ if ($Role === 'Staff') {
     exit();
 }
 
-// Fixed query with proper parameter binding
-$query = "SELECT SKU, Name, Category, Description, Stock, LowStockWarning, Status, SalesPrice 
-          FROM Inventory 
-          WHERE GroupID = ?";
-$stmt = $conn->prepare($query);
-$stmt->bind_param("i", $GroupID);
+// A big warehouse doesn't fit on one page: show the first items, and search for the rest
+const ITEMS_SHOWN = 50;
+$find = is_string($_GET['find'] ?? null) ? trim($_GET['find']) : '';
+$like = '%' . addcslashes($find, '\\%_') . '%';
+$stmt = $conn->prepare("
+    SELECT InventoryID, SKU, Name, Category, Stock, SalesPrice FROM Inventory
+    WHERE GroupID = ?" . ($find === '' ? '' : " AND (SKU = ? OR Name LIKE ? OR SKU LIKE ? OR Category LIKE ?)") . "
+    ORDER BY " . ($find === '' ? '' : 'SKU = ? DESC, ') . "Name, InventoryID LIMIT " . (ITEMS_SHOWN + 1));
+if ($find === '') {
+    $stmt->bind_param("i", $GroupID);
+} else {
+    $stmt->bind_param("isssss", $GroupID, $find, $like, $like, $like, $find);
+}
 $stmt->execute();
 $result = $stmt->get_result();
 
@@ -35,6 +42,48 @@ while ($row = $result->fetch_assoc()) {
 }
 $stmt->close();
 $conn->close();
+$more = count($inventory) > ITEMS_SHOWN;
+$inventory = array_slice($inventory, 0, ITEMS_SHOWN);
+
+ob_start();
+foreach ($inventory as $item):
+    $id    = (int) $item['InventoryID'];
+    $sku   = htmlspecialchars($item['SKU']);
+    $name  = htmlspecialchars($item['Name']);
+    $stock = (int) $item['Stock'];
+?>
+                            <tr data-id="<?php echo $id; ?>">
+                                <td>
+                                    <input type="checkbox" name="selectedItems[<?php echo $id; ?>]" value="<?php echo $sku; ?>"
+                                           class="form-check-input item-check" aria-label="Include <?php echo $name; ?>"
+                                           <?php echo $stock === 0 ? 'disabled' : ''; ?>>
+                                </td>
+                                <td>
+                                    <div style="font-weight: 600"><?php echo $name; ?></div>
+                                    <div class="cell-sub mono"><?php echo $sku; ?></div>
+                                </td>
+                                <td><?php echo htmlspecialchars($item['Category'] ?? ''); ?></td>
+                                <td class="num">$<?php echo number_format((float) $item['SalesPrice'], 2); ?></td>
+                                <td>
+                                    <div class="qty-cell">
+                                        <input type="number" name="quantity[<?php echo $id; ?>]" class="form-control qty-input"
+                                               min="0" max="<?php echo $stock; ?>" step="1" placeholder="0"
+                                               data-price="<?php echo (float) $item['SalesPrice']; ?>"
+                                               aria-label="Quantity of <?php echo $name; ?> to send"
+                                               <?php echo $stock === 0 ? 'disabled' : ''; ?>>
+                                        <span class="of">of <?php echo $stock; ?></span>
+                                    </div>
+                                </td>
+                            </tr>
+<?php endforeach;
+$rowsHtml = ob_get_clean();
+
+// The search box asks for just the rows
+if (isset($_GET['rows'])) {
+    header('Content-Type: application/json');
+    echo json_encode(['rows' => $rowsHtml, 'shown' => count($inventory), 'more' => $more]);
+    exit();
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -190,38 +239,11 @@ $conn->close();
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($inventory as $item):
-                                $sku   = htmlspecialchars($item['SKU']);
-                                $name  = htmlspecialchars($item['Name']);
-                                $stock = (int) $item['Stock'];
-                            ?>
-                            <tr data-search="<?php echo htmlspecialchars(strtolower($item['Name'] . ' ' . $item['SKU'] . ' ' . $item['Category'])); ?>">
-                                <td>
-                                    <input type="checkbox" name="selectedItems[]" value="<?php echo $sku; ?>"
-                                           class="form-check-input item-check" aria-label="Include <?php echo $name; ?>"
-                                           <?php echo $stock === 0 ? 'disabled' : ''; ?>>
-                                </td>
-                                <td>
-                                    <div style="font-weight: 600"><?php echo $name; ?></div>
-                                    <div class="cell-sub mono"><?php echo $sku; ?></div>
-                                </td>
-                                <td><?php echo htmlspecialchars($item['Category'] ?? ''); ?></td>
-                                <td class="num">$<?php echo number_format((float) $item['SalesPrice'], 2); ?></td>
-                                <td>
-                                    <div class="qty-cell">
-                                        <input type="number" name="quantity[<?php echo $sku; ?>]" class="form-control qty-input"
-                                               min="0" max="<?php echo $stock; ?>" step="1" placeholder="0"
-                                               data-price="<?php echo (float) $item['SalesPrice']; ?>"
-                                               aria-label="Quantity of <?php echo $name; ?> to send"
-                                               <?php echo $stock === 0 ? 'disabled' : ''; ?>>
-                                        <span class="of">of <?php echo $stock; ?></span>
-                                    </div>
-                                </td>
-                            </tr>
-                            <?php endforeach; ?>
+<?php echo $rowsHtml; ?>
                         </tbody>
                     </table>
                 </div>
+                <p class="panel-pad" id="listNote" role="status"<?php echo $more ? '' : ' hidden'; ?>>Showing the first <?php echo ITEMS_SHOWN; ?> items. Search to find the rest.</p>
 
                 <div class="send-bar">
                     <span id="sendSummary">Nothing selected yet</span>
@@ -249,7 +271,10 @@ $conn->close();
     document.addEventListener('DOMContentLoaded', function () {
         const form = document.getElementById('exportForm');
         if (!form) return;
-        const rows = Array.from(form.querySelectorAll('tbody tr'));
+        const body = form.querySelector('tbody');
+        const note = document.getElementById('listNote');
+        const picked = function () { return Array.from(body.rows).filter(function (row) { return row.querySelector('.item-check').checked; }); };
+        const allRows = function () { return Array.from(body.rows); };
 
         // Typing a quantity selects the item; ticking it suggests 1
         function sync(row, fromCheckbox) {
@@ -270,8 +295,7 @@ $conn->close();
 
         function updateSummary() {
             let items = 0, units = 0, value = 0;
-            rows.forEach(function (row) {
-                if (!row.querySelector('.item-check').checked) return;
+            picked().forEach(function (row) {
                 const qty = row.querySelector('.qty-input');
                 const n = parseInt(qty.value, 10) || 0;
                 items++;
@@ -284,15 +308,40 @@ $conn->close();
                 : 'Nothing selected yet';
         }
 
-        rows.forEach(function (row) {
-            row.querySelector('.item-check').addEventListener('change', function () { sync(row, true); });
-            row.querySelector('.qty-input').addEventListener('input', function () { sync(row, false); });
-        });
+        body.addEventListener('change', function (e) { if (e.target.matches('.item-check')) sync(e.target.closest('tr'), true); });
+        body.addEventListener('input', function (e) { if (e.target.matches('.qty-input')) sync(e.target.closest('tr'), false); });
+        allRows().forEach(function (row) { row.classList.toggle('selected', row.querySelector('.item-check').checked); });
+        updateSummary();
 
-        // Find an item
-        document.getElementById('itemSearch').addEventListener('input', function () {
-            const q = this.value.trim().toLowerCase();
-            rows.forEach(function (row) { row.hidden = q !== '' && !row.dataset.search.includes(q); });
+        // Find an item. What is already picked stays, on top of what was found.
+        const search = document.getElementById('itemSearch');
+        let timer, asked = 0;
+        function find() {
+            const q = search.value.trim(), mine = ++asked;
+            fetch('warehouseExport.php?rows=1&find=' + encodeURIComponent(q)).then(function (answer) {
+                if (!answer.ok) throw new Error(answer.status);
+                return answer.json();
+            }).then(function (found) {
+                if (mine !== asked) return;   // typed on since
+                const keep = picked();
+                const have = new Set(keep.map(function (row) { return row.dataset.id; }));
+                const fresh = document.createElement('tbody');
+                fresh.innerHTML = found.rows;
+                body.replaceChildren.apply(body, keep.concat(Array.from(fresh.rows).filter(function (row) { return !have.has(row.dataset.id); })));
+                note.hidden = !found.more && found.shown > 0;
+                note.textContent = found.shown === 0 ? 'Nothing matches "' + q + '".' : 'Showing the first ' + found.shown + '. Type more to narrow it down.';
+            }).catch(function () {
+                if (mine !== asked) return;
+                note.hidden = false;
+                note.textContent = 'The search didn\'t work. Check your connection and try again.';
+            });
+        }
+        search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(find, 250); });
+        search.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter') return;   // Enter, or a scanner, searches instead of sending the form
+            e.preventDefault();
+            clearTimeout(timer);
+            find();
         });
 
         // Check the form before sending
@@ -300,7 +349,7 @@ $conn->close();
             const location = document.getElementById('location');
             const locationError = document.getElementById('locationError');
             const itemsError = document.getElementById('itemsError');
-            const selected = rows.filter(function (row) { return row.querySelector('.item-check').checked; });
+            const selected = picked();
             locationError.hidden = location.value.trim() !== '';
             itemsError.hidden = true;
 

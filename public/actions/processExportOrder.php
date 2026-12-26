@@ -41,6 +41,8 @@ if (!is_array($selectedItems) || empty($selectedItems)
 if (count($selectedItems) !== count(array_unique($selectedItems))) {
     backToExportForm("An item was listed more than once.");
 }
+// The page numbers its rows, so any SKU works: selectedItems[7] goes with quantity[7]
+$quantities = is_array($quantities) ? array_combine($selectedItems, array_map(fn($row) => $quantities[$row] ?? '', array_keys($selectedItems))) : [];
 foreach ($selectedItems as $sku) {
     $qty = $quantities[$sku] ?? '';
     if (!is_string($qty) || !ctype_digit($qty) || (int) $qty < 1) {

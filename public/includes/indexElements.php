@@ -20,7 +20,8 @@ $head = '
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="' . asset('css/app.css') . '">';
+  <link rel="stylesheet" href="' . asset('css/app.css') . '">
+  <script src="' . asset('js/forms.js') . '" defer></script>';
 
 // The small 3D objects (canvas.detail). Pages that show one print this at the end of the body.
 $scripts3d = '
