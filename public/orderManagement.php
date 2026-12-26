@@ -1,220 +1,158 @@
 <?php
-// orderManagement.php - incoming orders (imports); outgoing orders are the Exports tab
+// orderManagement.php - orders coming in; the ones going out are on exportWarehouseView.php
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
+include 'includes/orderList.php';
 
-if (!isset($_SESSION["GroupID"])) {
+if (!isset($_SESSION["userID"], $_SESSION["GroupID"])) {
     header("Location: logIn.php");
     exit();
 }
-$GroupID = $_SESSION["GroupID"];
+$GroupID      = $_SESSION["GroupID"];
+$isAdmin      = strtolower($_SESSION['Role'] ?? '') === 'admin';
+$_GET         = array_filter($_GET, 'is_string');
 $statusFilter = in_array($_GET['status'] ?? '', ['pending', 'complete'], true) ? $_GET['status'] : '';
+$find         = trim($_GET['find'] ?? '');
 
-// Orders placed by anyone in this warehouse, with how many items and units each holds
-$query = "
-    SELECT o.OrderID, o.OrderDate, o.OrderStatus, o.ExpectedDeliveryDate, o.DateCompleted, o.TotalAmount,
-           COUNT(oi.id) AS ItemCount, COALESCE(SUM(oi.Quantity), 0) AS Units
-    FROM Orders o
-    INNER JOIN RoleAccess r ON o.UserID = r.UserID
-    LEFT JOIN OrderItems oi ON oi.OrderID = o.OrderID
-    WHERE r.GroupID = ?
-    GROUP BY o.OrderID, o.OrderDate, o.OrderStatus, o.ExpectedDeliveryDate, o.DateCompleted, o.TotalAmount
-    ORDER BY o.OrderDate DESC
-";
-$stmt = $conn->prepare($query);
-$stmt->bind_param("i", $GroupID);
-$stmt->execute();
-$result = $stmt->get_result();
+// Orders placed by anyone in this warehouse
+$from   = "FROM Orders o INNER JOIN RoleAccess r ON o.UserID = r.UserID WHERE r.GroupID = ?";
+$counts = array_column(orderRows($conn, "SELECT o.OrderStatus, COUNT(*) AS n $from GROUP BY o.OrderStatus", "i", [$GroupID]), 'n', 'OrderStatus');
+$inTotal  = array_sum($counts);
+$outTotal = (int) orderRows($conn, "SELECT COUNT(*) AS n FROM ExportOrders WHERE GroupID = ?", "i", [$GroupID])[0]['n'];
 
-$orders = [];
-while ($row = $result->fetch_assoc()) {
-    $orders[] = $row;
+$types  = "i";
+$values = [$GroupID];
+if ($statusFilter !== '') {
+    $from    .= " AND o.OrderStatus = ?";
+    $types   .= "s";
+    $values[] = $statusFilter;
 }
-$stmt->close();
+if ($find !== '') {
+    $from  .= " AND (o.OrderID LIKE ? OR EXISTS (SELECT 1 FROM OrderItems f WHERE f.OrderID = o.OrderID AND (f.Name LIKE ? OR f.SKU LIKE ?)))";
+    $like   = '%' . addcslashes($find, '\\%_') . '%';
+    $types .= "sss";
+    array_push($values, $like, $like, $like);
+}
+$total      = (int) orderRows($conn, "SELECT COUNT(*) AS n $from", $types, $values)[0]['n'];
+$totalPages = (int) ceil($total / ORDERS_PER_PAGE);
+$page       = min(max(1, (int) ($_GET['page'] ?? 1)), max(1, $totalPages));
 
-$exportCountStmt = $conn->prepare("SELECT COUNT(*) AS total FROM ExportOrders WHERE GroupID = ?");
-$exportCountStmt->bind_param("i", $GroupID);
-$exportCountStmt->execute();
-$exportCount = (int) $exportCountStmt->get_result()->fetch_assoc()['total'];
-$exportCountStmt->close();
+// What needs doing first: waiting orders by the day they are due, then what has arrived, newest first
+$orders = array_column(orderRows($conn, "
+    SELECT o.OrderID, o.OrderDate, o.OrderStatus, o.ExpectedDeliveryDate, o.DateCompleted, o.TotalAmount, o.UserID, r.userName $from
+    ORDER BY o.OrderStatus = 'pending' DESC,
+             CASE WHEN o.OrderStatus = 'pending' THEN o.ExpectedDeliveryDate IS NULL END,
+             CASE WHEN o.OrderStatus = 'pending' THEN o.ExpectedDeliveryDate END,
+             COALESCE(o.DateCompleted, o.OrderDate) DESC, o.OrderID
+    LIMIT " . ORDERS_PER_PAGE . " OFFSET " . (($page - 1) * ORDERS_PER_PAGE), $types, $values), null, 'OrderID');
+
+$contents = [];
+if ($orders) {
+    $ids = array_map('strval', array_keys($orders));
+    $conn->query("SET SESSION group_concat_max_len = 8192");   // room for three long names
+    $contents = array_column(orderRows($conn, "
+        SELECT OrderID, COUNT(*) AS items, COALESCE(SUM(Quantity), 0) AS units, SUBSTRING_INDEX(GROUP_CONCAT(Name ORDER BY id SEPARATOR '\n'), '\n', 3) AS names
+        FROM OrderItems WHERE OrderID IN (" . implode(',', array_fill(0, count($ids), '?')) . ") GROUP BY OrderID
+    ", str_repeat('s', count($ids)), $ids), null, 'OrderID');
+}
 $conn->close();
 
-$pendingCount  = count(array_filter($orders, fn($o) => $o['OrderStatus'] === 'pending'));
-$receivedCount = count($orders) - $pendingCount;
-$shownOrders   = $statusFilter === '' ? $orders : array_filter($orders, fn($o) => $o['OrderStatus'] === $statusFilter);
-
-function formatDay($value) {
-    return $value ? date('M j, Y', strtotime($value)) : '';
-}
+// When it is due or came, as [text, pill]
+$today = new DateTime(localToday());
+$when = function ($order) use ($today) {
+    $day = fn($value) => date(date('Y', strtotime($value)) === date('Y') ? 'M j' : 'M j, Y', strtotime($value));
+    if ($order['OrderStatus'] !== 'pending') {
+        return [$order['DateCompleted'] ? 'Received ' . $day($order['DateCompleted']) : 'Received', 'pill-ok'];
+    }
+    if (!$order['ExpectedDeliveryDate']) {
+        return ['No date yet', 'pill-info'];
+    }
+    $days = (int) $today->diff((new DateTime($order['ExpectedDeliveryDate']))->setTime(0, 0))->format('%r%a');
+    return match (true) {
+        $days < -1  => [number_format(-$days) . ' days late', 'pill-low'],
+        $days === -1 => ['1 day late', 'pill-low'],
+        $days === 0 => ['Due today', 'pill-watch'],
+        $days === 1 => ['Due tomorrow', 'pill-info'],
+        default     => ['Due ' . $day($order['ExpectedDeliveryDate']), 'pill-info'],
+    };
+};
+$h   = fn($text) => htmlspecialchars((string) $text);
+$url = fn(array $changes) => 'orderManagement.php' . (($query = http_build_query(array_filter(array_merge(['status' => $statusFilter, 'find' => $find], $changes), 'strlen'))) ? "?$query" : '');
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <?php echo $head; ?>
   <title>Orders | Investorage</title>
-  <style>
-    .order-id {
-      min-width: 140px;
-      max-width: 170px;
-      overflow-wrap: anywhere;
-    }
-
-    .order-filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .order-filters a {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-height: 36px;
-      padding: 0 14px;
-      border: 1px solid var(--field);
-      border-radius: 999px;
-      color: var(--text-secondary);
-      font-size: 0.8125rem;
-      font-weight: 500;
-    }
-
-    .order-filters a:hover {
-      color: var(--text-primary);
-    }
-
-    .order-filters a.active {
-      background: var(--text-primary);
-      border-color: var(--text-primary);
-      color: var(--dark-bg);
-    }
-  </style>
+  <link rel="stylesheet" href="<?php echo asset('css/orders.css'); ?>">
 </head>
-<body>
-  <?php echo $navActive; ?>
+<body class="new">
+<?php echo $navActive; ?>
 
-  <main class="page">
-    <header class="page-header">
-      <div class="titles">
-        <p class="page-eyebrow">Stock coming in and going out</p>
-        <h1>Orders</h1>
+<main class="page">
+  <header class="page-header">
+    <h1 class="titles">Orders</h1>
+    <a href="orderImport.php" class="btn btn-primary">Add an order</a>
+  </header>
+  <?php echo orderTabs('orderManagement.php', $inTotal, $outTotal); ?>
+
+  <?php if ($inTotal): ?>
+  <form class="order-find" method="get" role="search">
+    <input class="form-control" type="search" name="find" aria-label="Find an order by item or number" placeholder="Find by item or order number" value="<?php echo $h($find); ?>">
+    <?php if ($statusFilter): ?><input type="hidden" name="status" value="<?php echo $statusFilter; ?>"><?php endif; ?>
+    <button class="btn btn-secondary">Find</button>
+    <div class="picks" role="group" aria-label="Show">
+      <?php foreach (['' => 'All', 'pending' => 'On the way', 'complete' => 'Received'] as $value => $label): ?><a href="<?php echo $h($url(['status' => $value])); ?>"<?php echo $statusFilter === $value ? ' aria-current="true"' : ''; ?>><?php echo $label; ?></a><?php endforeach; ?>
+    </div>
+  </form>
+  <?php endif; ?>
+
+  <?php if ($orders): ?>
+  <div class="sheet orders">
+    <?php foreach ($orders as $id => $order):
+        $id      = (string) $id;
+        $isPending = $order['OrderStatus'] === 'pending';
+        $canOpen = $isAdmin || (int) $order['UserID'] === (int) $_SESSION['userID'];   // staff open and change only their own
+        $inside  = $contents[$id] ?? ['items' => 0, 'units' => 0, 'names' => ''];
+        $title   = $h(orderNames($inside['names'], (int) $inside['items']));
+        [$text, $pill] = $when($order);
+        $get     = fn($type) => $h('exportOrder.php?' . http_build_query(['orderID' => $id, 'type' => $type]));
+    ?>
+    <article class="order">
+      <div>
+        <h2><?php echo $canOpen ? '<a href="' . $get('web') . "\">$title</a>" : $title; ?></h2>
+        <p><?php echo number_format($inside['units']), (int) $inside['units'] === 1 ? ' unit' : ' units'; ?>, ordered <?php echo date('M j', strtotime($order['OrderDate'])); ?> by <?php echo $h($order['userName']); ?>. <?php echo $h($id); ?></p>
       </div>
-      <a href="orderImport.php" class="btn btn-primary"><i class="fas fa-file-import" aria-hidden="true"></i> Import order</a>
-    </header>
-
-    <nav class="tabs" aria-label="Order type">
-      <a class="active" href="orderManagement.php" aria-current="page"><i class="fas fa-arrow-down" aria-hidden="true"></i> Incoming <span class="tab-count"><?php echo count($orders); ?></span></a>
-      <a href="exportWarehouseView.php"><i class="fas fa-arrow-up" aria-hidden="true"></i> Outgoing <span class="tab-count"><?php echo $exportCount; ?></span></a>
-    </nav>
-
-    <section class="panel" aria-label="Incoming orders">
-      <div class="panel-bar">
-        <div class="order-filters" role="group" aria-label="Filter by status">
-          <a class="<?php echo $statusFilter === '' ? 'active' : ''; ?>" href="orderManagement.php">All <?php echo count($orders); ?></a>
-          <a class="<?php echo $statusFilter === 'pending' ? 'active' : ''; ?>" href="orderManagement.php?status=pending">Awaiting delivery <?php echo $pendingCount; ?></a>
-          <a class="<?php echo $statusFilter === 'complete' ? 'active' : ''; ?>" href="orderManagement.php?status=complete">Received <?php echo $receivedCount; ?></a>
+      <div><span class="pill <?php echo $pill; ?>"><?php echo $text; ?></span></div>
+      <div class="money">$<?php echo number_format((float) $order['TotalAmount'], 2); ?></div>
+      <div class="row-actions">
+        <?php if ($isPending): ?><a href="receiveOrder.php?orderID=<?php echo $h(urlencode($id)); ?>" class="btn-row primary">Check it in<span class="visually-hidden">, <?php echo $h($id); ?></span></a><?php endif; ?>
+        <?php if ($canOpen): ?>
+        <div class="dropdown">
+          <button type="button" class="btn-row dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">More<span class="visually-hidden"> for <?php echo $h($id); ?></span></button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="<?php echo $get('web'); ?>">See what's in it</a></li>
+            <?php if ($isPending): ?><li><a class="dropdown-item" href="editOrder.php?orderID=<?php echo $h(urlencode($id)); ?>">Change it</a></li><?php endif; ?>
+            <li><a class="dropdown-item" href="<?php echo $get('csv'); ?>">Download as spreadsheet</a></li>
+            <li><a class="dropdown-item" href="<?php echo $get('pdf'); ?>" target="_blank">Open as PDF</a></li>
+            <li><form action="actions/removeOrder.php" method="post" data-confirm="Delete order <?php echo $h($id); ?>? This can't be undone.<?php echo $isPending ? '' : ' Stock that came in stays.'; ?>"><?php echo csrfField(); ?><input type="hidden" name="orderID" value="<?php echo $h($id); ?>"><button class="dropdown-item danger">Delete</button></form></li>
+          </ul>
         </div>
-        <span>Mark an order received to check what arrived and add it to inventory.</span>
+        <?php endif; ?>
       </div>
+    </article>
+    <?php endforeach; ?>
+  </div>
+  <?php echo pager($page, $totalPages, fn($n) => $url(['page' => $n > 1 ? (string) $n : ''])); ?>
+  <p class="order-count"><?php echo $total === 1 ? '1 order' : number_format($total) . ' orders'; ?></p>
+  <?php elseif ($inTotal): ?>
+  <div class="sheet empty-state"><h2><?php echo $find !== '' ? 'Nothing matches' : ($statusFilter === 'pending' ? 'Nothing on the way' : 'Nothing received yet'); ?></h2><a href="orderManagement.php" class="btn btn-secondary">Show every order</a></div>
+  <?php else: ?>
+  <div class="sheet empty-state"><h2>No orders yet</h2><p>Bring in an order file from a supplier, or tick items in your inventory and choose Reorder. Its items join your stock when you check the delivery in.</p><a href="orderImport.php" class="btn">Add an order</a> <a href="searchInventory.php" class="btn btn-secondary">Go to inventory</a></div>
+  <?php endif; ?>
+</main>
 
-      <?php if (!empty($shownOrders)): ?>
-      <div class="table-wrap">
-        <table class="data-table" style="min-width: 760px">
-          <thead>
-            <tr>
-              <th>Order</th>
-              <th>Status</th>
-              <th>Placed</th>
-              <th>Arrival</th>
-              <th class="num">Items</th>
-              <th class="num">Total</th>
-              <th><span class="visually-hidden">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-          <?php foreach ($shownOrders as $i => $order):
-              $id        = htmlspecialchars($order['OrderID']);
-              $isPending = $order['OrderStatus'] === 'pending';
-          ?>
-            <tr>
-              <td class="order-id"><?php echo $id; ?></td>
-              <td>
-                <?php if ($isPending): ?>
-                  <span class="pill pill-watch">Awaiting delivery</span>
-                <?php else: ?>
-                  <span class="pill pill-ok">Received</span>
-                <?php endif; ?>
-              </td>
-              <td><?php echo formatDay($order['OrderDate']); ?></td>
-              <td>
-                <?php if ($isPending): ?>
-                  <?php echo $order['ExpectedDeliveryDate'] ? 'Expected ' . formatDay($order['ExpectedDeliveryDate']) : '<span class="cell-sub">No date set</span>'; ?>
-                <?php else: ?>
-                  <?php echo 'Received ' . formatDay($order['DateCompleted']); ?>
-                <?php endif; ?>
-              </td>
-              <td class="num">
-                <?php echo (int) $order['ItemCount']; ?>
-                <div class="cell-sub"><?php echo number_format((int) $order['Units']); ?> units</div>
-              </td>
-              <td class="num">$<?php echo number_format((float) $order['TotalAmount'], 2); ?></td>
-              <td>
-                <div class="row-actions">
-                  <?php if ($isPending): ?>
-                    <a href="receiveOrder.php?orderID=<?php echo urlencode($order['OrderID']); ?>" class="btn-row primary"><i class="fas fa-check" aria-hidden="true"></i> Mark received</a>
-                    <a href="editOrder.php?orderID=<?php echo urlencode($order['OrderID']); ?>" class="btn-row"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
-                  <?php endif; ?>
-                  <div class="dropdown">
-                    <button type="button" class="btn-icon" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions for <?php echo $id; ?>">
-                      <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                      <li><a class="dropdown-item" href="exportOrder.php?<?php echo htmlspecialchars(http_build_query(['orderID' => $order['OrderID'], 'type' => 'web'])); ?>"><i class="fas fa-eye" aria-hidden="true"></i> View details</a></li>
-                      <li><a class="dropdown-item" href="exportOrder.php?<?php echo htmlspecialchars(http_build_query(['orderID' => $order['OrderID'], 'type' => 'csv'])); ?>"><i class="fas fa-file-csv" aria-hidden="true"></i> Download CSV</a></li>
-                      <li><a class="dropdown-item" href="exportOrder.php?<?php echo htmlspecialchars(http_build_query(['orderID' => $order['OrderID'], 'type' => 'pdf'])); ?>" target="_blank"><i class="fas fa-file-pdf" aria-hidden="true"></i> Download PDF</a></li>
-                      <li><hr class="dropdown-divider"></li>
-                      <li>
-                        <button type="submit" form="delete-<?php echo $i; ?>" class="dropdown-item danger"><i class="fas fa-trash-alt" aria-hidden="true"></i> Delete order</button>
-                      </li>
-                    </ul>
-                  </div>
-                  <form id="delete-<?php echo $i; ?>" action="actions/removeOrder.php" method="post" class="d-none" data-confirm="Delete order <?php echo $id; ?>? This can't be undone.">
-                      <?php echo csrfField(); ?>
-                    <input type="hidden" name="orderID" value="<?php echo $id; ?>">
-                  </form>
-                </div>
-              </td>
-            </tr>
-          <?php endforeach; ?>
-          </tbody>
-        </table>
-      </div>
-      <?php elseif (!empty($orders)): ?>
-        <div class="empty-state">
-          <h2>No orders with that status</h2>
-          <a href="orderManagement.php" class="btn btn-secondary">Show all orders</a>
-        </div>
-      <?php else: ?>
-        <div class="empty-state">
-          <h2>No incoming orders yet</h2>
-          <p>Import an order file from a supplier. Its items join your inventory when you mark it received.</p>
-          <a href="orderImport.php" class="btn btn-primary"><i class="fas fa-file-import" aria-hidden="true"></i> Import order</a>
-        </div>
-      <?php endif; ?>
-    </section>
-  </main>
-
-  <?php include 'includes/flash.php'; ?>
-  <script>
-    // Ask before changing or deleting an order
-    document.querySelectorAll('form[data-confirm]').forEach(function (form) {
-      form.addEventListener('submit', function (e) {
-        if (!window.confirm(form.dataset.confirm)) {
-          e.preventDefault();
-        }
-      });
-    });
-  </script>
-  <?php echo $footer; ?>
+<?php include 'includes/flash.php'; echo ORDER_SCRIPT; ?>
 </body>
 </html>
