@@ -1,0 +1,62 @@
+name: Site
+
+# Checks every pull request, and uploads the site after a merge into main.
+# Nothing is uploaded until the setup in the README ("Automatic uploads") is done.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test
+          MYSQL_DATABASE: investorage
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -ptest" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Every PHP file can be read
+        run: find public -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Every page opens
+        run: |
+          mysql -h 127.0.0.1 -uroot -ptest investorage < schema.sql
+          # shellcheck disable=SC2016
+          printf '<?php $servername="127.0.0.1"; $username="root"; $password="test"; $dbname="investorage";' > public/includes/config.php
+          php -S 127.0.0.1:8080 -t public > server.log 2>&1 &
+          bash tests/pages.sh http://127.0.0.1:8080 || { tail -50 server.log; exit 1; }
+
+  upload:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One upload at a time, and never stopped halfway
+    concurrency:
+      group: upload
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is the live database ready for this version?
+        id: database
+        env:
+          LIVE_DATABASE: ${{ vars.LIVE_DATABASE }}
+        run: bash .github/check-database.sh
+      - name: Upload to the live site
+        if: steps.database.outputs.ready == 'yes'
+        env:
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp > /dev/null
+          bash .github/upload-site.sh
