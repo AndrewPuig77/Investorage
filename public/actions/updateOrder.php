@@ -45,8 +45,6 @@ foreach ($items as $item) {
 
 try {
     $conn->begin_transaction();
-    $totalAmount = 0.0;
-
     $updateLine = $conn->prepare("
         UPDATE OrderItems
         SET SKU = ?, Name = ?, Category = ?, Description = ?, SalesPrice = ?, Stock = ?, Quantity = ?, LowStockWarning = ?, Status = ?
@@ -58,15 +56,14 @@ try {
         $stock           = (int) trim($item['Stock']);
         $lowStockWarning = (int) trim($item['LowStockWarning']);
 
-        $totalAmount += $salesPrice * $stock;
-
         $updateLine->bind_param("ssssdiiisis", $item['SKU'], $item['Name'], $item['Category'], $item['Description'], $salesPrice, $stock, $stock, $lowStockWarning, $item['Status'], $item['id'], $orderID);
         $updateLine->execute();
     }
     $updateLine->close();
 
-    $updateOrder = $conn->prepare("UPDATE Orders SET TotalAmount = ? WHERE OrderID = ?");
-    $updateOrder->bind_param("ds", $totalAmount, $orderID);
+    // From the saved lines, so the total is right whichever of them were sent
+    $updateOrder = $conn->prepare("UPDATE Orders SET TotalAmount = (SELECT COALESCE(SUM(SalesPrice * Quantity), 0) FROM OrderItems WHERE OrderID = ?) WHERE OrderID = ?");
+    $updateOrder->bind_param("ss", $orderID, $orderID);
     $updateOrder->execute();
     $updateOrder->close();
     $conn->commit();
