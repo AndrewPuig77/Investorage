@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The drawn map | Investorage preview</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+:root { --ink: #12373B; --muted: #41666A; --line: #EBD9C6; --surface: #FFFBF4; --field: #6F8E90; --spot: #FFCF3F; --spot-ink: #12373B; --low: #B5301B; --r: 8px; }
+body { background: #FCE4CF; color: var(--ink); font-family: Gabarito, sans-serif; font-size: 1.125rem; }
+.head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 40px; padding: 28px max(24px, 3vw) 8px; }
+h1 { font-size: clamp(2.25rem, 4vw, 3.5rem); line-height: 1; font-weight: 700; }
+.find { flex: 0 1 620px; }
+.find label { font-weight: 500; }
+.find input { display: block; width: 100%; height: 54px; margin-top: 6px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.picks button { min-height: 44px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 22px; background: none; cursor: pointer; }
+.picks button:hover { background: #FFF4E6; }
+.picks button[aria-pressed="true"] { background: #FFCF3F; }
+.answer { min-height: 34px; padding: 0 max(24px, 3vw); font-size: 1.375rem; }
+.scroll { overflow-x: auto; }
+#map { display: block; width: 100%; min-width: 1080px; height: auto; }
+#map text { font-family: Gabarito, sans-serif; }
+.cell { cursor: pointer; }
+.cell .hot { fill: transparent; }
+.cell:hover .hot { fill: rgba(255, 255, 255, .13); }
+.cell:focus { outline: none; } .cell:focus-visible .hot { stroke: #fff; stroke-width: 5; }
+.goods { transition: transform .5s cubic-bezier(.2, 1.4, .4, 1); transform-box: fill-box; transform-origin: 50% 100%; }
+.cell.on .goods { transform: scale(1.12); }
+.cell.on .goods .carton { fill: #FFCF3F; } .cell.on .hot { fill: rgba(255, 207, 63, .28); }
+.dimmed .cell:not(.on) .goods { opacity: .45; } .goods { transition-property: transform, opacity; }
+#truck { transition: transform 1.3s cubic-bezier(.5, 0, .2, 1); } #forks, #mast { transition: transform .8s 1.1s cubic-bezier(.4, 0, .2, 1); }
+#callout { transition: opacity .3s 1.7s; opacity: 0; } .dimmed #callout { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #truck, #forks, #mast, #callout, .goods { transition: none; } }
+.after { background: #12373B; color: #FFFBF4; padding: 88px max(24px, 6vw) 96px; }
+.after > h2 { font-size: clamp(2rem, 4vw, 3rem); font-weight: 700; line-height: 1.05; } .after > p { max-width: 58ch; margin: 14px 0 32px; }
+.app { border-radius: 16px; overflow: hidden; max-width: 1100px; }
+@media (max-width: 800px) { .head { padding: 20px 16px 8px; } .answer { padding: 0 16px 10px; font-size: 1.1875rem; } .find { flex-basis: 100%; } }
+</style>
+</head>
+<body>
+<main>
+<div class="head"><h1>Warehouse map</h1>
+  <div class="find"><label for="q">Find an item or a spot</label><input id="q" type="search" autocomplete="off"><div class="picks" id="picks"></div></div></div>
+<p class="answer" id="answer" role="status"></p>
+<div class="scroll" id="scroll"><svg id="map" viewBox="0 0 1600 800" role="group" aria-label="The warehouse from the side"></svg></div>
+<div class="after"><h2>How it would work in the app</h2><p>The picture is drawn from the racks you set up, with the right number of bays and shelves. Fuller spots show more boxes, and red boxes are low. Pick any box to see what it is.</p><div class="app"></div></div>
+</main>
+<script src="shared.js"></script>
+<script>
+(function () {
+  const svg = document.getElementById('map'), q = document.getElementById('q'), answer = document.getElementById('answer'), picks = document.getElementById('picks'), scroller = document.getElementById('scroll');
+  const FLOOR = 700, BW = 118, SH = 112, RACKS = { A: { x: 76, bays: 4, shelves: 3 }, B: { x: 618, bays: 3, shelves: 3 }, C: { x: 1042, bays: 3, shelves: 4 } };
+  let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, spots = {};
+  const TONES = ['#E2A65A', '#D8934A', '#EDBC78'];
+  let out = `
+    <path d="M0 170L800 34l800 136v630H0z" fill="#2B7A7D"/><path d="M0 170L800 34l800 136v26L800 62 0 196z" fill="#F26A43"/>
+    <g fill="#38898B">${Array.from({ length: 9 }, (_, i) => `<path d="M${i * 200 - 6} 196h12v504h-12z"/>`).join('')}</g>
+    ${[0, 1].map(i => `<path d="M${330 + i * 470 - 120} ${FLOOR}L${330 + i * 470 - 30} 190h60l90 ${FLOOR - 190}z" fill="#FFF3C9" opacity=".1"/><path d="M${330 + i * 470} 110v64" stroke="#12373B" stroke-width="5"/><path d="M${330 + i * 470 - 38} 192q38-40 76 0z" fill="#FFCF3F"/>`).join('')}
+    <path d="M0 ${FLOOR}h1600v100H0z" fill="#1B5054"/><path d="M0 ${FLOOR}h1600v8H0z" fill="#12373B"/><path d="M0 762h1600" stroke="#FFCF3F" stroke-width="6" stroke-dasharray="60 34"/>
+    <path d="M1452 452h120v${FLOOR - 452}h-120z" fill="#FCE4CF" stroke="#12373B" stroke-width="8"/><path d="M1456 456h112v26h-112zM1456 486h112v26h-112zM1456 516h112v26h-112z" fill="#F4EAD9" stroke="#12373B" stroke-width="3"/><text x="1512" y="438" text-anchor="middle" font-size="26" font-weight="700" fill="#FFFBF4">Dock</text>`;
+  for (const [name, R] of Object.entries(RACKS)) {
+    const w = R.bays * BW, top = FLOOR - R.shelves * SH - 24;
+    out += `<path d="M${R.x} ${top}h${w}v${FLOOR - top}h-${w}z" fill="#1F6266"/>`;
+    for (let s = 1; s <= R.shelves; s++) for (let b = 1; b <= R.bays; b++) {
+      const code = `${name}-${b}-${s}`, item = ITEMS.find(i => i.spot === code), x = R.x + (b - 1) * BW, y = FLOOR - 12 - (s - 1) * SH; let g = '';
+      const n = item ? (item.stock <= 3 ? 1 : item.stock < 20 ? 2 : item.stock < 45 ? 3 : 4) : (rnd() > .52 ? 1 + Math.floor(rnd() * 3) : 0);
+      const low = item && item.state === 'Low';
+      for (let k = 0; k < n; k++) { const cw = 43, ch = 35 + (item ? 0 : Math.floor(rnd() * 5)), cx = x + 14 + (k % 2) * 47, cy = y - (k > 1 ? 36 : 0) - ch; g += `<g><rect class="carton" x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="3" fill="${low ? '#E8503A' : TONES[(k + b + s) % 3]}" stroke="#12373B" stroke-width="3"/><path d="M${cx + 17} ${cy + 1.5}h9v${ch - 3}h-9z" fill="#FFF3DC" opacity=".75"/></g>`; }
+      const label = item ? ` tabindex="0" role="button" aria-label="${item.name}, ${item.stock} in ${code}"` : '';
+      out += `<g class="cell"${label} data-code="${code}"><rect class="hot" x="${x + 6}" y="${y - SH + 14}" width="${BW - 8}" height="${SH - 14}" rx="3"/><g class="goods">${g}</g></g><text x="${x + 13}" y="${y + 1}" dy="9" font-size="0">${code}</text>`;
+      spots[code] = { item, x, y, R, s };
+    }
+    for (let s = 0; s < R.shelves; s++) out += `<path d="M${R.x - 4} ${FLOOR - 12 - s * SH}h${w + 12}v12H${R.x - 4}z" fill="#F26A43" stroke="#12373B" stroke-width="2.5"/>`;
+    for (let b = 0; b <= R.bays; b++) out += `<path d="M${R.x + b * BW - 4} ${top}h9v${FLOOR - top}h-9z" fill="#F4EAD9" stroke="#12373B" stroke-width="2.5"/>`;
+    for (let s = 1; s <= R.shelves; s++) out += `<text x="${R.x - 14}" y="${FLOOR - 50 - (s - 1) * SH}" text-anchor="end" font-size="26" font-weight="700" fill="#FFFBF4">${s}</text>`;
+    out += `<rect x="${R.x - 4}" y="${top - 58}" width="124" height="44" rx="8" fill="#12373B"/><text x="${R.x + 58}" y="${top - 26}" text-anchor="middle" font-size="28" font-weight="700" fill="#FFFBF4">Rack ${name}</text>`;
+  }
+  // The forklift faces left; its forks sit at x=0, so moving it to a bay is one translate
+  out += `<g id="truck"><g id="mast"><path d="M106 470h9v236h-9zM124 470h9v236h-9z" fill="#12373B"/></g><path d="M100 560h10v146h-10zM128 560h10v146h-10z" fill="#0B2629"/>
+    <g id="forks"><path d="M0 696h112v9H0zM98 634h14v71H98z" fill="#0B2629"/></g>
+    <path d="M136 640h92q22 0 22 24v38H136z" fill="#FFCF3F" stroke="#12373B" stroke-width="4"/><path d="M150 566h74l16 76M150 566v76" fill="none" stroke="#12373B" stroke-width="7"/>
+    <circle cx="190" cy="598" r="13" fill="#8A4B2F"/><path d="M176 596q0-17 14-17t14 17z" fill="#FFFBF4"/><path d="M174 614h32v30h-32z" fill="#F26A43"/><path d="M178 622l-22 8" stroke="#8A4B2F" stroke-width="7" stroke-linecap="round"/>
+    <g fill="#0B2629"><circle cx="158" cy="704" r="19"/><circle cx="230" cy="704" r="16"/></g><g fill="#F4EAD9"><circle cx="158" cy="704" r="7"/><circle cx="230" cy="704" r="6"/></g></g>
+    <g id="callout" style="pointer-events:none"><rect x="-78" y="-66" width="156" height="60" rx="10" fill="#FFCF3F" stroke="#12373B" stroke-width="4"/><path d="M-14-8L0 14l14-22z" fill="#12373B"/><text id="cText" y="-24" text-anchor="middle" font-size="34" font-weight="700" fill="#12373B"></text></g>`;
+  svg.innerHTML = out;
+  const $ = id => document.getElementById(id), truck = $('truck'), forks = $('forks'), mast = $('mast'), callout = $('callout');
+  let chosen = null;
+  function pick(item) {
+    chosen = item || null; svg.classList.toggle('dimmed', !!item); svg.querySelectorAll('.cell.on').forEach(c => c.classList.remove('on'));
+    [...picks.children].forEach(b => b.setAttribute('aria-pressed', String(!!item && b.dataset.sku === item.sku)));
+    if (!item) { answer.textContent = 'Pick a box, or search for something.'; truck.style.transform = 'translateX(1300px)'; forks.style.transform = mast.style.transform = ''; return; }
+    const s = spots[item.spot], [rack, bay] = item.spot.split('-'), up = (s.s - 1) * SH;
+    svg.querySelector(`[data-code="${item.spot}"]`).classList.add('on');
+    answer.innerHTML = `<b>${item.name}</b>: ${item.stock} on Rack ${rack}, bay ${bay}, shelf ${s.s}${s.s === s.R.shelves ? ' (top)' : ''}`;
+    truck.style.transform = `translateX(${s.x + 14}px)`; forks.style.transform = `translateY(${-up}px)`; mast.style.transform = `translateY(${-Math.max(0, up - 150)}px)`;
+    callout.setAttribute('transform', `translate(${s.x + BW / 2} ${s.y - 98})`); $('cText').textContent = item.spot;
+    const k = svg.clientWidth / 1600; scroller.scrollTo({ left: s.x * k - scroller.clientWidth / 2 + 60, behavior: calm ? 'auto' : 'smooth' });
+  }
+  ['SKU007', 'SKU008', 'SKU002', 'SKU009'].forEach(sku => { const i = ITEMS.find(x => x.sku === sku), b = document.createElement('button'); b.type = 'button'; b.dataset.sku = sku; b.textContent = { SKU007: 'Desk lamp', SKU008: 'Webcam', SKU002: 'Office chair', SKU009: 'Keyboard' }[sku]; b.onclick = () => { q.value = ''; pick(chosen === i ? null : i); }; picks.append(b); });
+  q.addEventListener('input', () => { const s = q.value.trim().toLowerCase(), hit = s && ITEMS.find(i => (i.name + i.sku + i.spot).toLowerCase().includes(s)); pick(hit); if (s && !hit) answer.textContent = 'Nothing here by that name.'; });
+  const go = e => { const c = e.target.closest('.cell'); if (!c) return; q.value = ''; const i = spots[c.dataset.code].item; pick(i); if (!i) answer.textContent = `${c.dataset.code}: nothing recorded in this sample.`; };
+  svg.addEventListener('click', go); svg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
+  pick(null); document.documentElement.dataset.ready = 1;
+})();
+</script>
+</body>
+</html>

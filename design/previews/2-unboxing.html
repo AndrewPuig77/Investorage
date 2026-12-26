@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unboxing | Investorage preview</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+:root { --ink: #1D1206; --muted: #6A5236; --line: #EAD8BD; --surface: #FFFaf0; --spot: #1D1206; --spot-ink: #FFC73A; --low: #B8240A; --r: 12px; }
+body { background: #FF6B3D; color: var(--ink); font-family: "Bricolage Grotesque", sans-serif; }
+#view { position: fixed; inset: 0 0 48px; width: 100%; height: calc(100% - 48px); }
+header { position: absolute; z-index: 3; inset: 0 0 auto; padding: 24px 40px; font-weight: 800; font-size: 1.5rem; }
+.story { position: relative; height: 640vh; }
+.say { position: absolute; left: max(40px, 5vw); width: min(40vw, 600px); }
+.say h1 { font-size: clamp(3.25rem, 7.4vw, 7rem); line-height: .9; font-weight: 800; letter-spacing: -.035em; }
+.say h2 { font-size: clamp(2.5rem, 4.8vw, 4.5rem); line-height: .95; font-weight: 800; letter-spacing: -.03em; }
+.say p { margin-top: 18px; font-size: 1.3125rem; line-height: 1.4; max-width: 32ch; }
+.btn { display: inline-flex; align-items: center; min-height: 56px; margin-top: 26px; padding: 0 28px; border-radius: 28px; background: #1D1206; color: #fff; font-weight: 600; font-size: 1.125rem; text-decoration: none; }
+.btn:hover { background: #3A2712; }
+.name { position: fixed; z-index: 2; left: 0; top: 0; text-align: center; font-weight: 600; line-height: 1.15; opacity: 0; pointer-events: none; white-space: nowrap; }
+.name b { display: block; font-size: 1.5rem; font-weight: 800; }
+.after { position: relative; z-index: 4; background: #FFC73A; padding: 96px max(24px, 6vw) 104px; }
+.after > h2 { font-size: clamp(2.5rem, 5vw, 4.5rem); line-height: .95; font-weight: 800; letter-spacing: -.03em; }
+.after > p { max-width: 54ch; margin: 18px 0 36px; font-size: 1.25rem; }
+.app { border-radius: 28px; overflow: hidden; max-width: 1100px; }
+.app .spot { border-radius: 14px; }
+.no3d #view, .no3d .name { display: none; }
+@media (max-width: 800px) {
+  header { padding: 16px 20px; }
+  .say { left: 20px; right: 20px; width: auto; }
+  .name { font-size: 1rem; } .name b { font-size: 1.125rem; }
+}
+</style>
+</head>
+<body>
+<canvas id="view" aria-hidden="true"></canvas>
+<div id="names" aria-hidden="true"></div>
+<header>Investorage</header>
+<main>
+<div class="story" id="story">
+  <section class="say" style="top: 16vh"><h1>Open the box. Know the count.</h1><p>Free stock tracking for small warehouses.</p><a class="btn" href="#inside">Try the demo</a></section>
+  <section class="say" style="top: 175vh"><h2>A delivery arrives</h2><p>Check it against the order, line by line. The stock is added when you confirm.</p></section>
+  <section class="say" style="top: 335vh"><h2>Everything counted</h2><p>Each item has its own number and its own low-stock warning.</p></section>
+  <section class="say" style="top: 562vh"><h2>And put away</h2><p>Give each item a shelf, then search for it later and see exactly where it is.</p></section>
+</div>
+<div class="after" id="inside">
+  <h2>What's inside the app</h2>
+  <p>Your inventory list in this style. The big type stays on the home page; the list stays calm so it's quick to read.</p>
+  <div class="app"></div>
+</div>
+</main>
+<script src="three.min.js"></script>
+<script src="shared.js"></script>
+<script>
+(function () {
+  const canvas = document.getElementById('view'), story = document.getElementById('story'), names = document.getElementById('names');
+  const stage = makeStage(canvas, { env: .75, exposure: 1.1 });
+  if (!stage) return;
+  const { r, scene } = stage, T = THREE;
+  r.setClearAlpha(0);
+  const cam = new T.PerspectiveCamera(32, 1, .1, 60);
+  const M = (color, rough = .5, metal = 0) => new T.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+  const shadow = m => (m.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }), m);
+  const rb = (w, h, d, m, x = 0, y = 0, z = 0, rad = .03) => { const o = new T.Mesh(new T.RoundedBoxGeometry(w, h, d, 4, Math.min(rad, w / 2.01, h / 2.01, d / 2.01)), m); o.position.set(x, y, z); return o; };
+  const cyl = (a, b, h, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(new T.CylinderGeometry(a, b, h, 40), m); o.position.set(x, y, z); return o; };
+  const group = (...kids) => { const g = new T.Group(); g.add(...kids); return g; };
+  const black = M('#22252B', .35), white = M('#F6F3EC', .4), steel = M('#C9CDD2', .25, .9), teal = M('#0E8C86', .45), yellow = M('#FFC73A', .4), screen = new T.MeshStandardMaterial({ color: '#2C54E8', roughness: .15, emissive: '#1D3BC4', emissiveIntensity: .35 });
+
+  // The six things in the box
+  const keys = []; for (let y = 0; y < 3; y++) for (let x = 0; x < 8; x++) keys.push(rb(.115, .05, .115, (x + y) % 7 === 0 ? yellow : white, -.49 + x * .14, .06, -.14 + y * .14, .02));
+  const keyboard = group(rb(1.2, .08, .5, black), ...keys); 
+  const monitor = group(rb(1.2, .74, .06, black, 0, .22), rb(1.12, .66, .02, screen, 0, .22, .035, .01), cyl(.045, .045, .3, steel, 0, -.28, -.02), rb(.5, .035, .32, steel, 0, -.43));
+  const shade = new T.Mesh(new T.CylinderGeometry(.13, .3, .3, 40, 1, true), M('#0E8C86', .45)); shade.material.side = 2; shade.position.set(.26, .37, 0); shade.rotation.z = .35;
+  const arm = cyl(.022, .022, .86, steel, 0, 0); arm.rotation.z = -.3; const bulb = new T.Mesh(new T.SphereGeometry(.1, 24, 16), new T.MeshStandardMaterial({ color: '#FFF1C4', emissive: '#FFD978', emissiveIntensity: 1.2 })); bulb.position.set(.23, .3, 0);
+  const lamp = group(cyl(.24, .26, .06, teal, -.13, -.43), arm, shade, bulb);
+  const ball = new T.Mesh(new T.SphereGeometry(.3, 40, 28), white); ball.scale.set(.72, .5, 1.05);
+  const mouse = group(ball, rb(.05, .07, .13, black, 0, .13, -.14, .02));
+  const lid = group(rb(1.05, .68, .035, steel, 0, .34), rb(.99, .62, .012, screen, 0, .34, .02, .005)); lid.position.set(0, -.2, -.32); lid.rotation.x = -.25;
+  const laptop = group(rb(1.05, .045, .7, steel, 0, -.22), rb(.9, .012, .32, black, 0, -.196, -.1, .005), lid);
+  const lens = cyl(.12, .12, .06, black, 0, .06, .16); lens.rotation.x = Math.PI / 2; const glass = cyl(.07, .07, .07, screen, 0, .06, .165); glass.rotation.x = Math.PI / 2;
+  const webcam = group(rb(.72, .28, .28, black, 0, .06, 0, .13), lens, glass, rb(.26, .22, .2, steel, 0, -.18, -.02));
+  // [model, name, count, tilt x, tilt y]
+  const things = [[laptop, 'Laptop', 25, .12, -.35], [monitor, 'Monitor', 8, 0, -.25], [lamp, 'Desk lamp', 60, 0, .2], [keyboard, 'Keyboard', 40, .75, .15], [mouse, 'Mouse', 100, .5, -.5], [webcam, 'Webcam', 3, 0, .3]];
+  things.forEach(([m, name, n]) => { shadow(m); scene.add(m); const d = document.createElement('div'); d.className = 'name'; d.innerHTML = `<b>${n}</b>${name}`; names.append(d); m.userData.tag = d; });
+
+  // The box: floor, four walls, four hinged flaps
+  const W = 2.1, H = 1.5, D = 1.6, K = .05, side = new T.MeshStandardMaterial({ map: cardboard('#D09C63', '#E6C592'), roughness: .85 }), plain = M('#C8935A', .9), inner = M('#A87542', .95);
+  const box = new T.Group(), flaps = [];
+  const wall = (w, h, d, x, y, z, m) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); box.add(o); };
+  wall(W, K, D, 0, -H / 2, 0, inner); wall(W, H, K, 0, 0, D / 2, side); wall(W, H, K, 0, 0, -D / 2, plain); wall(K, H, D, W / 2, 0, 0, plain); wall(K, H, D, -W / 2, 0, 0, plain);
+  const flap = (w, d, x, z, axis, dir, off) => { const h = new T.Group(); h.position.set(x, H / 2 + off, z); const o = new T.Mesh(new T.BoxGeometry(w, K * .8, d), plain); o.position.set(axis === 'z' ? dir * w / 2 : 0, 0, axis === 'x' ? dir * d / 2 : 0); h.add(o); box.add(h); flaps.push([h, axis, dir]); };
+  flap(W, D / 2, 0, D / 2, 'x', -1, .045); flap(W, D / 2, 0, -D / 2, 'x', 1, .045); flap(W / 2.4, D, -W / 2, 0, 'z', 1, 0); flap(W / 2.4, D, W / 2, 0, 'z', -1, 0);
+  shadow(box); scene.add(box);
+
+  // The rack that rises to meet them
+  const rack = new T.Group(), blue = M('#1C3F94', .4), beam = M('#F7F1E3', .5), CW = 1.62, CH = 1.55;
+  for (const x of [-1.5, 1.5]) for (const z of [-.5, .5]) rack.add(rb(.09, CH * 2 + .5, .09, blue, x * CW, .1, z));
+  for (const y of [0, 1]) { rack.add(rb(CW * 3, .1, .07, beam, 0, y * CH - CH + .1, .5), rb(CW * 3, .1, .07, beam, 0, y * CH - CH + .1, -.5), rb(CW * 3, .03, .96, M('#E8DEC8', .7), 0, y * CH - CH + .13, 0)); }
+  shadow(rack); scene.add(rack);
+  const rest = [.38, .62, .63, .3, .3, .45]; // how high each thing stands above its shelf
+
+  const ground = new T.Mesh(new T.PlaneGeometry(40, 40), new T.ShadowMaterial({ opacity: .22 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -1.72; ground.receiveShadow = true; scene.add(ground);
+  const key = new T.DirectionalLight('#FFF0DC', 3); key.position.set(-3.5, 7, 5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 20 }); key.shadow.normalBias = .03; key.shadow.radius = 5; scene.add(key);
+
+  const colours = [[0, '#FF6B3D'], [.3, '#FF6B3D'], [.5, '#FFC73A'], [.72, '#FFC73A'], [.9, '#7FC8F0'], [1, '#7FC8F0']].map(([a, c]) => [a, new T.Color(c)]);
+  const says = [...document.querySelectorAll('.say')], bg = new T.Color(), v = new T.Vector3();
+  let p = storyProgress(story), narrow = false;
+  function size() { const w = canvas.clientWidth, h = canvas.clientHeight; r.setSize(w, h, false); cam.aspect = w / h; narrow = w < 800 || w < h; cam.position.set(0, 1.1, narrow ? 19.5 : 10.4); cam.lookAt(0, narrow ? 2.3 : 0, 0); 
+    // Leave room for the words: beside the scene on a wide screen, above it on a phone
+    if (narrow) cam.clearViewOffset(); else cam.setViewOffset(w, h, -w * .2, 0, w, h); cam.updateProjectionMatrix(); }
+  addEventListener('resize', size); size();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (story.getBoundingClientRect().bottom < 0) { [...names.children].forEach(n => n.style.opacity = 0); return; }
+    const goal = storyProgress(story); p = calm ? goal : mix(p, goal, .09);
+    const time = calm ? 0 : now / 1000 || 0;
+    let i = colours.findIndex(c => c[0] >= p); i = Math.max(1, i < 0 ? colours.length - 1 : i);
+    bg.copy(colours[i - 1][1]).lerp(colours[i][1], span(p, colours[i - 1][0], colours[i][0])); document.body.style.backgroundColor = '#' + bg.getHexString();
+
+    const open = ease(span(p, .12, .26)), gone = ease(span(p, .5, .64)), stand = ease(span(p, .68, .84));
+    box.rotation.y = -.55 + p * 1.6 + Math.sin(time * .5) * .06; box.position.set(0, -.92 - gone * 7, 0); box.scale.setScalar(1 + (1 - span(p, 0, .14)) * .18); box.visible = gone < 1;
+    flaps.forEach(([h, axis, dir], n) => { const t = ease(clamp01(open * 1.5 - (n < 2 ? 0 : .4))); h.rotation[axis] = (axis === 'x' ? -dir : dir) * -1 * t * -3.7 * (axis === 'x' ? -1 : 1) * -1; });
+    rack.position.y = mix(-9, .1, stand); rack.visible = stand > 0;
+    things.forEach(([m, , , tx, ty], n) => {
+      const out = ease(span(p, .24 + n * .025, .4 + n * .025)), col = n % 3 - 1, row = n < 3 ? 1 : 0;
+      const gx = col * CW * mix(1.05, 1, stand), floatY = row * 1.75 - .55 + Math.sin(time * 1.1 + n * 1.7) * .07, shelfY = row * CH - CH + .25 + rest[n];
+      m.position.set(mix(col * .3, gx, out), mix(-1, mix(floatY, shelfY, stand), out) + Math.sin(out * Math.PI) * .9, mix(0, mix(.5, 0, stand), out));
+      m.scale.setScalar(mix(.45, 1, out)); m.visible = out > .001;
+      m.rotation.set(mix(tx + Math.sin(time * .7 + n) * .06, n === 3 ? .45 : 0, stand), mix((1 - out) * 4 + ty + Math.sin(time * .5 + n * 2) * .16, ty * .5, stand), 0);
+      const tag = m.userData.tag, w = canvas.clientWidth, h = canvas.clientHeight; v.copy(m.position); v.y = mix(v.y - .62, row * CH - CH + .02, stand); v.z = .56; v.project(cam);
+      tag.style.opacity = span(out, .85, 1) * (1 - span(p, .64, .7) + span(p, .84, .9)); tag.style.transform = `translate(${(v.x + 1) / 2 * w}px, ${(1 - v.y) / 2 * h}px) translate(-50%, 0)`;
+    });
+    // On a phone the words sit above the scene, so they fade in once they are clear of it
+    says.forEach(s => s.style.opacity = narrow ? 1 - span(s.getBoundingClientRect().top / innerHeight, .27, .42) : 1);
+    r.render(scene, cam);
+  }
+  frame(0); document.documentElement.dataset.ready = 1;
+})();
+</script>
+</body>
+</html>

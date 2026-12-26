@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Check the delivery | Investorage preview</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="look.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+.lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto 130px; gap: 12px 28px; align-items: center; padding: 20px 24px; border-bottom: 1px solid var(--line); } .lines li:last-child { border: 0; } .lines h2 { font-size: 1.125rem; letter-spacing: -.01em; }
+.lines .state { justify-self: end; } .done { position: sticky; bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 20px; padding: 18px 24px; border-radius: var(--r2); background: var(--ink); color: var(--bg); } .done p { font-size: 1.125rem; font-weight: 500; } .done .btn { background: var(--hot); color: var(--hot-ink); border-color: var(--hot); margin-right: 0; }
+.back { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 860px) { .lines li { grid-template-columns: minmax(0, 1fr) auto; padding: 16px; } .lines li > :first-child { grid-column: 1 / -1; } .done { bottom: 76px; padding: 14px 16px; } .done .btn { width: 100%; margin: 0; } }
+</style>
+</head>
+<body data-page="orders">
+<main class="page"><div class="page-in"><a class="back" href="orders.html">Orders</a><div class="head"><div><h1>Check the delivery</h1><p>Count each line and change the number if it's different.</p></div></div>
+  <ul class="sheet lines" id="lines"></ul>
+  <div class="done"><p id="sum" role="status"></p><button class="btn main" id="ok">Add to stock</button></div>
+</div></main>
+<script src="site.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id); if (db.received) { location.replace('orders.html'); return; }
+  $('lines').innerHTML = db.delivery.map((d, i) => `<li><div><h2>${esc(d.name)}</h2><p class="muted">${d.sku}, ${d.due} ordered</p></div><div class="stepper"><button type="button" data-i="${i}" data-by="-1" aria-label="One less ${esc(d.name)}">&minus;</button><input type="number" min="0" value="${d.due}" data-n="${i}" aria-label="${esc(d.name)} arrived"><button type="button" data-i="${i}" data-by="1" aria-label="One more ${esc(d.name)}">+</button></div><span class="state"></span></li>`).join('');
+  const fields = [...document.querySelectorAll('[data-n]')], count = f => f.value === '' ? NaN : Math.floor(+f.value);
+  function sum() { let off = 0, all = 0, bad = false; fields.forEach((f, i) => { const n = count(f), diff = n - db.delivery[i].due, s = f.closest('li').querySelector('.state'); if (!(n >= 0)) { bad = true; s.className = 'state low'; s.textContent = 'Enter a count'; return; } all += n; if (diff) off++; s.className = 'state ' + (diff < 0 ? 'low' : diff ? 'near' : 'ok'); s.textContent = diff < 0 ? `${-diff} missing` : diff ? `${diff} extra` : 'All here'; }); $('sum').textContent = bad ? 'One line still needs a count' : `${all} units${off ? `, ${off} ${off > 1 ? 'lines differ' : 'line differs'}` : ', all as ordered'}`; $('ok').disabled = bad; }
+  $('lines').addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (!b) return; const f = fields[b.dataset.i]; f.value = Math.max(0, (count(f) || 0) + +b.dataset.by); sum(); }); $('lines').addEventListener('input', sum);
+  $('ok').onclick = () => change(`${units(fields.reduce((a, f) => a + count(f), 0))} added to stock. Now put them away.`, () => { db.delivery.forEach((d, i) => { const n = count(fields[i]); if (n) db.items.push({ sku: d.sku, name: d.name, cat: d.cat, price: d.cost, stock: n, warn: d.warn, spots: {} }); }); db.received = true; db.log.unshift(['Received', db.delivery.map((d, i) => `${count(fields[i])} ${d.name}`).join(', ')]); }, 'map.html');
+  sum();
+})();
+</script>
+</body>
+</html>

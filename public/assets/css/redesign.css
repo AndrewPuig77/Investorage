@@ -1,0 +1,108 @@
+/* The new look, page by page: add class="rd" to <body> to opt in.
+   Idea: warehouse signage. Big counts on shelf tickets, a calm pale
+   floor, and colour used only to say what is right, short or missing.
+   The colours follow app.css; --green is the main ink here. */
+body.rd {
+  --floor: #fff;
+  --surface: #fff;
+  --ink: #17191C;
+  --ink-2: #5A6169;
+  --line: #E2E5E8;
+  --green: #17191C;
+  --green-tint: #F4F5F6;
+  --amber: #7A4B00;
+  --amber-tint: #FFF0CC;
+  --red: #B42318;
+  --red-tint: #FDE8E5;
+  --blue: #1D4C86;
+  --blue-tint: #D7E4F5;
+  background: var(--floor);
+  color: var(--ink);
+  font-family: "Instrument Sans", system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+.rd :focus-visible { outline: 3px solid #17191C; outline-offset: 2px; }
+
+.rd h1 { margin: 0; font-family: inherit; font-size: 2.125rem; font-weight: 600; line-height: 1.15; }
+.rd a.rd-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--green); font-weight: 600; }
+.rd-page { max-width: 1180px; padding: 20px 40px 56px; }
+.rd-facts { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 10px 0 24px; color: var(--ink-2); }
+.rd-facts span { overflow-wrap: anywhere; }
+.rd-facts b { color: var(--ink); font-weight: 600; }
+
+.rd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border: 2px solid var(--green); border-radius: 6px; background: transparent; color: var(--green); font: 600 1.0625rem/1.2 "Instrument Sans", sans-serif; }
+.rd-btn:hover { background: var(--green-tint); color: var(--green); }
+.rd-btn.solid { background: var(--green); color: #fff; }
+.rd-btn.solid:hover { background: #34383D; }
+.rd-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--green); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Delivery check */
+.check-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+.lines { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--ink); }
+.line { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 8px 24px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--line); }
+
+/* The shelf ticket: punched hole, the ordered count, and the verdict */
+.ticket { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 104px; justify-content: flex-end; padding: 20px 8px 8px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-2); text-align: center; }
+.ticket::before { content: ""; position: absolute; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--floor); box-shadow: inset 0 0 0 1px var(--line); }
+.ticket b { font: 700 2.5rem/1 "Instrument Sans", sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ticket.long b { font-size: 1.75rem; }
+.ticket span { font-size: 0.9375rem; font-weight: 600; }
+.line[data-state="ok"] .ticket { background: #17693B; border-color: #17693B; color: #fff; }
+.line[data-state="ok"] .ticket b { color: #fff; }
+.line[data-state="short"] .ticket { background: var(--amber-tint); border-color: #DDB35A; color: var(--amber); }
+.line[data-state="missing"] .ticket, .line[data-state="bad"] .ticket { background: var(--red-tint); border-color: #DB9A92; color: var(--red); }
+.line[data-state="extra"] .ticket { background: var(--blue-tint); border-color: #93B2DA; color: var(--blue); }
+
+.line h2 { margin: 0; font-family: inherit; font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
+.line .sku { color: var(--ink-2); }
+.line .cost { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--ink-2); }
+.line .cost-edit { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.line .cost-edit[hidden] { display: none; }
+.line .act { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 208px; }
+.rd-step { display: grid; grid-template-columns: 48px 1fr 48px; }
+.rd-step button { border: 1px solid #868E96; background: var(--surface); color: var(--ink); font-size: 1.375rem; line-height: 1; }
+.rd-step button:first-child { border-radius: 6px 0 0 6px; }
+.rd-step button:last-child { border-radius: 0 6px 6px 0; }
+.rd-step button:hover { background: var(--green-tint); }
+.rd input[type="number"] { width: 100%; min-height: 48px; border: 1px solid #868E96; border-radius: 6px; background: #fff; color: var(--ink); font: 600 1.25rem/1 "Instrument Sans", sans-serif; text-align: center; appearance: textfield; }
+.rd input[type="number"]::-webkit-inner-spin-button { appearance: none; }
+.rd-step input[type="number"] { border-radius: 0; border-width: 1px 0; }
+.rd .cost-edit input[type="number"] { width: 120px; min-height: 44px; }
+
+.docket { position: sticky; top: 24px; padding: 20px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
+.docket h2 { margin: 0 0 12px; font-family: inherit; font-size: 1.25rem; font-weight: 600; }
+.docket progress { display: block; width: 100%; height: 8px; margin-bottom: 16px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); accent-color: var(--green); }
+.docket progress::-webkit-progress-bar { background: var(--line); }
+.docket progress::-webkit-progress-value { background: var(--green); }
+.docket progress::-moz-progress-bar { background: var(--green); }
+.docket dl { margin: 0 0 16px; }
+.docket dl div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.docket dt { font-weight: 400; color: var(--ink-2); }
+.docket dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.docket .diff { border-top: 1px solid var(--line); }
+.docket ul { margin: 0 0 16px; padding: 0; list-style: none; }
+.docket li { padding: 4px 0; }
+.docket li.short { color: var(--amber); } .docket li.missing, .docket li.bad { color: var(--red); } .docket li.extra, .docket li.cost { color: var(--blue); }
+.docket .rd-btn { width: 100%; }
+.docket .rd-btn + .rd-btn { margin-top: 8px; }
+.docket .msg { margin: 12px 0 0; color: var(--red); font-weight: 600; }
+
+@media (max-width: 1199.98px) {
+  .check-layout { grid-template-columns: minmax(0, 1fr); }
+  .docket { position: static; }
+}
+@media (max-width: 767.98px) {
+  .rd-page { padding: 8px 16px 40px; }
+  .rd h1 { font-size: 2.25rem; }
+  .line { grid-template-columns: 88px minmax(0, 1fr); gap: 12px 16px; padding: 16px 0; }
+  .ticket { min-height: 96px; }
+  .line .act { grid-column: 1 / -1; width: auto; display: grid; grid-template-columns: 1fr 1fr; }
+}
+
+/* Shared form pieces */
+.rd h2 { font-family: inherit; font-size: 1.25rem; font-weight: 600; margin: 0 0 12px; }
+.rd main input[type="text"], .rd main input[type="search"], .rd main select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid #868E96; border-radius: 6px; background: #fff; color: var(--ink); font: 400 1.0625rem/1.2 "Instrument Sans", sans-serif; }
+.rd main input::placeholder { color: #5A6169; }
+.rd main a:not([class]) { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.rd-link.danger { color: var(--red); }

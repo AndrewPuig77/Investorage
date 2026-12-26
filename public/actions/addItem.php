@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/inventoryReturn.php';
+include '../includes/orderRules.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -27,6 +28,7 @@ $name            = $field('Name');
 $category        = $field('Category');
 $description     = $field('Description');
 $price           = $field('SalesPrice');
+$cost            = $field('CostPrice');
 $stock           = $field('Stock');
 $lowStockWarning = $field('LowStockWarning');
 $status          = $_POST['Status'] ?? '';
@@ -41,17 +43,26 @@ if ($sku === '' || strlen($sku) > 50) {
 if ($name === '') {
     backToList($returnQuery, 'error', 'Enter a product name.', $retry);
 }
+if (mb_strlen($name) > 255 || mb_strlen($category) > 100) {
+    backToList($returnQuery, 'error', 'That name or category is too long.', $retry);
+}
 if ($category === '') {
     backToList($returnQuery, 'error', 'Enter a category.', $retry);
 }
 if (!is_numeric($price) || $price < 0) {
-    backToList($returnQuery, 'error', 'Price must be a number, 0 or more.', $retry);
+    backToList($returnQuery, 'error', 'Selling price must be a number, 0 or more.', $retry);
+}
+if ($cost !== '' && (!is_numeric($cost) || $cost < 0)) {
+    backToList($returnQuery, 'error', 'Cost must be a number, 0 or more, or left empty.', $retry);
 }
 if (!ctype_digit($stock)) {
     backToList($returnQuery, 'error', 'Stock must be a whole number, 0 or more.', $retry);
 }
 if (!ctype_digit($lowStockWarning)) {
     backToList($returnQuery, 'error', 'Warning level must be a whole number, 0 or more.', $retry);
+}
+if (orderLineProblem($price, $stock, $lowStockWarning) !== null || ($cost !== '' && orderLineProblem($cost, 0, 0) !== null)) {
+    backToList($returnQuery, 'error', 'One of those numbers is too big.', $retry);
 }
 if (!in_array($status, $allowedStatuses, true)) {
     backToList($returnQuery, 'error', 'Pick a status from the list.', $retry);
@@ -69,13 +80,14 @@ try {
     }
 
     $priceValue = (float) $price;
+    $costValue  = $cost === '' ? null : (float) $cost;
     $stockValue = (int) $stock;
     $lowValue   = (int) $lowStockWarning;
     $insert = $conn->prepare("
-        INSERT INTO Inventory (SKU, Name, Category, Description, SalesPrice, Stock, LowStockWarning, Status, GroupID, User_Id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO Inventory (SKU, Name, Category, Description, SalesPrice, CostPrice, Stock, LowStockWarning, Status, GroupID, User_Id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
-    $insert->bind_param("ssssdiisii", $sku, $name, $category, $description, $priceValue, $stockValue, $lowValue, $status, $GroupID, $User_Id);
+    $insert->bind_param("ssssddiisii", $sku, $name, $category, $description, $priceValue, $costValue, $stockValue, $lowValue, $status, $GroupID, $User_Id);
     $insert->execute();
     $insert->close();
 

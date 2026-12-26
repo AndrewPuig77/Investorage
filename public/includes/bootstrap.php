@@ -18,11 +18,11 @@ function plainPage($status, $title, $text) {
     }
     echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<title>' . htmlspecialchars($title) . ' | Investorage</title></head>'
-        . '<body style="margin:0;padding:48px 24px;background:#0E1116;color:#E6E9EE;font-family:Inter,system-ui,sans-serif">'
+        . '<body style="margin:0;padding:48px 24px;background:#fff;color:#17191C;font-family:system-ui,sans-serif">'
         . '<main style="max-width:520px"><h1 style="font-size:1.5rem;margin:0 0 12px">' . htmlspecialchars($title) . '</h1>'
-        . '<p style="color:#9AA4B2;line-height:1.6">' . htmlspecialchars($text) . '</p>'
-        . '<p><a style="color:#6EA8DE" href="javascript:history.back()">Go back</a> &middot; '
-        . '<a style="color:#6EA8DE" href="' . $appRoot . 'activeHome.php">Dashboard</a></p></main></body></html>';
+        . '<p style="color:#5A6169;line-height:1.6">' . htmlspecialchars($text) . '</p>'
+        . '<p><a style="color:#17191C" href="javascript:history.back()">Go back</a> &middot; '
+        . '<a style="color:#17191C" href="' . $appRoot . 'activeHome.php">Dashboard</a></p></main></body></html>';
     exit();
 }
 
@@ -59,6 +59,11 @@ if (!headers_sent()) {
 // CSRF: every form post must carry this session's token
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+// For order numbers and the like. uniqid() is only the time, so two people could get the same one.
+function randomCode($bytes = 6) {
+    return bin2hex(random_bytes($bytes));
 }
 
 function csrfField() {

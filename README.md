@@ -31,6 +31,11 @@ A comprehensive web-based inventory management platform designed for small-to-me
 - **Bulk Operations** - Select and manage multiple items simultaneously
 - **Stock Level Indicators** - Visual progress bars and color-coded status badges
 
+###  **Warehouse Map**
+- **Your real site in 3D** - Several buildings, racks of any size, open areas and named zones
+- **Find anything** - Search by name, SKU or spot, and its shelf lights up in whichever building it's in
+- **Draw it once** - Real sizes in feet or metres, and whole rows of racks added at once
+
 ###  **Order Processing & Workflow**
 - **Multi-Format Import** - Support for CSV, JSON, and Excel files
 - **Smart Validation** - Real-time error detection with detailed feedback
@@ -47,7 +52,7 @@ A comprehensive web-based inventory management platform designed for small-to-me
 
 ###  **Modern User Experience**
 - **Responsive Design** - Works perfectly on desktop, tablet, and mobile
-- **Dark Theme UI** - Modern, professional interface with smooth animations
+- **Clean, light interface** - One clear main action per page, with small 3D details
 - **Progressive Enhancement** - JavaScript-enhanced UX with graceful degradation
 - **Real-Time Updates** - Live notifications and status updates
 - **Intuitive Navigation** - User-friendly interface with contextual help
@@ -88,7 +93,7 @@ A comprehensive web-based inventory management platform designed for small-to-me
 
 3. **Remove Items**
    - Bulk selection with search filtering
-   - Confirmation dialogs with undo protection
+   - Undo after adjusting, editing or removing, bulk changes included
    - Complete audit trail maintenance
 
 ###  **Order Processing**
@@ -121,6 +126,8 @@ A comprehensive web-based inventory management platform designed for small-to-me
 ├── Inventory (Core Product Data)
 ├── Orders & OrderItems (Import Management)
 ├── ExportOrders & ExportOrderItems (Export Management)
+├── Buildings, Areas & Spots (Warehouse Map, in centimetres)
+├── SpotStock (What Is in Each Spot)
 └── inventory_log (Audit Trail)
 ```
 
@@ -137,7 +144,8 @@ investorage/
 │   │   ├──  connection.php     #   Opens the database connection
 │   │   ├──  config.example.php #   Template for config.php (database login)
 │   │   ├──  indexElements.php  #   Shared <head>, theme, sidebar and footer
-│   │   ├──  dashboardCard.php  #   Dashboard panels
+│   │   ├──  dashboardData.php  #   What the dashboard shows
+│   │   ├──  spots.php          #   Buildings, racks and the stock in each spot
 │   │   └──  addInventoryLogic.php
 │   ├──  assets/images/         # Logos and pictures
 │   └──  lib/fpdf/              # Third-party PDF library
@@ -150,6 +158,7 @@ investorage/
 1. Create a MySQL database and import `schema.sql` into it (phpMyAdmin → Import).
 2. In `public/includes/`, copy `config.example.php` to `config.php` and fill in your database host, user, password and name. `config.php` is in `.gitignore`, so it is never committed.
 3. Upload the **contents** of `public/` to your host's web root (e.g. `htdocs`), or point XAMPP at it locally.
+   Updating an existing site? Run any new files in `migrations/` on your database first.
 4. Open `index.php` and click **Try Demo** to fill a sample warehouse.
 
 ---

@@ -2,6 +2,8 @@
 // removeItems.php - removes one item (row/edit panel) or the ticked items from the inventory page
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
+include '../includes/spots.php';
+include '../includes/undo.php';
 include '../includes/inventoryReturn.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
@@ -12,8 +14,8 @@ $User_Id     = $_SESSION["userID"];
 $GroupID     = $_SESSION["GroupID"];
 $returnQuery = $_POST['return'] ?? '';
 
-function backToList($returnQuery, $key, $text) {
-    header("Location: " . inventoryListUrl($returnQuery, $key, $text));
+function backToList($returnQuery, $key, $text, array $extra = []) {
+    header("Location: " . inventoryListUrl($returnQuery, $key, $text, $extra));
     exit();
 }
 
@@ -32,9 +34,10 @@ if (empty($skus)) {
 }
 
 $removedNames = [];
+$removed = [];
 try {
     $conn->begin_transaction();
-    $getItem = $conn->prepare("SELECT Name, Stock FROM Inventory WHERE SKU = ? AND GroupID = ?");
+    $getItem = $conn->prepare("SELECT InventoryID, Name, Stock FROM Inventory WHERE SKU = ? AND GroupID = ? FOR UPDATE");
     $delItem = $conn->prepare("DELETE FROM Inventory WHERE SKU = ? AND GroupID = ?");
     $logItem = $conn->prepare("INSERT INTO inventory_log (SKU, ChangeType, OldValue, NewValue, CreatedAt, User_Id) VALUES (?, 'removeSelected', ?, 'Item fully deleted', NOW(), ?)");
 
@@ -45,14 +48,17 @@ try {
         if (!$item) {
             continue;
         }
+        $before = itemState($conn, $item['InventoryID'], $GroupID);
 
         $delItem->bind_param("si", $sku, $GroupID);
         $delItem->execute();
+        trimSpots($conn, $item['InventoryID'], 0);
         if ($delItem->affected_rows > 0) {
             $oldValue = "Removed item: {$item['Name']}, stock={$item['Stock']}";
             $logItem->bind_param("ssi", $sku, $oldValue, $User_Id);
             $logItem->execute();
             $removedNames[] = $item['Name'];
+            $removed[] = ['before' => $before, 'after' => null];
         }
     }
 
@@ -72,4 +78,4 @@ $count = count($removedNames);
 if ($count === 0) {
     backToList($returnQuery, 'error', 'Those items were already removed.');
 }
-backToList($returnQuery, 'message', $count === 1 ? "Removed {$removedNames[0]}." : "Removed $count items.");
+backToList($returnQuery, 'message', $count === 1 ? "Removed {$removedNames[0]}." : "Removed $count items.", ['undo' => rememberUndo($GroupID, $removed)]);

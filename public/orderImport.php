@@ -67,7 +67,7 @@ if (!isset($_SESSION["userID"])) {
       gap: 8px;
       min-height: 150px;
       padding: 20px;
-      border: 2px dashed #3A4352;
+      border: 2px dashed var(--ink);
       border-radius: 12px;
       text-align: center;
       color: var(--text-secondary);
@@ -78,7 +78,7 @@ if (!isset($_SESSION["userID"])) {
     .drop-zone:focus-visible,
     .drop-zone.dragover {
       border-color: var(--primary-color);
-      background: rgba(110,168,222,.06);
+      background: var(--raise);
       outline: none;
     }
 
@@ -100,7 +100,7 @@ if (!isset($_SESSION["userID"])) {
 
     .inline-error {
       font-size: 0.8125rem;
-      color: #F5999B;
+      color: var(--red);
     }
 
     .summary-row {
@@ -123,7 +123,7 @@ if (!isset($_SESSION["userID"])) {
     }
 
     .problem {
-      color: #F5999B;
+      color: var(--red);
       font-size: 0.8125rem;
     }
 
@@ -192,7 +192,7 @@ if (!isset($_SESSION["userID"])) {
       <section class="panel step" aria-labelledby="step1">
         <div class="step-head"><span class="step-num">1</span><h2 class="panel-title" id="step1">Get the template</h2></div>
         <p>Fill in one row per product. The CSV template also opens in Excel or Google Sheets; save it as CSV.</p>
-        <p class="columns-list">Columns: SKU, Name, Category, Description, SalesPrice, Stock (quantity ordered), LowStockWarning, Status. Optional: OrderID, to use your own order number.</p>
+        <p class="columns-list">Columns: SKU, Name, Category, Description, SalesPrice (what you pay per unit on this order), Stock (quantity ordered), LowStockWarning, Status. Optional: OrderID, to use your own order number.</p>
         <div class="d-flex flex-wrap gap-2">
           <button type="button" class="btn-row" onclick="downloadCSVTemplate()"><i class="fas fa-file-csv" aria-hidden="true"></i> CSV template</button>
           <button type="button" class="btn-row" onclick="downloadJSONTemplate()"><i class="fas fa-file-code" aria-hidden="true"></i> JSON template</button>
@@ -233,10 +233,6 @@ if (!isset($_SESSION["userID"])) {
           <label class="form-check-label" for="skipDuplicates">Skip SKUs that appear twice in the file</label>
         </div>
         <div class="form-check">
-          <input class="form-check-input" type="checkbox" id="validateStock" checked>
-          <label class="form-check-label" for="validateStock">Reject negative quantities</label>
-        </div>
-        <div class="form-check">
           <input class="form-check-input" type="checkbox" id="autoGenerateOrderID" checked>
           <label class="form-check-label" for="autoGenerateOrderID">Create an order ID if the file has none</label>
         </div>
@@ -258,7 +254,7 @@ if (!isset($_SESSION["userID"])) {
 
     <!-- Results -->
     <section id="resultsSection" class="panel d-none" aria-live="polite">
-      <div class="panel-bar"><h2 class="panel-title"><i class="fas fa-check-circle" style="color: #6FD3A1" aria-hidden="true"></i> Order imported</h2></div>
+      <div class="panel-bar"><h2 class="panel-title"><i class="fas fa-check-circle" style="color: var(--green)" aria-hidden="true"></i> Order imported</h2></div>
       <div class="panel-pad d-flex flex-column gap-3">
         <div id="resultsSummary" class="stat-tiles"></div>
         <div id="resultsDetails"></div>
@@ -370,6 +366,10 @@ if (!isset($_SESSION["userID"])) {
     return data;
   }
 
+  function isWhole(value) {
+    return /^\d+$/.test(String(value).trim());
+  }
+
   function validateAndPreview() {
     validItems = [];
     invalidItems = [];
@@ -381,11 +381,11 @@ if (!isset($_SESSION["userID"])) {
       const errors = [];
       const missing = requiredFields.filter(function (field) { return !item[field] || item[field].toString().trim() === ''; });
       if (missing.length) errors.push('Missing ' + missing.join(', '));
-      if (item.SalesPrice && isNaN(parseFloat(item.SalesPrice))) errors.push('SalesPrice must be a number');
-      if (item.Stock && isNaN(parseInt(item.Stock))) errors.push('Stock must be a whole number');
-      if (item.LowStockWarning && isNaN(parseInt(item.LowStockWarning))) errors.push('LowStockWarning must be a whole number');
+      // Same rules as includes/orderRules.php, which has the final say
+      if (item.SalesPrice && !(String(item.SalesPrice).trim() !== '' && Number(item.SalesPrice) >= 0)) errors.push('SalesPrice must be a number, 0 or more');
+      if (item.Stock && !isWhole(item.Stock)) errors.push('Stock must be a whole number, 0 or more');
+      if (item.LowStockWarning && !isWhole(item.LowStockWarning)) errors.push('LowStockWarning must be a whole number, 0 or more');
       if (item.Status && !validStatuses.includes(item.Status)) errors.push('Status must be one of ' + validStatuses.join(', '));
-      if (document.getElementById('validateStock').checked && parseInt(item.Stock) < 0) errors.push('Stock cannot be negative');
 
       if (errors.length > 0) {
         invalidItems.push(Object.assign({}, item, { _errors: errors, _index: index }));

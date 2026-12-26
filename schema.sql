@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS WarehouseGroups (
   GroupID       INT AUTO_INCREMENT PRIMARY KEY,
   GroupName     VARCHAR(100) NOT NULL,
   GroupPassword VARCHAR(255) NOT NULL,
+  -- What the map is measured in: 'ft' or 'm'. Lengths are always stored in centimetres.
+  MapUnit       VARCHAR(2) NOT NULL DEFAULT 'ft',
   UNIQUE KEY uq_groupname (GroupName)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -41,6 +43,8 @@ CREATE TABLE IF NOT EXISTS Inventory (
   Category        VARCHAR(100),
   Description     TEXT,
   SalesPrice      DECIMAL(12,2) NOT NULL DEFAULT 0,
+  -- What was paid per unit on the last order received; NULL until known.
+  CostPrice       DECIMAL(12,2) NULL,
   Stock           INT NOT NULL DEFAULT 0,
   LowStockWarning INT NOT NULL DEFAULT 0,
   Status          VARCHAR(30) DEFAULT 'In-Stock',
@@ -52,7 +56,7 @@ CREATE TABLE IF NOT EXISTS Inventory (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Audit trail. ChangeType values used: add, updateInventory, removeAll,
--- removeSelected, import, confirmImport, export.
+-- removeSelected, import, confirmImport, export, adjust, stockImport, move, undo.
 CREATE TABLE IF NOT EXISTS inventory_log (
   LogID      INT AUTO_INCREMENT PRIMARY KEY,
   SKU        VARCHAR(50),
@@ -79,6 +83,7 @@ CREATE TABLE IF NOT EXISTS Orders (
   KEY idx_user (UserID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- SalesPrice here is the unit cost on the order, not the selling price.
 CREATE TABLE IF NOT EXISTS OrderItems (
   id              INT AUTO_INCREMENT PRIMARY KEY,
   OrderID         VARCHAR(64) NOT NULL,
@@ -117,4 +122,66 @@ CREATE TABLE IF NOT EXISTS ExportOrderItems (
   Category         VARCHAR(100),
   QuantityExported INT NOT NULL DEFAULT 0,
   KEY idx_export (ExportOrderID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- The warehouse map: the buildings on the site, seen from above. SiteX and SiteY are
+-- the building's back left corner on the plot. All lengths are in centimetres.
+CREATE TABLE IF NOT EXISTS Buildings (
+  BuildingID INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID    INT NOT NULL,
+  Name       VARCHAR(60) NOT NULL,
+  ShortCode  VARCHAR(10) NOT NULL,
+  Width      INT NOT NULL,
+  Depth      INT NOT NULL,
+  SiteX      INT NOT NULL DEFAULT 0,
+  SiteY      INT NOT NULL DEFAULT 0,
+  UNIQUE KEY uq_building_code (GroupID, ShortCode)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- What stands in a building: a rack (Bays wide, Shelves high), an open space, or a zone,
+-- which only names a part of the floor. Zones have no short code, bays or shelves.
+CREATE TABLE IF NOT EXISTS Areas (
+  AreaID      INT AUTO_INCREMENT PRIMARY KEY,
+  GroupID     INT NOT NULL,
+  BuildingID  INT NOT NULL,
+  Name        VARCHAR(60) NOT NULL,
+  ShortCode   VARCHAR(10) NULL,
+  Kind        VARCHAR(10) NOT NULL DEFAULT 'rack',
+  PosX        INT NOT NULL,
+  PosY        INT NOT NULL,
+  Width       INT NOT NULL,
+  Depth       INT NOT NULL,
+  Bays        INT NOT NULL DEFAULT 1,
+  Shelves     INT NOT NULL DEFAULT 1,
+  -- The side people pick from: S is towards the bottom of the plan. Bay 1 is on the left there.
+  Facing      CHAR(1) NOT NULL DEFAULT 'S',
+  -- Height of one shelf; NULL is the usual height.
+  ShelfHeight INT NULL,
+  UNIQUE KEY uq_area_code (BuildingID, ShortCode),
+  KEY idx_group (GroupID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- A place to put things. Shelf 1 is at the bottom. An open area has one spot.
+-- Two buildings can both have a B-2-3; includes/spots.php adds the building's code then.
+CREATE TABLE IF NOT EXISTS Spots (
+  SpotID     INT AUTO_INCREMENT PRIMARY KEY,
+  AreaID     INT NOT NULL,
+  BuildingID INT NOT NULL,
+  GroupID    INT NOT NULL,
+  Code       VARCHAR(40) NOT NULL,
+  Bay        INT NOT NULL DEFAULT 1,
+  Shelf      INT NOT NULL DEFAULT 1,
+  UNIQUE KEY uq_spot_code (BuildingID, Code),
+  UNIQUE KEY uq_spot_place (AreaID, Bay, Shelf),
+  KEY idx_group_code (GroupID, Code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- How much of an item is in each spot. Inventory.Stock is always the total; whatever
+-- isn't in a spot counts as "not placed". includes/spots.php keeps the two in step.
+CREATE TABLE IF NOT EXISTS SpotStock (
+  SpotID      INT NOT NULL,
+  InventoryID INT NOT NULL,
+  Quantity    INT NOT NULL,
+  PRIMARY KEY (SpotID, InventoryID),
+  KEY idx_inventory (InventoryID)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

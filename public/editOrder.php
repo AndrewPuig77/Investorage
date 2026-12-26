@@ -2,14 +2,13 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/connection.php';
 include 'includes/indexElements.php';
+include 'includes/orderAccess.php';
 
 // Ensure the user is logged in.
 if (!isset($_SESSION["userID"])) {
     header("Location: logIn.php");
     exit();
 }
-$User_Id = $_SESSION["userID"];
-$Role    = $_SESSION["Role"] ?? "";
 
 // Get the OrderID from a GET parameter.
 if (!isset($_GET['orderID']) || empty($_GET['orderID'])) {
@@ -17,37 +16,14 @@ if (!isset($_GET['orderID']) || empty($_GET['orderID'])) {
 }
 $orderID = $_GET['orderID'];
 
-// Fetch order details from the Orders table.
-// If the user is an Admin, do not filter by UserID.
-if (strtolower($Role) === "admin") {
-    $orderQuery = "SELECT * FROM Orders WHERE OrderID = ?";
-    $stmt = $conn->prepare($orderQuery);
-    $stmt->bind_param("s", $orderID);
-} else {
-    $orderQuery = "SELECT * FROM Orders WHERE OrderID = ? AND UserID = ?";
-    $stmt = $conn->prepare($orderQuery);
-    $stmt->bind_param("si", $orderID, $User_Id);
-}
-$stmt->execute();
-$orderResult = $stmt->get_result();
-if ($orderResult->num_rows === 0) {
+// The order must be in this warehouse, and staff can only edit their own
+$order = findAccessibleOrder($conn, $orderID);
+if (!$order) {
     die("Order not found or you do not have permission to edit this order.");
 }
-$order = $orderResult->fetch_assoc();
-$stmt->close();
 
-// Fetch order items from the OrderItems table.
-// Again, if the user is an Admin, show all items for the order.
-// Otherwise, filter by User_Id.
-if (strtolower($Role) === "admin") {
-    $itemQuery = "SELECT * FROM OrderItems WHERE OrderID = ?";
-    $stmt = $conn->prepare($itemQuery);
-    $stmt->bind_param("s", $orderID);
-} else {
-    $itemQuery = "SELECT * FROM OrderItems WHERE OrderID = ? AND User_Id = ?";
-    $stmt = $conn->prepare($itemQuery);
-    $stmt->bind_param("si", $orderID, $User_Id);
-}
+$stmt = $conn->prepare("SELECT * FROM OrderItems WHERE OrderID = ?");
+$stmt->bind_param("s", $orderID);
 $stmt->execute();
 $result = $stmt->get_result();
 $items = [];
@@ -142,7 +118,7 @@ $isPending = $order['OrderStatus'] === 'pending';
                             <th>SKU</th>
                             <th>Name</th>
                             <th>Category</th>
-                            <th class="col-num">Price</th>
+                            <th class="col-num">Unit cost</th>
                             <th class="col-num">Quantity</th>
                             <th class="col-num">Warn at</th>
                             <th>Status</th>
@@ -158,7 +134,7 @@ $isPending = $order['OrderStatus'] === 'pending';
                             <td><input type="text" name="<?php echo $field('SKU'); ?>" class="form-control mono" aria-label="SKU" value="<?php echo htmlspecialchars($item['SKU']); ?>" required></td>
                             <td><input type="text" name="<?php echo $field('Name'); ?>" class="form-control" aria-label="Name" value="<?php echo htmlspecialchars($item['Name']); ?>" required></td>
                             <td><input type="text" name="<?php echo $field('Category'); ?>" class="form-control" aria-label="Category" value="<?php echo htmlspecialchars($item['Category'] ?? ''); ?>"></td>
-                            <td><input type="number" step="0.01" min="0" name="<?php echo $field('SalesPrice'); ?>" class="form-control price-input" aria-label="Price" value="<?php echo htmlspecialchars($item['SalesPrice']); ?>" required></td>
+                            <td><input type="number" step="0.01" min="0" name="<?php echo $field('SalesPrice'); ?>" class="form-control price-input" aria-label="Unit cost" value="<?php echo htmlspecialchars($item['SalesPrice']); ?>" required></td>
                             <td><input type="number" step="1" min="0" name="<?php echo $field('Stock'); ?>" class="form-control qty-input" aria-label="Quantity" value="<?php echo htmlspecialchars($quantity); ?>" required></td>
                             <td><input type="number" step="1" min="0" name="<?php echo $field('LowStockWarning'); ?>" class="form-control" aria-label="Low-stock warning level" value="<?php echo htmlspecialchars($item['LowStockWarning']); ?>" required></td>
                             <td>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Send stock out | Investorage preview</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="look.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+.back { display: inline-flex; align-items: center; min-height: 44px; } .cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+.find { display: block; width: 100%; margin-bottom: 14px; } .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 20px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line); } .line:last-child { border: 0; } .line.on { background: var(--hot-soft); } .line small { display: block; font-size: 1rem; color: var(--muted); }
+.slip { position: sticky; top: 24px; padding: 22px; } .slip label { display: block; margin-top: 16px; } .slip input { width: 100%; margin-top: 6px; } .slip li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); } .slip .btn { width: 100%; margin-top: 18px; } .slip .sum { display: flex; justify-content: space-between; margin-top: 14px; font-weight: 600; } #why { margin-top: 10px; color: var(--red); }
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } .line { padding: 12px 14px; } .slip { position: static; } .stepper input { width: 64px; } }
+</style>
+</head>
+<body data-page="orders">
+<main class="page"><div class="page-in"><a class="back" href="orders.html">Orders</a><div class="head"><div><h1>Send stock out</h1><p>Set how many of each item to send to another site.</p></div></div>
+  <div class="cols"><div><input class="find" type="search" id="q" aria-label="Find an item" placeholder="Find an item" autocomplete="off"><div class="sheet" id="lines"></div></div>
+    <aside class="sheet slip"><h2>This shipment</h2><label>Where is it going?<input id="to" autocomplete="off" placeholder="Branch Office - New York"></label><ul id="list" style="margin-top:14px"></ul><p class="sum"><span id="units"></span><span id="value"></span></p><button class="btn main" id="send">Send</button><p id="why" role="status"></p></aside></div>
+</div></main>
+<script src="site.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), pick = {};
+  function lines() { const l = $('q').value.trim() ? find($('q').value) : db.items; $('lines').innerHTML = l.map(i => `<div class="line${pick[i.sku] ? ' on' : ''}" data-sku="${i.sku}"><div><b>${esc(i.name)}</b><small>${i.stock} in stock${Object.keys(i.spots).length ? ', ' + Object.keys(i.spots).map(c => c === 'DOCK' ? 'Dock' : c).join(', ') : ''}</small></div><div class="stepper"><button type="button" data-by="-1" aria-label="One less ${esc(i.name)}">&minus;</button><input type="number" min="0" max="${i.stock}" value="${pick[i.sku] || 0}" aria-label="${esc(i.name)} to send"><button type="button" data-by="1" aria-label="One more ${esc(i.name)}">+</button></div></div>`).join('') || '<p style="padding:32px 20px">Nothing here by that name.</p>'; }
+  const chosen = () => db.items.filter(i => pick[i.sku]);
+  function slip() { const c = chosen(); $('list').innerHTML = c.map(i => `<li><span>${esc(i.name)}</span><b>${pick[i.sku]}</b></li>`).join('') || '<li class="muted">Nothing added yet</li>'; $('units').textContent = c.reduce((a, i) => a + pick[i.sku], 0) + ' units'; $('value').textContent = money(c.reduce((a, i) => a + pick[i.sku] * i.price, 0)); $('why').textContent = ''; }
+  function set(row, n) { const i = db.items.find(x => x.sku === row.dataset.sku), most = Math.max(0, Math.min(i.stock, Math.floor(n) || 0)); if (n > i.stock) toast(`Only ${i.stock} of ${i.name} in stock.`); if (most) pick[i.sku] = most; else delete pick[i.sku]; row.querySelector('input').value = most; row.classList.toggle('on', most > 0); slip(); }
+  $('lines').addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (b) { const r = b.closest('.line'); set(r, +r.querySelector('input').value + +b.dataset.by); } });
+  $('lines').addEventListener('change', e => set(e.target.closest('.line'), +e.target.value)); $('q').addEventListener('input', lines);
+  $('send').onclick = () => { const c = chosen(), to = $('to').value.trim(); if (!c.length || !to) { $('why').textContent = !c.length ? 'Add at least one item first.' : 'Say where it is going.'; if (c.length) $('to').focus(); return; }
+    const what = c.map(i => `${pick[i.sku]} ${i.name}`).join(', '), value = c.reduce((a, i) => a + pick[i.sku] * i.price, 0); change(`${units(c.reduce((a, i) => a + pick[i.sku], 0))} sent to ${to}.`, () => { c.forEach(i => setStock(i, i.stock - pick[i.sku])); db.sent.unshift({ to, what, when: 'just now', value }); db.log.unshift(['Sent out', `${what} to ${to}`]); }, 'orders.html'); };
+  lines(); slip();
+})();
+</script>
+</body>
+</html>

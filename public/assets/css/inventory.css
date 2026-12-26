@@ -1,0 +1,38 @@
+/* The inventory list */
+.inv .page-header { align-items: center; }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; } .filter-bar input[type=search] { flex: 1 1 280px; width: auto; max-width: 460px; } .filter-bar .form-select { width: auto; }
+.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 1px solid var(--field); border-radius: var(--r); font-weight: 500; } .chip:hover { background: var(--raise); } .chip b { min-width: 24px; padding: 0 7px; border-radius: 6px; background: var(--raise); text-align: center; }
+.chip[aria-current] { border-color: var(--ink); background: var(--ink); color: #fff; } .chip[aria-current] b { background: #fff; color: var(--ink); }
+.low-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 12px 16px 12px 20px; border-radius: var(--r2); background: var(--raise); }
+.sort-link i { margin-left: 4px; } .sort-link:hover { color: var(--ink); text-decoration: underline; } .sort-link.current { color: var(--ink); font-weight: 600; }
+.inv-table td { height: 72px; } .inv-table tbody tr:hover td { background: #FAFBFB; } .inv-table tr.selected td { background: var(--raise); }
+.inv-table .check { width: 44px; padding-right: 0; } .check label { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px 0 -8px -12px; cursor: pointer; } .check input { width: 20px; height: 20px; accent-color: var(--ink); }
+.item { overflow-wrap: anywhere; } .item b { display: block; } .item small { font-size: 1rem; color: var(--muted); }
+.spots { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .spots .muted { white-space: nowrap; }
+.stock b { font-size: 1.1875rem; } .stock .pill { display: block; width: fit-content; margin: 2px 0 0 auto; }
+.bulk { position: sticky; z-index: 5; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); background: #fff; } .bulk[hidden] { display: none; } .bulk strong { margin-right: auto; }
+.inv .sheet { overflow: clip; } .count { color: var(--muted); }
+.pages { display: flex; justify-content: center; gap: 6px; } .pages a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r); text-decoration: none; } .pages a:hover { border-color: var(--field); } .pages [aria-current] { border-color: var(--ink); background: var(--ink); color: #fff; }
+
+/* The side panels and pop-ups */
+.offcanvas.side { width: 440px; max-width: 100%; } .side .offcanvas-header { align-items: flex-start; padding: 24px 24px 8px; } .side h2, .modal h2 { margin: 0; overflow-wrap: anywhere; } .side .offcanvas-body { padding: 16px 24px 24px; }
+.stack { display: grid; gap: 18px; } .stack .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; align-items: end; } .stack .pair .field-hint { grid-column: 1 / -1; margin: 0; } .stack .btns { display: flex; gap: 10px; margin-top: 6px; } .stack .btns .btn { flex: 1; padding: 0 12px; }
+.input-group-text { background: var(--raise); border-color: var(--field); color: var(--muted); }
+.side .away { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.modal-header, .modal-footer { border-color: var(--line); padding: 18px 24px; } .modal-body { padding: 20px 24px; } #adjustModal .modal-dialog { max-width: 440px; }
+details summary { min-height: 32px; font-weight: 600; cursor: pointer; } details .stack { margin-top: 10px; }
+.way { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .way label { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--field); border-radius: var(--r); font-weight: 600; cursor: pointer; } .way input { position: absolute; opacity: 0; } .way label:has(:checked) { background: var(--ink); border-color: var(--ink); color: #fff; } .way label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+#adjustResult b { font-size: 1.25rem; } #adjustResult.bad { color: var(--red); }
+.restock-table .qty { width: 110px; } .restock-table .price { width: 150px; } .restock-table input { text-align: right; } .restock-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 20px; margin-right: auto; } .restock-foot p { padding-bottom: 12px; }
+
+/* On a phone every item is a small block: name and stock on top, where it is below */
+@media (max-width: 860px) {
+  .filter-bar input[type=search] { flex-basis: 100%; max-width: none; } .filter-bar .form-select { flex: 1 1 130px; min-width: 0; } .inv .page-header h1 { flex: 1 0 auto; font-size: 1.75rem; } .inv .page-header .btn { padding: 0 14px; }
+  .inv-table, .inv-table thead, .inv-table tbody { display: block; } .inv-table .wide { display: none; }
+  .inv-table thead tr { display: flex; align-items: center; gap: 20px; padding: 4px 14px; border-bottom: 1px solid var(--line); } .inv-table thead th { padding: 0; border: 0; } .inv-table thead .check { width: 32px; } .inv-table thead .stock-head { margin-left: auto; } .inv-table .sort-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .inv-table tbody tr { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 8px 0; align-items: start; padding: 14px; border-bottom: 1px solid var(--line); } .inv-table tbody tr:last-child { border: 0; } .inv-table tbody tr.selected { background: var(--raise); } .inv-table tbody td { height: auto; padding: 0; border: 0; background: none !important; }
+  .inv-table .where { grid-column: 2 / -1; grid-row: 2; } .inv-table .do { grid-column: 2 / -1; grid-row: 3; }
+  .do .row-actions { justify-content: stretch; gap: 8px; margin-top: 4px; } .do .btn-row { flex: 1; justify-content: center; min-height: 44px; }
+  .bulk { bottom: 76px; padding: 10px 14px; } .bulk strong { flex-basis: 100%; } .bulk .btn-row, .bulk .btn-danger-soft { min-height: 44px; }
+  .restock-table, .restock-table tbody { display: block; } .restock-table thead { display: none; } .restock-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); } .restock-table td { padding: 0; border: 0; } .restock-table td:first-child { grid-column: 1 / -1; } .restock-table .qty, .restock-table .price { width: auto; } .restock-table td::before { content: attr(data-label); display: block; color: var(--muted); font-weight: 400; } .restock-table .num { text-align: left; }
+}

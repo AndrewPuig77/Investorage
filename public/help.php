@@ -1,5 +1,5 @@
 <?php
-// help.php - how to use Investorage; open to everyone, with the app sidebar when signed in
+// help.php - how to use Investorage; open to everyone, with the main menu when signed in
 require_once __DIR__ . '/includes/bootstrap.php';
 include 'includes/indexElements.php';
 
@@ -16,7 +16,7 @@ echo $license;
         }
 
         .public-help {
-            padding-top: 100px;
+            padding-top: 24px;
             margin: 0 auto;
         }
 
@@ -58,7 +58,7 @@ echo $license;
             align-items: center;
             min-height: 36px;
             padding: 0 14px;
-            border: 1px solid #2E3541;
+            border: 1px solid var(--field);
             border-radius: 999px;
             color: var(--text-secondary);
             font-size: 0.8125rem;
@@ -67,7 +67,7 @@ echo $license;
 
         .toc a:hover {
             color: var(--text-primary);
-            border-color: #3A4352;
+            border-color: var(--ink);
         }
 
         .help-section {
@@ -110,7 +110,7 @@ echo $license;
             padding: 1px 6px;
             border-radius: 4px;
             background: var(--card-hover);
-            color: #9CC4EA;
+            color: var(--ink);
             font-size: 0.8125rem;
         }
 
@@ -129,7 +129,7 @@ echo $license;
             margin-top: 16px;
             padding: 12px 16px;
             border-radius: 10px;
-            background: rgba(110,168,222,.08);
+            background: var(--raise);
             color: var(--text-secondary);
             font-size: 0.875rem;
         }
@@ -140,8 +140,8 @@ echo $license;
             width: 110px;
         }
 
-        .yes { color: #6FD3A1; }
-        .no { color: #F5999B; }
+        .yes { color: var(--green); }
+        .no { color: var(--red); }
     </style>
 </head>
 <body>
@@ -164,6 +164,7 @@ echo $license;
         <nav class="toc" aria-label="Help topics">
             <a href="#start">Getting started</a>
             <a href="#inventory">Inventory</a>
+            <a href="#map">Warehouse map</a>
             <a href="#lowstock">Low stock &amp; restocking</a>
             <a href="#incoming">Incoming orders</a>
             <a href="#outgoing">Outgoing orders</a>
@@ -184,21 +185,43 @@ echo $license;
 
         <section class="panel panel-pad help-section" id="inventory">
             <h2>Inventory</h2>
-            <p>Everything about your items happens on <a href="searchInventory.php">All items</a>.</p>
+            <p>Everything about your items happens on <a href="searchInventory.php">Inventory</a>.</p>
             <h3>Find an item</h3>
             <ul>
-                <li>Type in the search box to match a name, SKU, category or description. The list updates as you type.</li>
-                <li>Narrow it with the category and status menus, or click <strong>Low stock</strong>.</li>
+                <li>Type in the search box to match a name, SKU, category or description, or type a spot's name to see what's in it. The list updates as you type.</li>
+                <li>Narrow it with the category menu, or click <strong>Running low</strong>. A status menu shows up once your items have different statuses.</li>
                 <li>Click a column heading to sort by it; click again to reverse.</li>
             </ul>
             <h3>Add, edit and remove</h3>
             <ul>
-                <li><strong>Add item</strong> opens a panel for the SKU, name, category, price, stock, warning level and status. Use <strong>Save and add another</strong> to enter several in a row. If the SKU already exists, that item opens instead, so you never get duplicates.</li>
-                <li><strong>Edit</strong> on a row opens the same panel with the item's price, stock (with − and + buttons), warning level and status.</li>
-                <li>To remove, use the bin on a row, <strong>Remove this item</strong> in the edit panel, or tick several rows and choose <strong>Remove selected</strong>. You're always asked first, and removals are logged.</li>
+                <li><strong>Add an item</strong> opens a panel for the name, SKU, category, stock, warning level and selling price, with cost, status and description folded away. Use <strong>Save, add another</strong> to enter several in a row. If the SKU already exists, that item opens instead, so you never get duplicates.</li>
+                <li><strong>Edit</strong> on a row opens a panel with the item's selling price, cost, stock (with − and + buttons), warning level and status.</li>
+                <li><strong>Adjust</strong> is the quick way to say you took some out or put some in. Enter how many and why; the new count is worked out for you and logged.</li>
+                <li>To remove, choose <strong>Remove this item</strong> in the edit panel, or tick several rows and choose <strong>Remove</strong>. You're always asked first, and removals are logged.</li>
+                <li><strong>Undo</strong> appears after you adjust, edit or remove. It puts the item back exactly as it was, spots included, and the log shows both. Use it before you leave the page. If someone else has changed the item since, it says so and leaves the item alone.</li>
             </ul>
+            <h3>Selling price and cost</h3>
+            <p>The <strong>selling price</strong> is yours to set and is never changed by an order. The <strong>cost</strong> is what you pay per unit, and receiving an order updates it. A brand new item starts with its selling price equal to its cost, so check it after the first delivery.</p>
+            <h3>Import stock you already have</h3>
+            <p><a href="stockImport.php">Import stock</a> puts a CSV file straight into inventory. It needs columns for SKU, Name and Stock; Category, Description, Price, Cost and Warning level are optional. You choose whether items you already have are left alone or updated. If any row has a problem, nothing is imported and each problem is listed.</p>
             <h3>Download</h3>
-            <p><strong>Download CSV</strong> saves whatever you're looking at, every page of it: all items, a search, a category or the low stock view.</p>
+            <p><strong>More</strong>, then <strong>Download this list</strong> saves whatever you're looking at, every page of it: all items, a search, a category or the low stock view.</p>
+        </section>
+
+        <section class="panel panel-pad help-section" id="map">
+            <h2>Warehouse map</h2>
+            <p>The <a href="warehouseMap.php">map</a> shows your whole site, each building, and each rack from the front, so you can see which shelf something is on.</p>
+            <ul>
+                <li><strong>Find something:</strong> search for a name, SKU or spot. Every spot it's in lights up, in every building. Shelf 1 is at the bottom.</li>
+                <li><strong>Draw the map</strong> (admins): choose <strong>Change the map</strong>, then <strong>Add a rack</strong>, and drag on the floor. Sizes are real, in feet or metres. Set how many bays wide and shelves high each rack is, then use <strong>Add more like this</strong> to fill an aisle.</li>
+                <li><strong>Spot names</strong> are made for you: B-2-3 is rack B, bay 2, shelf 3. With more than one building, the building goes in front: MAIN-B-2-3. Admins can rename a spot to match its real label.</li>
+                <li><strong>Several buildings</strong> (admins): show <strong>The whole site</strong> while drawing to add a building and drag it to where it stands.</li>
+                <li><strong>Zones</strong> name a part of the floor, like Cold store or Aisle 4. Racks standing in one say so.</li>
+                <li><strong>Move around the map:</strong> drag to move, scroll or pinch to zoom, and right-drag or use two fingers to turn.</li>
+                <li><strong>Put away and move:</strong> new stock waits under <strong>Waiting to be put away</strong>. An item can be in several spots. Type or scan the spot's name to say where it goes. Moving never changes your total stock.</li>
+                <li>A rack or shelf can't be removed while it still has stock in it. Move the stock first.</li>
+            </ul>
+            <p>When stock goes down without a spot being chosen, such as an export, units that weren't put away are used first, then the spots holding the fewest.</p>
         </section>
 
         <section class="panel panel-pad help-section" id="lowstock">
@@ -206,14 +229,14 @@ echo $license;
             <p>Every item has a <strong>warning level</strong>. Its health on the list follows from that:</p>
             <ul>
                 <li><span class="pill pill-low">Low</span> stock is at or below the warning level.</li>
-                <li><span class="pill pill-watch">Watch</span> stock is within 10 of the warning level.</li>
+                <li><span class="pill pill-watch">Getting low</span> stock is within 10 of the warning level.</li>
                 <li><span class="pill pill-ok">Healthy</span> everything else.</li>
             </ul>
-            <p><a href="searchInventory.php?stock=low">Low stock</a> in the sidebar shows Low and Watch items with a count of each.</p>
+            <p><a href="searchInventory.php?stock=low">Running low</a> at the top of your inventory shows just the Low and Getting low items.</p>
             <h3>Reorder</h3>
             <ol>
-                <li>Click <strong>Reorder these</strong> in the low stock summary, or tick items on any view and choose <strong>Create restock order</strong>.</li>
-                <li>Each item is suggested enough to bring it up to three times its warning level. Change the quantities, prices and expected delivery date as needed.</li>
+                <li>Click <strong>Reorder these</strong> on the Running low view, or tick items on any view and choose <strong>Reorder</strong>.</li>
+                <li>Each item is suggested enough to bring it up to three times its warning level. Change the amounts, costs and arrival date as needed.</li>
                 <li><strong>Create order</strong> adds it to <a href="orderManagement.php">Incoming orders</a>, waiting for delivery.</li>
             </ol>
         </section>
@@ -223,15 +246,15 @@ echo $license;
             <p>Stock arriving from suppliers. Find them under <a href="orderManagement.php">Orders › Incoming</a>.</p>
             <h3>Import an order file</h3>
             <p>On <a href="orderImport.php">Import order</a>, download the CSV or JSON template, fill one row per product, and upload it. The preview marks any row with a problem and says what's wrong; only the ready rows are imported.</p>
-            <p>Columns: <code>SKU</code>, <code>Name</code>, <code>Category</code>, <code>Description</code>, <code>SalesPrice</code>, <code>Stock</code> (quantity ordered), <code>LowStockWarning</code>, <code>Status</code>. Optional: <code>OrderID</code>, to use your own order number. Status must be one of In-Stock, Ordered, Backordered, Reserved or Dropped.</p>
+            <p>Columns: <code>SKU</code>, <code>Name</code>, <code>Category</code>, <code>Description</code>, <code>SalesPrice</code> (what you pay per unit on this order), <code>Stock</code> (quantity ordered), <code>LowStockWarning</code>, <code>Status</code>. Optional: <code>OrderID</code>, to use your own order number. Status must be one of In-Stock, Ordered, Backordered, Reserved or Dropped.</p>
             <pre>SKU,Name,Category,Description,SalesPrice,Stock,LowStockWarning,Status
 SKU101,Desk Fan,Furniture,Quiet 3-speed fan,24.99,40,8,Ordered
 SKU102,USB Cable,Electronics,1m braided cable,6.49,200,30,Ordered</pre>
             <h3>Receive a delivery</h3>
             <ol>
                 <li>When the delivery arrives, click <strong>Mark received</strong>.</li>
-                <li>Check each line against what came. Change the quantity received or the unit price for anything different. Each row says <em>As ordered</em>, <em>Short</em>, <em>Extra</em>, <em>Not received</em> or <em>Price changed</em>, and the total updates.</li>
-                <li><strong>Confirm receipt</strong> adds what arrived to inventory, saves the corrected order and total, and logs every difference.</li>
+                <li>Go down the list. Tap <strong>All arrived</strong> when a line is complete, or enter how many came. Use <strong>Change cost</strong> if you were charged a different price. Each ticket turns green, or says what is short, extra or missing.</li>
+                <li>Once every line is checked, <strong>Add to stock</strong> puts what arrived in inventory, saves the corrected order and total, and logs every difference.</li>
             </ol>
             <p>Before it arrives you can <strong>Edit</strong> a pending order, or delete it from the ⋯ menu. View, CSV and PDF are in the ⋯ menu too.</p>
         </section>

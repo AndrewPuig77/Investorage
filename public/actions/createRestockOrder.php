@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/bootstrap.php';
 include '../includes/connection.php';
 include '../includes/inventoryReturn.php';
+include '../includes/orderRules.php';
 
 if (!isset($_SESSION["userID"]) || !isset($_SESSION["GroupID"])) {
     header("Location: ../logIn.php");
@@ -23,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $quantities = (array) ($_POST['qty'] ?? []);
 $prices     = (array) ($_POST['price'] ?? []);
+$skus       = (array) ($_POST['sku'] ?? []);
 $expected   = (string) ($_POST['expectedDate'] ?? '');
 
 // Expected delivery: a real date, today or later
@@ -34,10 +36,10 @@ if (!$date || $date->format('Y-m-d') !== $expected || $expected < date('Y-m-d'))
 $lines = [];
 $total = 0.0;
 $lookup = $conn->prepare("SELECT Name, Category, Description, LowStockWarning FROM Inventory WHERE SKU = ? AND GroupID = ?");
-foreach ($quantities as $sku => $qtyText) {
-    $sku = (string) $sku;
+foreach ($quantities as $n => $qtyText) {
+    $sku = (string) ($skus[$n] ?? $n);
     $qtyText = trim((string) $qtyText);
-    $priceText = trim((string) ($prices[$sku] ?? ''));
+    $priceText = trim((string) ($prices[$n] ?? ''));
 
     $lookup->bind_param("si", $sku, $GroupID);
     $lookup->execute();
@@ -49,7 +51,11 @@ foreach ($quantities as $sku => $qtyText) {
         backToList($returnQuery, "Order at least 1 of {$item['Name']}, or leave it out.");
     }
     if (!is_numeric($priceText) || (float) $priceText < 0) {
-        backToList($returnQuery, "Enter a unit price of 0 or more for {$item['Name']}.");
+        backToList($returnQuery, "Enter a unit cost of 0 or more for {$item['Name']}.");
+    }
+
+    if (orderLineProblem($priceText, $qtyText, 0) !== null || (float) $priceText * (int) $qtyText > 9999999999.99) {
+        backToList($returnQuery, "That is too much {$item['Name']} for one order.");
     }
 
     $qty = (int) $qtyText;
@@ -63,7 +69,7 @@ if (empty($lines)) {
     backToList($returnQuery, 'Pick at least one item to reorder.');
 }
 
-$orderID = 'ORD' . strtoupper(uniqid());
+$orderID = 'ORD' . strtoupper(randomCode());
 $total = round($total, 2);
 $expectedDateTime = $expected . ' 00:00:00';
 

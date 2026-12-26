@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Follow the box | Investorage preview</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Saira+Stencil+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+:root { --ink: #1E1710; --muted: #5F4E38; --line: #D9C9AC; --surface: #F8F3E6; --spot: #1E1710; --spot-ink: #F8F3E6; --low: #B02216; --field: #7A6749; }
+body { background: #CDA56E; color: var(--ink); font-family: Archivo, sans-serif; }
+.story { height: 620vh; position: relative; }
+.stage { position: sticky; top: 0; height: calc(100vh - 48px); overflow: hidden; }
+.logo { position: absolute; z-index: 4; left: 40px; top: 24px; font: 400 1.5rem/1 "Saira Stencil One", sans-serif; }
+.track { position: absolute; inset: 0; display: flex; width: 500vw; will-change: transform; }
+.stop { position: relative; width: 100vw; height: 100%; flex: none; }
+.words { position: absolute; z-index: 2; left: max(40px, 6vw); top: 13vh; width: min(560px, 42vw); }
+.stop h1, .stop h2 { font: 400 clamp(2.75rem, 6vw, 5.5rem)/.95 "Saira Stencil One", sans-serif; text-transform: uppercase; }
+.stop h2 { font-size: clamp(2.5rem, 5vw, 4.5rem); }
+.stop p { margin-top: 16px; font-size: 1.25rem; max-width: 34ch; }
+.btn { display: inline-flex; align-items: center; min-height: 52px; margin-top: 22px; padding: 0 24px; background: #1E1710; color: #F8F3E6; font-weight: 600; text-decoration: none; }
+.btn:hover { background: #40321F; }
+.pic { position: absolute; bottom: 17vh; height: 62vh; right: 3vw; overflow: visible; }
+.belt { position: absolute; left: 0; right: 0; bottom: 0; height: 17vh; background: #1E1710; }
+.belt::before { content: ""; position: absolute; inset: 0 0 auto; height: 22px; background: repeating-linear-gradient(90deg, #4A3B28 0 46px, #1E1710 46px 50px); background-position-x: var(--roll, 0); }
+.rollers { position: absolute; left: 0; right: 0; top: 34px; height: 30px; background: radial-gradient(circle at 25px 15px, #CDA56E 0 5px, #6B5638 5.5px 14px, transparent 14.5px) 0 0 / 50px 30px repeat-x; }
+#box { position: absolute; z-index: 3; bottom: 17vh; left: 50%; width: min(250px, 30vh); overflow: visible; transform-origin: 50% 100%; }
+#box g { transition: opacity .2s, transform .28s cubic-bezier(.2, 1.4, .4, 1); transform-box: fill-box; transform-origin: center; }
+#box g.off { opacity: 0; transform: scale(1.9) rotate(-8deg); }
+.after { background: #1E1710; color: #F8F3E6; padding: 96px max(24px, 6vw) 104px; }
+.after > h2 { font: 400 clamp(2.25rem, 5vw, 4.25rem)/1 "Saira Stencil One", sans-serif; text-transform: uppercase; }
+.after > p { max-width: 54ch; margin: 16px 0 36px; font-size: 1.1875rem; }
+.app { max-width: 1100px; }
+.app h3 { font: 400 1.75rem/1 "Saira Stencil One", sans-serif; text-transform: uppercase; }
+@media (max-width: 800px) {
+  .logo { left: 20px; top: 18px; }
+  .words { left: 20px; right: 20px; width: auto; top: 9vh; }
+  .stop p { font-size: 1.125rem; margin-top: 10px; }
+  .pic { height: 38vh; right: 50%; transform: translateX(50%); }
+  #box { width: 150px; }
+}
+</style>
+</head>
+<body>
+<main>
+<div class="story" id="story"><div class="stage">
+  <span class="logo">Investorage</span>
+  <div class="track" id="track">
+    <section class="stop"><div class="words"><h1>Follow the box</h1><p>Free stock tracking for small warehouses. Scroll to send this one through.</p><a class="btn" href="#inside">Try the demo</a></div>
+      <svg class="pic" viewBox="0 0 520 460" aria-hidden="true"><path d="M20 90h330v330H20z" fill="#F8F3E6"/><path d="M20 90h330v26H20z" fill="#B02216"/><path d="M46 146h278v274H46z" fill="#1E1710"/><path d="M350 180h92l58 104v136H350z" fill="#B02216"/><path d="M372 204h58l40 80h-98z" fill="#F8F3E6"/><path d="M6 420h508v20H6z" fill="#40321F"/><g fill="#1E1710"><circle cx="110" cy="436" r="40"/><circle cx="410" cy="436" r="40"/></g><g fill="#CDA56E"><circle cx="110" cy="436" r="15"/><circle cx="410" cy="436" r="15"/></g></svg></section>
+    <section class="stop"><div class="words"><h2>Counted in</h2><p>Check what arrived against the order. Short or extra? The difference is written down.</p></div>
+      <svg class="pic" viewBox="0 0 520 460" aria-hidden="true"><path d="M60 40h400v90H60z" fill="#1E1710"/><path d="M60 130h50v330H60zM410 130h50v330h-50z" fill="#40321F"/><path d="M84 60h352v50H84z" fill="#F8F3E6"/><text x="260" y="97" text-anchor="middle" font-family="Saira Stencil One" font-size="36" fill="#B02216">12 OF 12</text><path d="M210 130h100l80 330H130z" fill="#F8F3E6" opacity=".38"/></svg></section>
+    <section class="stop"><div class="words"><h2>Given a spot</h2><p>Rack B, bay 2, shelf 3. Search for it next month and the map shows you where to look.</p></div>
+      <svg class="pic" viewBox="0 0 520 460" aria-hidden="true"><g fill="#B98B52" stroke="#1E1710" stroke-width="5"><path d="M46 60h84v78H46zM136 82h62v56h-62zM222 190h100v88H222zM46 216h70v62H46zM386 206h84v72h-84zM60 346h110v74H60zM236 326h70v94h-70zM390 340h70v80h-70z"/></g><path d="M222 52h100v86H222z" fill="#F8F3E6" stroke="#B02216" stroke-width="7" stroke-dasharray="16 10"/><text x="272" y="107" text-anchor="middle" font-family="Saira Stencil One" font-size="34" fill="#B02216">B-2-3</text><path d="M20 138h480v18H20zM20 278h480v18H20zM20 420h480v18H20z" fill="#B02216"/><path d="M20 20h16v440H20zM200 20h16v440h-16zM340 20h16v440h-16zM484 20h16v440h-16z" fill="#1E1710"/></svg></section>
+    <section class="stop"><div class="words"><h2>Running low</h2><p>Stock drops to the level you set, and the item is flagged on your dashboard.</p></div>
+      <svg class="pic" viewBox="0 0 520 460" aria-hidden="true"><g transform="translate(30 -45)"><path d="M250-200h20V70h-20z" fill="#1E1710"/><path d="M60 66h400v250H60z" fill="#F8F3E6" stroke="#1E1710" stroke-width="12"/><path d="M60 66h400v64H60z" fill="#B02216"/><text x="260" y="112" text-anchor="middle" font-family="Saira Stencil One" font-size="38" fill="#F8F3E6">LOW STOCK</text><text x="260" y="246" text-anchor="middle" font-family="Saira Stencil One" font-size="116" fill="#1E1710">3 LEFT</text><text x="260" y="290" text-anchor="middle" font-family="Archivo" font-weight="600" font-size="26" fill="#1E1710">Webcam 1080p</text></g></svg></section>
+    <section class="stop"><div class="words"><h2>Out the door</h2><p>Ship to another site and the stock comes off your count. Who sent it, and when, stays on record.</p></div>
+      <svg class="pic" viewBox="0 0 520 460" aria-hidden="true"><path d="M30 20h460v440H30z" fill="#40321F"/><path d="M64 60h392v400H64z" fill="#F6D48F"/><path d="M64 60h392v34H64zM64 98h392v34H64z" fill="#F8F3E6" stroke="#1E1710" stroke-width="4"/><path d="M64 400h392v60H64z" fill="#B08548"/></svg></section>
+  </div>
+  <div class="belt" id="belt"><div class="rollers" id="rollers"></div></div>
+  <svg id="box" viewBox="0 0 250 200" aria-hidden="true">
+    <path d="M4 4h242v196H4z" fill="#B98B52" stroke="#1E1710" stroke-width="7"/><path d="M104 4h42v196h-42z" fill="#E4C68F"/>
+    <g data-at=".04"><path d="M18 100h78v74H18z" fill="#F8F3E6"/><path d="M27 110h4v32h-4zm8 0h2v32h-2zm6 0h6v32h-6zm10 0h2v32h-2zm6 0h4v32h-4zm9 0h6v32h-6zm10 0h3v32h-3zm7 0h4v32h-4zM27 152h48v8H27z" fill="#1E1710"/></g>
+    <g data-at=".22"><circle cx="198" cy="54" r="34" fill="none" stroke="#B02216" stroke-width="7"/><path d="M182 54l12 13 22-27" fill="none" stroke="#B02216" stroke-width="8"/></g>
+    <g data-at=".46"><path d="M156 116h82v44h-82z" fill="#1E1710"/><text x="197" y="147" text-anchor="middle" font-family="Saira Stencil One" font-size="25" fill="#F8F3E6">B-2-3</text></g>
+  </svg>
+</div></div>
+<div class="after" id="inside">
+  <h2>Inside the app</h2>
+  <p>Your inventory list in this style: paper labels on a dark bench, stencil headings, plain text for everything you read often.</p>
+  <div class="app"></div>
+</div>
+</main>
+<script src="shared.js"></script>
+<script>
+(function () {
+  const story = document.getElementById('story'), track = document.getElementById('track'), belt = document.getElementById('belt'), rollers = document.getElementById('rollers'), box = document.getElementById('box');
+  const marks = [...box.querySelectorAll('[data-at]')]; let p = storyProgress(story);
+  // Scrolling moves the belt; it settles a little at each station so there is time to read
+  const settle = p => { const s = p * 4, i = Math.min(3, Math.floor(s)), f = s - i; return (i + mix(f, ease(ease(f)), .8)) / 4; };
+  function frame() {
+    requestAnimationFrame(frame); if (story.getBoundingClientRect().bottom < 0) return;
+    const goal = storyProgress(story); p = calm ? goal : mix(p, goal, .12);
+    const s = settle(clamp01(p / .93)), x = s * innerWidth * 4, wide = innerWidth > 800;
+    track.style.transform = `translateX(${-x}px)`; belt.style.setProperty('--roll', -x % 50 + 'px'); rollers.style.backgroundPositionX = -x % 50 + 'px';
+    const leave = ease(span(p, .93, 1)), inn = ease(span(p, 0, .05)), jig = calm ? 0 : Math.abs(Math.sin(x * .02)) * -2.5;
+    const spot = wide ? .58 : .5;
+    box.style.transform = `translate(calc(-50% + ${(spot - .5) * innerWidth + leave * innerWidth * (wide ? .17 : 0)}px), ${jig}px) scale(${1 - leave * .28})`;
+    marks.forEach(m => m.classList.toggle('off', p < +m.dataset.at));
+  }
+  frame(); document.documentElement.dataset.ready = 1;
+})();
+</script>
+</body>
+</html>

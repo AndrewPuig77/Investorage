@@ -34,6 +34,7 @@ try {
 
     // Include connection
     include '../includes/connection.php';
+    include '../includes/orderRules.php';
     
     if (!isset($conn) || $conn->connect_error) {
         handleError('Database connection failed.');
@@ -71,7 +72,7 @@ try {
         $skipped = 0;
         $totalAmount = 0.0;
 
-        $orderID = 'ORD' . strtoupper(uniqid());
+        $orderID = 'ORD' . strtoupper(randomCode());
         $expectedDeliveryDate = date('Y-m-d', strtotime('+7 days'));
 
         $allowedStatuses = ["In-Stock", "Ordered", "Backordered", "Reserved", "Dropped"];
@@ -85,12 +86,15 @@ try {
                 }
 
                 $header = fgetcsv($handle);
+                $rowNumber = 1; // the header
                 while (($data = fgetcsv($handle)) !== false) {
+                    $rowNumber++;
                     if (count($data) < count($header)) {
                         continue; // Skip incomplete rows
                     }
                     
                     $item = array_combine($header, $data);
+                    requireValidRow($item, $rowNumber);
 
                     $SKU = trim($item['SKU'] ?? '');
                     $Name = trim($item['Name'] ?? '');
@@ -135,7 +139,8 @@ try {
                     throw new Exception("Invalid JSON format.");
                 }
 
-                foreach ($dataArray as $item) {
+                foreach (array_values($dataArray) as $index => $item) {
+                    requireValidRow($item, $index + 1);
                     $SKU = trim($item['SKU'] ?? '');
                     $Name = trim($item['Name'] ?? '');
                     $Category = trim($item['Category'] ?? '');
@@ -190,7 +195,7 @@ try {
         } catch (Exception $e) {
             $conn->rollback();
             $message = "Import failed: " . $e->getMessage();
-            header("Location: ../orderImport.php?message=" . urlencode($message));
+            header("Location: ../orderImport.php?error=" . urlencode($message));
             exit();
         }
     }
@@ -205,6 +210,19 @@ try {
     } else {
         header("Location: ../orderImport.php?message=" . urlencode("Import failed: " . $e->getMessage()));
         exit();
+    }
+}
+
+// Stops the whole import when a row has a bad number. Missing columns get the usual defaults.
+function requireValidRow($item, $rowNumber) {
+    if (!is_array($item)) {
+        throw new Exception("Row $rowNumber could not be read");
+    }
+    $problem = orderLineProblem($item['SalesPrice'] ?? 0, $item['Quantity'] ?? $item['Stock'] ?? 0, $item['LowStockWarning'] ?? 10)
+        ?? orderLineProblem(0, $item['Stock'] ?? 0, 0);
+    if ($problem !== null) {
+        $name = is_string($item['Name'] ?? null) ? trim($item['Name']) : '';
+        throw new Exception("Row $rowNumber" . ($name !== '' ? " ($name)" : '') . ": $problem");
     }
 }
 
@@ -224,6 +242,11 @@ function processEnhancedImport($conn, $items, $User_Id, $GroupID, $skipDuplicate
     $conn->begin_transaction();
 
     try {
+        // Row numbers match the import page's preview, which counts the header as row 1
+        foreach (array_values((array) $items) as $index => $item) {
+            requireValidRow($item, is_int($item['_index'] ?? null) ? $item['_index'] + 2 : $index + 1);
+        }
+
         // Generate order ID
         $orderID = null;
         foreach ($items as $item) {
@@ -234,7 +257,7 @@ function processEnhancedImport($conn, $items, $User_Id, $GroupID, $skipDuplicate
         }
         
         if (empty($orderID) && $autoGenerateOrderID) {
-            $orderID = 'ORD_' . date('Ymd_His') . '_' . substr(uniqid(), -6);
+            $orderID = 'ORD_' . date('Ymd_His') . '_' . randomCode(4);
         }
         
         if (empty($orderID)) {

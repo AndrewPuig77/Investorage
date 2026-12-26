@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Log in | Investorage preview</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="look.js"></script>
+<link rel="stylesheet" href="site.css">
+<style>
+body { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .form { display: flex; flex-direction: column; padding: 26px max(28px, 6vw); } .form > a { font-size: 1.25rem; font-weight: 600; text-decoration: none; }
+form { width: 100%; max-width: 380px; margin: auto; padding: 32px 0; } form label { display: block; margin-top: 18px; } form input:not([type=radio]) { width: 100%; margin-top: 6px; } form .btn { width: 100%; margin-top: 24px; } form > p { margin-top: 12px; }
+.swap { min-height: 44px; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 4px; font-weight: 500; }
+fieldset { margin: 18px 0 0; padding: 0; border: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } legend { padding: 0; margin-bottom: 6px; font-weight: 500; } fieldset label { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0; padding: 0 12px; border: 1px solid var(--field); border-radius: var(--r); font-size: 1rem; } fieldset input { width: 18px; height: 18px; flex: none; accent-color: var(--go); }
+.art { display: grid; place-items: center; background: var(--band); } .art div { width: min(420px, 80%); height: 340px; }
+@media (max-width: 860px) { body { grid-template-columns: 1fr; } .form { padding-top: 22px; } .art { display: none; } }
+</style>
+</head>
+<body>
+<main class="form"><a href="index.html">Investorage</a><form id="f"></form></main>
+<div class="art" aria-hidden="true"><div><canvas class="detail"></canvas></div></div>
+<script src="../previews/three.min.js"></script><script src="site.js"></script><script src="detail.js"></script>
+<script>
+(function () {
+  const f = document.getElementById('f');
+  const field = (label, type, extra = '') => `<label>${label}<input type="${type}" ${extra}></label>`;
+  function draw() {
+    const fresh = location.hash === '#new';
+    f.innerHTML = fresh
+      ? `<h1>Create an account</h1><fieldset><legend>Your warehouse</legend><label><input type="radio" name="r" checked>Start a new one</label><label><input type="radio" name="r">Join my team's</label></fieldset>${field('Name', 'text', 'autocomplete="off"')}${field('Email', 'email', 'autocomplete="off"')}${field('Password', 'password', 'autocomplete="off"')}<button class="btn main">Create account</button><p>Already have one? <button type="button" class="swap">Log in</button></p>`
+      : `<h1>Log in</h1>${field('Email', 'email', 'autocomplete="off"')}${field('Password', 'password', 'autocomplete="off"')}<button class="btn main">Log in</button><p>New here? <button type="button" class="swap">Create an account</button></p>`;
+    f.insertAdjacentHTML('beforeend', '<p class="muted">Preview only: nothing you type is sent. Leave it empty and press the button.</p>');
+    f.querySelector('.swap').onclick = () => { history.replaceState(null, '', fresh ? 'login.html' : '#new'); draw(); };
+  }
+  f.addEventListener('submit', e => { e.preventDefault(); location.href = 'dashboard.html'; }); f.noValidate = true; draw();
+})();
+</script>
+</body>
+</html>
