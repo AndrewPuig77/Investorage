@@ -74,6 +74,39 @@ function csrfToken() {
     return $_SESSION['csrf_token'];
 }
 
+// PHP keeps only the first max_input_vars fields of a form and drops the rest without a word.
+// forms.js sends a long form as one JSON field; put it back into $_POST the way PHP would have.
+if (is_string($_POST['packed'] ?? null)) {
+    $packed = json_decode($_POST['packed'], true);
+    $_POST = [];
+    foreach (is_array($packed) ? $packed : [] as $field) {
+        if (!is_string($field[0] ?? null) || !is_string($field[1] ?? null) || !preg_match('/^([^\[\]]+)((?:\[[^\[\]]*\])*)$/', $field[0], $name)) {
+            continue;
+        }
+        preg_match_all('/\[([^\]]*)\]/', $name[2], $keys);
+        $place = &$_POST[$name[1]];
+        foreach ($keys[1] as $key) {
+            if (!is_array($place)) {
+                $place = [];
+            }
+            if ($key === '') {
+                $place[] = null;
+                $key = array_key_last($place);
+            }
+            $place = &$place[$key];
+        }
+        $place = $field[1];
+        unset($place);
+    }
+} elseif ($_POST) {
+    // Without scripts a long form arrives cut off. Saving part of it would be worse than not saving.
+    $fieldCount = 0;
+    array_walk_recursive($_POST, function () use (&$fieldCount) { $fieldCount++; });
+    if ($fieldCount >= (int) ini_get('max_input_vars') - 20) {   // a field sent twice is counted once
+        plainPage(413, 'That form was too long', 'Nothing was saved, because part of it would have been lost. Turn on JavaScript, or do it in smaller parts.');
+    }
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $sentToken = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
     if (!is_string($sentToken) || !hash_equals($_SESSION['csrf_token'], $sentToken)) {
